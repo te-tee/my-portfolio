@@ -165,30 +165,44 @@ export const projects: Project[] = [
     kicker: 'Capstone · privacy-preserving e-voting',
     hook: 'Can a vote be anonymous and still impossible to cast twice?',
     summary:
-      'An e-voting system that keeps every ballot anonymous yet blocks double voting, using Monero’s RingCT linkable ring signatures implemented from the whitepaper in C++.',
+      'An e-voting system that keeps every ballot anonymous yet blocks double voting, built on the linkable ring signatures from Monero’s RingCT. I worked through the full whitepaper, implemented parts of its math in C++, designed the database schema and built most of the Django backend.',
     when: 'Apr – Sep 2024',
-    role: 'Backend lead · team of 5',
+    role: 'Backend lead · database schema · team of 5',
     badge: 'Distinction',
     accent: '#b69cff',
-    stack: ['C++', 'Linkable ring signatures', 'RingCT', 'gRPC', 'Python', 'Django'],
+    stack: ['C++', 'Linkable ring signatures', 'RingCT', 'Python', 'Django', 'PostgreSQL', 'gRPC'],
     problem: [
       'Elections need two things that pull against each other: nobody may learn who cast a ballot, and nobody may vote twice.',
     ],
     approach: [
-      { title: 'Ring signatures', body: 'A voter signs on behalf of a ring of eligible voters. The verifier knows the signer is one of them, never which.' },
+      { title: 'Ring signatures', body: 'A voter signs on behalf of a ring of eligible voters from the same district. The verifier knows the signer is one of them, never which.' },
       { title: 'Linkability', body: 'Each signature carries a key image derived from the signer’s private key. Two ballots from the same key share it, so the second is rejected without revealing who.' },
-      { title: 'C++ core, Python service', body: 'The cryptography was implemented in C++ from the RingCT whitepaper and exposed to a Python backend over gRPC.' },
+      {
+        title: 'A schema that keeps voters and ballots apart',
+        body: 'I designed the database. Voter identities (hashed personal data plus a public key) live in one table; voting coins and vote records reference only a district. No foreign key leads from a person to a ballot, and the key image is the vote record’s primary key, so the database itself refuses a second vote.',
+      },
+      {
+        title: 'Django backend, C++ crypto service',
+        body: 'I built most of the Django backend: accounts and roles, districts, candidates, election phases and the voting flow. The team’s C++ service holds the RingCT cryptography behind gRPC; I contributed parts of its math.',
+      },
     ],
     metrics: [
       { value: '80 / 100', label: 'capstone grade · Distinction', source: 'CV', href: '/resume/PhyoWaiLin_CV.pdf' },
       { value: '6 mo', label: '5-person team, led the backend', source: 'CV', href: '/resume/PhyoWaiLin_CV.pdf' },
     ],
     decisions: [
-      { title: 'Implement from the paper', why: 'Reading RingCT closely enough to implement it is the difference between using crypto and understanding it.' },
-      { title: 'A typed gRPC boundary', why: 'Keeps the cryptographic core in C++ and the application logic in Python, with a contract between them.' },
+      { title: 'Read the whole paper first', why: 'I worked through the full RingCT whitepaper before writing any of the math. Implementing it is the difference between using crypto and understanding it.' },
+      {
+        title: 'Unlinkability in the schema, not just the crypto',
+        why: 'Ring signatures hide the signer, but one foreign key from ballot to voter would undo that. Ballots are keyed only by district and key image, so no query path joins the two.',
+      },
     ],
-    limits: ['Academic capstone, not audited. Source will be published on GitHub soon.'],
-    links: [],
+    limits: [
+      'Academic capstone, not audited.',
+      'Voting-coin records are not shuffled yet, so insertion order could hint at which voter received which coin (a TODO in the code).',
+      'The election authority generates and holds every voter’s keys, so it has to be trusted.',
+    ],
+    links: [{ label: 'GitHub', href: 'https://github.com/te-tee/ElectSG' }],
     demo: 'electsg',
     demoHint: 'Cast a ballot inside the ring, then try to vote twice.',
     featured: true,

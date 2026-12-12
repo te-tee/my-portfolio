@@ -254,23 +254,27 @@ export const projectsDe: Record<string, ProjectDe> = {
     kicker: 'Abschlussprojekt (Capstone) · datenschutzfreundliches E-Voting',
     hook: 'Kann eine Stimme anonym sein und trotzdem nicht doppelt abgegeben werden?',
     summary:
-      'Ein E-Voting-System, das jeden Stimmzettel anonym hält und trotzdem doppelte Stimmabgaben verhindert. Dafür nutzt es die verknüpfbaren Ringsignaturen aus Moneros RingCT, in C++ direkt nach dem Whitepaper implementiert.',
+      'Ein E-Voting-System, das jeden Stimmzettel anonym hält und trotzdem doppelte Stimmabgaben verhindert, auf Basis der verknüpfbaren Ringsignaturen aus Moneros RingCT. Ich habe das komplette Whitepaper durchgearbeitet, Teile der Mathematik in C++ implementiert, das Datenbankschema entworfen und den Großteil des Django-Backends gebaut.',
     when: 'Apr. – Sep. 2024',
-    role: 'Backend-Lead · Team von 5',
+    role: 'Backend-Lead · Datenbankschema · Team von 5',
     badge: 'Mit Auszeichnung',
     problem: ['Wahlen brauchen zwei Dinge, die sich widersprechen: Niemand darf erfahren, wer einen Stimmzettel abgegeben hat, und niemand darf zweimal wählen.'],
     approach: [
       {
         title: 'Ringsignaturen',
-        body: 'Wer wählt, signiert im Namen eines Rings aller Wahlberechtigten. Die Prüfstelle weiß, dass die Signatur von einem Ringmitglied stammt, aber nie, von welchem.',
+        body: 'Wer wählt, signiert im Namen eines Rings von Wahlberechtigten aus demselben Wahlkreis. Die Prüfstelle weiß, dass die Signatur von einem Ringmitglied stammt, aber nie, von welchem.',
       },
       {
         title: 'Verknüpfbarkeit',
         body: 'Jede Signatur enthält ein Key Image, das aus dem privaten Schlüssel abgeleitet wird. Zwei Stimmzettel mit demselben Schlüssel teilen es, daher wird der zweite abgelehnt, ohne die Identität preiszugeben.',
       },
       {
-        title: 'C++-Kern, Python-Service',
-        body: 'Die Kryptografie wurde in C++ nach dem RingCT-Whitepaper implementiert und über gRPC einem Python-Backend bereitgestellt.',
+        title: 'Ein Schema, das Wählende und Stimmzettel trennt',
+        body: 'Ich habe die Datenbank entworfen. Die Identitäten der Wählenden (gehashte persönliche Daten plus öffentlicher Schlüssel) liegen in einer Tabelle; Wahlmünzen und Stimmdatensätze verweisen nur auf einen Wahlkreis. Kein Fremdschlüssel führt von einer Person zu einem Stimmzettel, und das Key Image ist der Primärschlüssel des Stimmdatensatzes, sodass schon die Datenbank eine zweite Stimme ablehnt.',
+      },
+      {
+        title: 'Django-Backend, C++-Kryptoservice',
+        body: 'Ich habe den Großteil des Django-Backends gebaut: Konten und Rollen, Wahlkreise, Kandidierende, Wahlphasen und den Ablauf der Stimmabgabe. Der C++-Service des Teams enthält die RingCT-Kryptografie hinter gRPC; dazu habe ich Teile der Mathematik beigetragen.',
       },
     ],
     metrics: [
@@ -279,15 +283,19 @@ export const projectsDe: Record<string, ProjectDe> = {
     ],
     decisions: [
       {
-        title: 'Direkt nach dem Paper implementieren',
-        why: 'RingCT so genau zu lesen, dass man es implementieren kann, ist der Unterschied zwischen Kryptografie benutzen und sie verstehen.',
+        title: 'Erst das ganze Paper lesen',
+        why: 'Ich habe das komplette RingCT-Whitepaper durchgearbeitet, bevor ich eine Zeile der Mathematik geschrieben habe. Sie zu implementieren ist der Unterschied zwischen Kryptografie benutzen und sie verstehen.',
       },
       {
-        title: 'Eine typisierte gRPC-Schnittstelle',
-        why: 'Hält den kryptografischen Kern in C++ und die Anwendungslogik in Python, mit einem klaren Vertrag dazwischen.',
+        title: 'Unverknüpfbarkeit im Schema, nicht nur in der Kryptografie',
+        why: 'Ringsignaturen verbergen, wer signiert hat, doch ein einziger Fremdschlüssel vom Stimmzettel zur Person würde das zunichtemachen. Stimmzettel sind nur über Wahlkreis und Key Image adressiert, daher verbindet kein Abfragepfad die beiden.',
       },
     ],
-    limits: ['Akademisches Abschlussprojekt, nicht auditiert. Der Quellcode wird bald auf GitHub veröffentlicht.'],
+    limits: [
+      'Akademisches Abschlussprojekt, nicht auditiert.',
+      'Die Datensätze der Wahlmünzen werden noch nicht gemischt, daher könnte die Einfügereihenfolge verraten, wer welche Münze erhalten hat (im Code als TODO markiert).',
+      'Die Wahlbehörde erzeugt und verwaltet die Schlüssel aller Wählenden und muss daher vertrauenswürdig sein.',
+    ],
     demoHint: 'Geben Sie im Ring eine Stimme ab und versuchen Sie dann, ein zweites Mal zu wählen.',
   },
   procurement: {
