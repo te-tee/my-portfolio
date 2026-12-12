@@ -1,11 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-/** True while the element is on screen. Demos use it to pause their animation loop. */
+/** Set by a stacked work card once the next card covers it: the demo inside stops animating unseen. */
+export const DemoPaused = createContext(false);
+
+/** True while the element is on screen (and not covered by a stacked card). Demos use it to pause their animation loop. */
 export function useInView<T extends Element>(rootMargin = '120px') {
   const ref = useRef<T | null>(null);
   const [inView, setInView] = useState(false);
+  const paused = useContext(DemoPaused);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -13,7 +17,21 @@ export function useInView<T extends Element>(rootMargin = '120px') {
     io.observe(el);
     return () => io.disconnect();
   }, [rootMargin]);
-  return [ref, inView] as const;
+  return [ref, inView && !paused] as const;
+}
+
+/**
+ * False during SSR and the hydration render, true right after. Scroll-linked styles wait for it:
+ * their first client value depends on the scroll position (e.g. a reload mid-page), which the server
+ * cannot know, so rendering them during hydration causes attribute mismatches.
+ */
+const noop = () => () => {};
+export function useMounted() {
+  return useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 }
 
 const rmQuery = '(prefers-reduced-motion: reduce)';

@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import LossLandscape, { type DescentStats } from './LossLandscape';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
+import { useMounted } from '@/lib/hooks';
 import { toggleMusic, useMusic } from '@/lib/sound';
 import { Bars } from '@/components/SoundDock';
 import { Button, SwapIcon } from '@/components/ui';
@@ -34,7 +35,9 @@ function NameLine({ text, delay, className = '' }: { text: string; delay: number
  */
 export default function Hero() {
   const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
+  // no scroll-linked styles until mounted (hydration-safe), and none at all under reduced motion
+  const mounted = useMounted();
+  const reduce = useReducedMotion() || !mounted;
   const { openRecruiter } = useUI();
   const { profile } = useContent();
   const { t, lang } = useLang();

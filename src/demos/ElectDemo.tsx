@@ -67,7 +67,7 @@ export default function ElectDemo() {
       image,
       ok: !dup,
     };
-    setBallots((b) => [ballot, ...b].slice(0, 6));
+    setBallots((b) => [ballot, ...b]);
     if (!dup) setSeen((s) => new Set(s).add(image));
     setBusy(false);
   };
@@ -167,10 +167,11 @@ export default function ElectDemo() {
             </div>
           </div>
 
-          <ul className="min-h-[120px] space-y-1.5">
+          <ul className="h-[172px] space-y-1.5 overflow-hidden">
             {ballots.length === 0 && <li className="text-sm text-faint">{t('Cast a ballot. Then try to cast a second one with the same key.', 'Geben Sie eine Stimme ab. Versuchen Sie dann, mit demselben Schlüssel eine zweite abzugeben.')}</li>}
             <AnimatePresence initial={false}>
-              {ballots.map((b) => (
+              {/* full history feeds the tally; only the latest 3 are shown so the card keeps its height */}
+              {ballots.slice(0, 3).map((b) => (
                 <motion.li
                   key={b.id}
                   layout
@@ -184,7 +185,7 @@ export default function ElectDemo() {
                     </span>
                     <span className={cx('inline-flex items-center gap-1 font-mono text-[10px] uppercase', b.ok ? 'text-proof' : 'text-block')}><Icon name={b.ok ? 'check' : 'close'} size={12} />{b.ok ? t('counted', 'gezählt') : t('rejected', 'abgelehnt')}</span>
                   </div>
-                  <div className="font-mono text-[10.5px] leading-snug text-faint">
+                  <div className="truncate font-mono text-[10.5px] leading-snug text-faint">
                     Key Image {b.image}… ·{' '}
                     {b.ok
                       ? t('Valid ring signature: signed by 1 of 8. Signer unknown.', 'Gültige Ringsignatur: von 1 aus 8 signiert. Wer, bleibt unbekannt.')

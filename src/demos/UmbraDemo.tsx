@@ -265,7 +265,7 @@ export default function UmbraDemo() {
           <div className="relative">
             <canvas
               ref={canvasRef}
-              className="block h-[300px] w-full cursor-grab touch-none active:cursor-grabbing md:h-[340px]"
+              className="block h-[300px] w-full cursor-grab touch-none active:cursor-grabbing md:h-[340px] lg:h-[390px]"
               onPointerDown={onDown}
               onPointerMove={onMove}
               onPointerUp={onUp}
