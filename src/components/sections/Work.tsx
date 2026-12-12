@@ -1,5 +1,8 @@
+'use client';
+
 import Link from 'next/link';
-import { featured } from '@/content/projects';
+import { useContent } from '@/content/useContent';
+import { useLang } from '@/lib/i18n';
 import { Evidence, MaskText, Reveal, ScrollGrow, SmartLink, Tag } from '@/components/ui';
 import CountUp from '@/components/CountUp';
 import Icon from '@/components/Icon';
@@ -7,13 +10,17 @@ import Demo from '@/demos';
 import { cx } from '@/lib/utils';
 
 export default function Work() {
+  const { featured } = useContent();
+  const { t, lang } = useLang();
   return (
     <section id="work" className="relative mx-auto max-w-[1400px] px-5 pt-32 md:px-10 md:pt-44">
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
-        <MaskText text="Don’t read about it. Play it." accent={[4, 5]} className="font-display text-[clamp(2.6rem,6vw,5.75rem)] leading-[0.95] md:col-span-8" />
+        <MaskText key={lang} text={t('Don’t read about it. Play it.', 'Nicht nur lesen. Ausprobieren.')} accent={lang === 'de' ? [3] : [4, 5]} className="font-display text-[clamp(2.6rem,6vw,5.75rem)] leading-[0.95] md:col-span-8" />
         <Reveal delay={0.3} className="max-w-md self-end text-lg leading-relaxed text-muted text-pretty md:col-span-4">
-          Every project has a small live demo that shows its core idea in about ten seconds. Every number links to the benchmark, test or
-          document behind it.
+          {t(
+            'Every project has a small live demo that shows its core idea in about ten seconds. Every number links to the benchmark, test or document behind it.',
+            'Jedes Projekt hat eine kleine Live-Demo, die die Kernidee in etwa zehn Sekunden zeigt. Jede Zahl verlinkt auf den Benchmark, Test oder das Dokument dahinter.',
+          )}
         </Reveal>
       </div>
 
@@ -34,7 +41,7 @@ export default function Work() {
 
               <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6">
                 {p.metrics.slice(0, 4).map((m) => (
-                  <div key={m.label} className="border-t border-line pt-3">
+                  <div key={m.value + m.source} className="border-t border-line pt-3">
                     <dt className="sr-only">{m.label}</dt>
                     <dd>
                       <CountUp value={m.value} className="font-display text-3xl tabular-nums" />
@@ -53,7 +60,7 @@ export default function Work() {
 
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
                 <Link href={`/work/${p.slug}/`} className="group inline-flex items-center gap-2 rounded-full bg-paper px-4 py-2 font-medium text-ink transition hover:bg-accent hover:text-on-accent">
-                  Case study <Icon name="arrowRight" size={15} className="transition-transform group-hover:translate-x-0.5" />
+                  {t('Case study', 'Fallstudie')} <Icon name="arrowRight" size={15} className="transition-transform group-hover:translate-x-0.5" />
                 </Link>
                 {p.links.map((l) => (
                   <SmartLink key={l.href} href={l.href} className="inline-flex items-center gap-1 text-muted link-u transition hover:text-paper">

@@ -24,6 +24,7 @@ const paths = {
   command: <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6Z" />,
   download: <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  menu: <path d="M4 8h16M4 16h16" />,
   rewind: <path d="M11 6 4 12l7 6V6Zm9 0-7 6 7 6V6Z" />,
   lock: (
     <>

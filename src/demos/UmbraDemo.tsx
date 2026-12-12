@@ -13,6 +13,7 @@ import { useCanvasSize, useFrame, useInView, usePrefersReducedMotion } from '@/l
 import { clamp } from '@/lib/utils';
 import Icon from '@/components/Icon';
 import { alpha, palette, useTheme } from '@/lib/theme';
+import { useLang } from '@/lib/i18n';
 
 const ROOM_W = 6; // metres
 const ROOM_H = 4;
@@ -20,14 +21,15 @@ const SHIELD_LEN = 1.0;
 type Mode = 'off' | 'fluoro' | 'cine';
 type Arm = 'LAO' | 'RAO';
 
-const SCRIPT: { mode: Mode; arm: Arm; dur: number; call: string }[] = [
-  { mode: 'off', arm: 'LAO', dur: 2.5, call: '“Can you stay with me?” Beam off: comfort the patient.' },
-  { mode: 'fluoro', arm: 'LAO', dur: 3.5, call: '“Fluoro.” Step into the shield’s shadow.' },
-  { mode: 'off', arm: 'LAO', dur: 1.5, call: '“Cine in 3…”' },
-  { mode: 'cine', arm: 'LAO', dur: 3, call: '“Cine.” 4× the scatter of fluoro.' },
-  { mode: 'off', arm: 'RAO', dur: 2, call: '“Going RAO.” The hot lobe swings to your side.' },
-  { mode: 'cine', arm: 'RAO', dur: 3.5, call: '“Cine.” Move the shield, or move yourself.' },
+const SCRIPT: { mode: Mode; arm: Arm; dur: number; call: string; callDe: string }[] = [
+  { mode: 'off', arm: 'LAO', dur: 2.5, call: '“Can you stay with me?” Beam off: comfort the patient.', callDe: '„Können Sie bei mir bleiben?“ Strahl aus: den Patienten beruhigen.' },
+  { mode: 'fluoro', arm: 'LAO', dur: 3.5, call: '“Fluoro.” Step into the shield’s shadow.', callDe: '„Fluoro.“ Treten Sie in den Schatten des Schildes.' },
+  { mode: 'off', arm: 'LAO', dur: 1.5, call: '“Cine in 3…”', callDe: '„Cine in 3…“' },
+  { mode: 'cine', arm: 'LAO', dur: 3, call: '“Cine.” 4× the scatter of fluoro.', callDe: '„Cine.“ 4× so viel Streustrahlung wie bei Fluoro.' },
+  { mode: 'off', arm: 'RAO', dur: 2, call: '“Going RAO.” The hot lobe swings to your side.', callDe: '„Wir gehen auf RAO.“ Die heiße Seite schwenkt zu Ihnen.' },
+  { mode: 'cine', arm: 'RAO', dur: 3.5, call: '“Cine.” Move the shield, or move yourself.', callDe: '„Cine.“ Schild verschieben oder selbst ausweichen.' },
 ];
+const MODE_DE: Record<Mode, string> = { off: 'aus', fluoro: 'Fluoro', cine: 'Cine' };
 
 // segment intersection: does source→p cross the shield segment a–b?
 function crosses(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
@@ -61,11 +63,13 @@ export default function UmbraDemo() {
   const size = useCanvasSize(canvasRef);
   const heat = useRef<HTMLCanvasElement | null>(null);
   const theme = useTheme();
+  const { t, lang } = useLang();
+  const de = lang === 'de';
 
   const [mode, setMode] = useState<Mode>('off');
   const [arm, setArm] = useState<Arm>('LAO');
   const [auto, setAuto] = useState(true);
-  const [call, setCall] = useState(SCRIPT[0].call);
+  const [callIdx, setCallIdx] = useState(0);
   const [nurse, setNurse] = useState({ x: 0.35, y: 0.75 });
   const [shield, setShield] = useState({ x: -0.3, y: 0.9 });
   const [total, setTotal] = useState({ you: 0, bed: 0 });
@@ -100,7 +104,7 @@ export default function UmbraDemo() {
           sc.i = (sc.i + 1) % SCRIPT.length;
           setMode(SCRIPT[sc.i].mode);
           setArm(SCRIPT[sc.i].arm);
-          setCall(SCRIPT[sc.i].call);
+          setCallIdx(sc.i);
         }
       }
       if (mode !== 'off') setTotal((t) => ({ you: t.you + rate * dt, bed: t.bed + bedRate * dt }));
@@ -180,7 +184,7 @@ export default function UmbraDemo() {
     ctx.fillStyle = pal.theme === 'light' ? '#b8226a' : '#ff5fb0';
     ctx.font = `600 10px ${pal.mono}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`TUBE · ${arm} ${arm === 'RAO' ? '↓' : '↑'}`, ux, uy + 3);
+    ctx.fillText(`${de ? 'RÖHRE' : 'TUBE'} · ${arm} ${arm === 'RAO' ? '↓' : '↑'}`, ux, uy + 3);
     ctx.textAlign = 'center';
 
     // doctor (fixed shields) on the far side
@@ -188,7 +192,7 @@ export default function UmbraDemo() {
     ctx.fillStyle = alpha(pal.paper, 0.8);
     ctx.beginPath(); ctx.arc(dx, dy, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = pal.muted;
-    ctx.fillText('cardiologist', dx, dy - 14);
+    ctx.fillText(de ? 'Kardiologe' : 'cardiologist', dx, dy - 14);
 
     // shield
     const [s1x, s1y] = toPx(shield.x - half, shield.y);
@@ -199,7 +203,7 @@ export default function UmbraDemo() {
     ctx.beginPath(); ctx.moveTo(s1x, s1y); ctx.lineTo(s2x, s1y); ctx.stroke();
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.paper;
-    ctx.fillText('rolling shield ⇕', (s1x + s2x) / 2, s1y + 18);
+    ctx.fillText(de ? 'fahrbares Schild ⇕' : 'rolling shield ⇕', (s1x + s2x) / 2, s1y + 18);
 
     // nurse + dose ring
     const [nx, ny] = toPx(nurse.x, nurse.y);
@@ -211,10 +215,10 @@ export default function UmbraDemo() {
     ctx.fillStyle = pal.paper;
     ctx.beginPath(); ctx.arc(nx, ny, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = pal.ink;
-    ctx.fillText('you', nx, ny + 3);
+    ctx.fillText(de ? 'Sie' : 'you', nx, ny + 3);
     ctx.textAlign = 'start';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size, mode, arm, nurse, shield, rate, theme]);
+  }, [size, mode, arm, nurse, shield, rate, theme, de]);
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -242,16 +246,20 @@ export default function UmbraDemo() {
     setAuto(false);
     fn();
   };
+  const dec = (v: number, d: number) => (de ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
   const saved = total.bed > 0.01 ? Math.round((1 - total.you / total.bed) * 100) : null;
   const inShadow = mode !== 'off' && crosses(nurse.x, nurse.y, shield.x - SHIELD_LEN / 2, shield.y, shield.x + SHIELD_LEN / 2, shield.y);
 
   return (
     <div ref={wrapRef}>
       <DemoFrame
-        title="Umbra mini · top-down cath lab, relative scatter"
-        status={mode === 'off' ? 'beam off' : `${mode} · ${inShadow ? 'in shadow' : 'exposed'}`}
+        title={t('Umbra mini · top-down cath lab, relative scatter', 'Umbra-Mini · Herzkatheterlabor von oben, relative Streustrahlung')}
+        status={mode === 'off' ? t('beam off', 'Strahl aus') : `${de ? MODE_DE[mode] : mode} · ${inShadow ? t('in shadow', 'im Schatten') : t('exposed', 'exponiert')}`}
         statusTone={mode === 'off' ? 'muted' : inShadow ? 'ok' : 'bad'}
-        footer="Same three rules as Umbra’s dose(): tube side hotter, inverse square, shields only work in their shadow. Relative units only; a teaching model, not a dosimeter."
+        footer={t(
+          'Same three rules as Umbra’s dose(): tube side hotter, inverse square, shields only work in their shadow. Relative units only; a teaching model, not a dosimeter.',
+          'Dieselben drei Regeln wie in Umbras dose(): Röhrenseite heißer, Abstandsquadratgesetz, Schilde wirken nur in ihrem Schatten. Nur relative Einheiten; ein Lehrmodell, kein Dosimeter.',
+        )}
       >
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px]">
           <div className="relative">
@@ -263,23 +271,27 @@ export default function UmbraDemo() {
               onPointerUp={onUp}
               onPointerCancel={onUp}
               role="img"
-              aria-label="Top-down scatter dose map. Drag the nurse and the shield."
+              aria-label={t('Top-down scatter dose map. Drag the nurse and the shield.', 'Streudosis-Karte von oben. Pflegekraft und Schild lassen sich verschieben.')}
             />
             <div className="pointer-events-none absolute inset-x-3 top-3 rounded-lg bg-ink/75 px-3 py-2 text-xs text-paper backdrop-blur">
-              <span className="mr-2 font-mono text-[10px] text-accent uppercase">{auto ? 'doctor' : 'manual'}</span>
-              {auto ? call : 'You control the beam. Drag the shield’s white bar or yourself.'}
+              <span className="mr-2 font-mono text-[10px] text-accent uppercase">{auto ? t('doctor', 'Arzt') : t('manual', 'manuell')}</span>
+              {auto
+                ? de
+                  ? SCRIPT[callIdx].callDe
+                  : SCRIPT[callIdx].call
+                : t('You control the beam. Drag the shield’s white bar or yourself.', 'Sie steuern den Strahl. Ziehen Sie den weißen Balken des Schildes oder sich selbst.')}
             </div>
           </div>
           <div className="flex flex-col gap-3 border-t border-line p-4 md:border-t-0 md:border-l">
-            <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">Beam</div>
+            <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{t('Beam', 'Strahl')}</div>
             <div className="flex flex-wrap gap-2">
               {(['off', 'fluoro', 'cine'] as Mode[]).map((m) => (
                 <DemoButton key={m} active={mode === m} tone={m === 'cine' ? 'signal' : 'default'} onClick={() => manual(() => setMode(m))}>
-                  {m}
+                  {de ? MODE_DE[m] : m}
                 </DemoButton>
               ))}
             </div>
-            <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">C-arm</div>
+            <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{t('C-arm', 'C-Bogen')}</div>
             <div className="flex gap-2">
               {(['LAO', 'RAO'] as Arm[]).map((a) => (
                 <DemoButton key={a} active={arm === a} onClick={() => manual(() => setArm(a))}>
@@ -288,34 +300,34 @@ export default function UmbraDemo() {
               ))}
               {!auto && (
                 <DemoButton tone="proof" onClick={() => setAuto(true)}>
-                  <Icon name="play" size={12} /> doctor
+                  <Icon name="play" size={12} /> {t('doctor', 'Arzt')}
                 </DemoButton>
               )}
             </div>
             <div className="mt-2 rounded-lg border border-line bg-ink/40 p-3 font-mono text-[11px]">
               <div className="flex justify-between text-faint">
-                <span>your dose rate</span>
-                <span className="text-paper tabular-nums">{rate.toFixed(2)}</span>
+                <span>{t('your dose rate', 'Ihre Dosisrate')}</span>
+                <span className="text-paper tabular-nums">{dec(rate, 2)}</span>
               </div>
               <div className="mt-1 flex justify-between text-faint">
-                <span>your total</span>
-                <span className="text-paper tabular-nums">{total.you.toFixed(1)}</span>
+                <span>{t('your total', 'Ihre Gesamtdosis')}</span>
+                <span className="text-paper tabular-nums">{dec(total.you, 1)}</span>
               </div>
               <div className="mt-1 flex justify-between text-faint">
-                <span>at the bed</span>
-                <span className="tabular-nums">{total.bed.toFixed(1)}</span>
+                <span>{t('at the bed', 'am Patiententisch')}</span>
+                <span className="tabular-nums">{dec(total.bed, 1)}</span>
               </div>
               <div className="mt-2 border-t border-line pt-2 text-[12px]">
                 {saved === null ? (
-                  <span className="text-faint">Debrief appears once the beam is on.</span>
+                  <span className="text-faint">{t('Debrief appears once the beam is on.', 'Das Debriefing erscheint, sobald der Strahl an ist.')}</span>
                 ) : (
                   <span className={saved > 50 ? 'text-proof' : saved > 0 ? 'text-care' : 'text-block'}>
-                    {saved > 0 ? `−${saved}%` : `+${-saved}%`} vs. standing at the bed
+                    {saved > 0 ? `−${saved}${de ? ' %' : '%'}` : `+${-saved}${de ? ' %' : '%'}`} {t('vs. standing at the bed', 'vs. Stehen am Patiententisch')}
                   </span>
                 )}
               </div>
             </div>
-            <DemoButton onClick={() => setTotal({ you: 0, bed: 0 })}>Reset dose</DemoButton>
+            <DemoButton onClick={() => setTotal({ you: 0, bed: 0 })}>{t('Reset dose', 'Dosis zurücksetzen')}</DemoButton>
           </div>
         </div>
       </DemoFrame>

@@ -3,27 +3,33 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { languages, skillGroups } from '@/content/site';
-import { projects } from '@/content/projects';
+import { useContent } from '@/content/useContent';
+import { useLang } from '@/lib/i18n';
 import { MaskText, Reveal } from '@/components/ui';
 import { cx } from '@/lib/utils';
 
 export default function Toolbox() {
   const [skill, setSkill] = useState<string | null>(null);
+  const { skillGroups, languages, projects } = useContent();
+  const { t, lang } = useLang();
+  const skillLabel = skillGroups.flatMap((g) => g.skills).find((s) => s.name === skill)?.label;
   const used = new Set(skillGroups.flatMap((g) => g.skills).find((s) => s.name === skill)?.projects ?? []);
 
   return (
     <section id="toolbox" className="relative mx-auto max-w-[1400px] px-5 pt-40 md:px-10 md:pt-56">
-      <MaskText text="Skills, with receipts." accent={[2]} className="max-w-3xl font-display text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.95]" />
+      <MaskText key={lang} text={t('Skills, with receipts.', 'Skills, mit Belegen.')} accent={[2]} className="max-w-3xl font-display text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.95]" />
       <Reveal delay={0.25}>
-        <p className="mt-6 max-w-xl text-muted">Point at a skill to see which projects used it. If nothing lights up, it came from coursework.</p>
+        <p className="mt-6 max-w-xl text-muted">{t(
+            'Point at a skill to see which projects used it. If nothing lights up, it came from coursework.',
+            'Zeigen oder tippen Sie auf einen Skill, um zu sehen, in welchen Projekten er steckt. Leuchtet nichts auf, stammt er aus dem Studium.',
+          )}</p>
       </Reveal>
 
       <div className="mt-16 grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-8">
           {skillGroups.map((g, gi) => (
             <Reveal key={g.name} delay={gi * 0.05}>
-              <h3 className="font-mono text-xs tracking-[0.18em] text-faint uppercase">{g.name}</h3>
+              <h3 className="font-mono text-xs tracking-[0.18em] text-faint uppercase">{g.label}</h3>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {g.skills.map((s) => (
                   <li key={s.name}>
@@ -40,7 +46,7 @@ export default function Toolbox() {
                         s.projects?.length ? '' : 'border-dashed text-muted',
                       )}
                     >
-                      {s.name}
+                      {s.label}
                       {s.projects?.length ? <span className={cx('ml-1.5 font-mono text-[10px]', skill === s.name ? 'text-ink/60' : 'text-faint')}>{s.projects.length}</span> : null}
                     </button>
                   </li>
@@ -52,7 +58,7 @@ export default function Toolbox() {
 
         <Reveal className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start" delay={0.1}>
           <div className="rounded-2xl border border-line bg-ink-2 p-5">
-            <div className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">{skill ? `Used in · ${skill}` : 'Projects'}</div>
+            <div className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">{skill ? `${t('Used in', 'Verwendet in')} · ${skillLabel}` : t('Projects', 'Projekte')}</div>
             <ul className="mt-3 space-y-1">
               {projects.map((p) => {
                 const lit = used.has(p.slug);
@@ -73,7 +79,7 @@ export default function Toolbox() {
               })}
             </ul>
             <div className="mt-5 border-t border-line pt-4">
-              <div className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">Languages</div>
+              <div className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">{t('Languages', 'Sprachen')}</div>
               <ul className="mt-2 space-y-1 text-sm">
                 {languages.map((l) => (
                   <li key={l.name} className="flex justify-between">

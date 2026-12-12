@@ -13,9 +13,10 @@ import { usePrefersReducedMotion } from '@/lib/hooks';
 import { cx, mulberry32 } from '@/lib/utils';
 import Icon from '@/components/Icon';
 import { alpha, usePalette } from '@/lib/theme';
+import { useLang } from '@/lib/i18n';
 
 const N = 8;
-type Ballot = { id: number; choice: 'A' | 'B'; image: string; ok: boolean; note: string };
+type Ballot = { id: number; choice: 'A' | 'B'; image: string; ok: boolean };
 
 async function sha(s: string) {
   if (!globalThis.crypto?.subtle) {
@@ -30,6 +31,7 @@ async function sha(s: string) {
 
 export default function ElectDemo() {
   const pal = usePalette();
+  const { t } = useLang();
   const reduced = usePrefersReducedMotion();
   const [keys] = useState(() => {
     const rand = mulberry32(1718);
@@ -64,7 +66,6 @@ export default function ElectDemo() {
       choice,
       image,
       ok: !dup,
-      note: dup ? 'Linked: key image already used. Rejected. Signer still unknown.' : 'Valid ring signature: signed by 1 of 8. Signer unknown.',
     };
     setBallots((b) => [ballot, ...b].slice(0, 6));
     if (!dup) setSeen((s) => new Set(s).add(image));
@@ -87,13 +88,22 @@ export default function ElectDemo() {
 
   return (
     <DemoFrame
-      title="ElectSG mini · linkable ring signature"
-      status={last ? (last.ok ? 'accepted · anonymous' : 'double vote blocked') : 'ring of 8 eligible voters'}
+      title={t('ElectSG mini · linkable ring signature', 'ElectSG-Mini · verknüpfbare Ringsignatur')}
+      status={
+        last
+          ? last.ok
+            ? t('accepted · anonymous', 'angenommen · anonym')
+            : t('double vote blocked', 'Doppelstimme blockiert')
+          : t('ring of 8 eligible voters', 'Ring aus 8 Wahlberechtigten')
+      }
       statusTone={last ? (last.ok ? 'ok' : 'bad') : 'muted'}
-      footer="Illustration: key images are SHA-256 stand-ins for I = x·Hp(P). The capstone implemented RingCT’s linkable ring signatures in C++ from the whitepaper, behind gRPC."
+      footer={t(
+        'Illustration: key images are SHA-256 stand-ins for I = x·Hp(P). The capstone implemented RingCT’s linkable ring signatures in C++ from the whitepaper, behind gRPC.',
+        'Veranschaulichung: Die Key Images sind SHA-256-Platzhalter für I = x·Hp(P). Im Abschlussprojekt wurden die verknüpfbaren Ringsignaturen von RingCT in C++ nach dem Whitepaper implementiert, angebunden über gRPC.',
+      )}
     >
       <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-[260px_minmax(0,1fr)]">
-        <svg viewBox="0 0 240 240" className="font-mono mx-auto w-full max-w-[260px]" role="img" aria-label="Ring of eight voters">
+        <svg viewBox="0 0 240 240" className="font-mono mx-auto w-full max-w-[260px]" role="img" aria-label={t('Ring of eight voters', 'Ring aus acht Wahlberechtigten')}>
           <circle cx={C} cy={C} r={R} fill="none" stroke={alpha(pal.paper, 0.1)} />
           {hop >= 0 && (
             <motion.circle cx={C} cy={C} r={R} fill="none" stroke={pal.violet} strokeWidth={2} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: 'linear' }} style={{ rotate: (me / N) * 360 - 90, transformOrigin: 'center' }} />
@@ -115,7 +125,7 @@ export default function ElectDemo() {
             );
           })}
           <text x={C} y={C - 4} textAnchor="middle" fontSize="10" fill={pal.muted}>
-            you are
+            {t('you are', 'Sie sind')}
           </text>
           <text x={C} y={C + 12} textAnchor="middle" fontSize="13" fill={pal.accent}>
             {keys[me].pub}
@@ -125,40 +135,40 @@ export default function ElectDemo() {
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <DemoButton tone="proof" onClick={() => sign('A')} disabled={busy}>
-              Vote A
+              {t('Vote A', 'Für A stimmen')}
             </DemoButton>
             <DemoButton tone="proof" onClick={() => sign('B')} disabled={busy}>
-              Vote B
+              {t('Vote B', 'Für B stimmen')}
             </DemoButton>
             <DemoButton tone="signal" onClick={() => sign(Math.random() > 0.5 ? 'A' : 'B')} disabled={busy || ballots.length === 0}>
-              Try to vote again
+              {t('Try to vote again', 'Erneut abstimmen')}
             </DemoButton>
             <DemoButton onClick={switchVoter} disabled={busy}>
-              Be another voter
+              {t('Be another voter', 'Andere Person wählen lassen')}
             </DemoButton>
-            <DemoButton onClick={reset}>Reset</DemoButton>
+            <DemoButton onClick={reset}>{t('Reset', 'Zurücksetzen')}</DemoButton>
           </div>
 
           <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
             <div className="rounded-lg border border-line bg-ink/40 p-3">
-              <div className="text-faint">tally</div>
+              <div className="text-faint">{t('tally', 'Auszählung')}</div>
               <div className="mt-1 text-lg text-paper">
                 A {tally.A} · B {tally.B}
               </div>
             </div>
             <div className="rounded-lg border border-line bg-ink/40 p-3">
-              <div className="text-faint">verifier: who signed?</div>
-              <div className="mt-2 flex h-6 items-end gap-0.5" aria-label="Every ring member is equally likely: 12.5%">
+              <div className="text-faint">{t('verifier: who signed?', 'Prüfstelle: Wer hat signiert?')}</div>
+              <div className="mt-2 flex h-6 items-end gap-0.5" aria-label={t('Every ring member is equally likely: 12.5%', 'Jedes Ringmitglied ist gleich wahrscheinlich: 12,5 %')}>
                 {keys.map((k) => (
                   <span key={k.pub} className="w-full rounded-sm bg-violet/60" style={{ height: '50%' }} />
                 ))}
               </div>
-              <div className="mt-1 text-faint">12.5% each. No idea.</div>
+              <div className="mt-1 text-faint">{t('12.5% each. No idea.', 'Je 12,5 %. Keine Ahnung.')}</div>
             </div>
           </div>
 
           <ul className="min-h-[120px] space-y-1.5">
-            {ballots.length === 0 && <li className="text-sm text-faint">Cast a ballot. Then try to cast a second one with the same key.</li>}
+            {ballots.length === 0 && <li className="text-sm text-faint">{t('Cast a ballot. Then try to cast a second one with the same key.', 'Geben Sie eine Stimme ab. Versuchen Sie dann, mit demselben Schlüssel eine zweite abzugeben.')}</li>}
             <AnimatePresence initial={false}>
               {ballots.map((b) => (
                 <motion.li
@@ -170,12 +180,15 @@ export default function ElectDemo() {
                 >
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span>
-                      Ballot #{b.id} · vote {b.choice}
+                      {t('Ballot', 'Stimmzettel')} #{b.id} · {t('vote', 'Stimme')} {b.choice}
                     </span>
-                    <span className={cx('inline-flex items-center gap-1 font-mono text-[10px] uppercase', b.ok ? 'text-proof' : 'text-block')}><Icon name={b.ok ? 'check' : 'close'} size={12} />{b.ok ? 'counted' : 'rejected'}</span>
+                    <span className={cx('inline-flex items-center gap-1 font-mono text-[10px] uppercase', b.ok ? 'text-proof' : 'text-block')}><Icon name={b.ok ? 'check' : 'close'} size={12} />{b.ok ? t('counted', 'gezählt') : t('rejected', 'abgelehnt')}</span>
                   </div>
                   <div className="font-mono text-[10.5px] leading-snug text-faint">
-                    key image {b.image}… · {b.note}
+                    Key Image {b.image}… ·{' '}
+                    {b.ok
+                      ? t('Valid ring signature: signed by 1 of 8. Signer unknown.', 'Gültige Ringsignatur: von 1 aus 8 signiert. Wer, bleibt unbekannt.')
+                      : t('Linked: key image already used. Rejected. Signer still unknown.', 'Verknüpft: Key Image bereits verwendet. Abgelehnt. Wer, bleibt weiterhin unbekannt.')}
                   </div>
                 </motion.li>
               ))}

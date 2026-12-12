@@ -5,8 +5,9 @@ import UIProvider from '@/components/UIProvider';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import BootIntro from '@/components/BootIntro';
+import SkipLink from '@/components/SkipLink';
 import { profile } from '@/content/site';
-import { themeBootScript } from '@/lib/theme-boot';
+import { langBootScript, themeBootScript } from '@/lib/theme-boot';
 
 // next/font downloads fonts at build time and self-hosts them: no request to Google from visitors (GDPR-friendly).
 // Mona Sans (GitHub's typeface) as one variable family for display and text; its wdth axis drives the kinetic hero.
@@ -51,13 +52,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning className={`${mona.variable} ${mono.variable}`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript + langBootScript }} />
       </head>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <a href="#main" className="sr-only z-[90] rounded-full bg-paper px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:top-4 focus:left-4">
-          Skip to content
-        </a>
+        <SkipLink />
         <UIProvider>
           <BootIntro />
           <Nav />

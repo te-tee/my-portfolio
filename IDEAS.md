@@ -4,3 +4,7 @@
   Why: turns the signature visual into a 5-second ML lesson that interviewers remember. Effort: S
 - **Demo videos inline on case studies** (once the unlisted YouTube links exist): poster frame plus click-to-play, already supported via `video:` in `src/content/projects.ts`.
   Why: judges and recruiters who won't install anything still see each product working. Effort: S
+- **German CV (Lebenslauf) PDF behind the DE toggle**: when the site is in German, the CV buttons serve a German, tabular Lebenslauf instead of the English PDF.
+  Why: German HR expects a German Lebenslauf. It matches the toggle end to end, and recruiters notice that kind of detail. Effort: M
+- **Auto-suggest German for German browsers**: if `navigator.language` starts with `de` and no choice is stored, show a small one-time "Auf Deutsch ansehen?" chip (English stays the default).
+  Why: German recruiters find the translation without hunting for the toggle, and nothing switches without their consent. Effort: S

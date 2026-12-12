@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import LossLandscape, { type DescentStats } from './LossLandscape';
-import { profile } from '@/content/site';
+import { useContent } from '@/content/useContent';
+import { useLang } from '@/lib/i18n';
 import { Button } from '@/components/ui';
 import Icon from '@/components/Icon';
 import { useUI } from '@/components/UIProvider';
@@ -33,6 +34,8 @@ export default function Hero() {
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
   const { openRecruiter } = useUI();
+  const { profile } = useContent();
+  const { t, lang } = useLang();
   const [stats, setStats] = useState<DescentStats>({ step: 0, loss: 1, learners: 1 });
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 0.6], [0, -90]);
@@ -60,14 +63,15 @@ export default function Hero() {
           </h1>
 
           <motion.p {...rise(0.7)} className="mt-8 max-w-[30ch] text-[clamp(1.15rem,1.7vw,1.5rem)] leading-snug font-medium text-pretty">
-            I build machine learning and security systems that <span className="text-accent">show their evidence.</span>
+            {t('I build machine learning and security systems that ', 'Ich entwickle Machine-Learning- und Security-Systeme, die ')}
+            <span className="text-accent">{t('show their evidence.', 'ihre Belege zeigen.')}</span>
           </motion.p>
           <motion.div {...rise(0.82)} className="mt-8 flex flex-wrap items-center gap-2.5">
             <Button href="/#work" variant="primary">
-              See the work <Icon name="arrowDown" size={15} className="transition-transform duration-300 group-hover:translate-y-0.5" />
+              {t('See the work', 'Zu den Projekten')} <Icon name="arrowDown" size={15} className="transition-transform duration-300 group-hover:translate-y-0.5" />
             </Button>
             <Button onClick={openRecruiter}>
-              <Icon name="bolt" size={15} className="text-accent" /> 30-second version
+              <Icon name="bolt" size={15} className="text-accent" /> {t('30-second version', '30-Sekunden-Version')}
             </Button>
           </motion.div>
         </motion.div>
@@ -76,31 +80,31 @@ export default function Hero() {
         <motion.aside
           {...rise(1.1)}
           style={reduce ? undefined : { opacity: fade }}
-          aria-label="Live gradient descent"
+          aria-label={t('Live gradient descent', 'Gradientenabstieg live')}
           className="absolute right-5 bottom-20 z-10 hidden w-[260px] rounded-2xl border border-line bg-panel/80 p-4 backdrop-blur-md md:right-10 md:block [@media(max-height:720px)]:!hidden"
         >
           <div className="flex items-center justify-between text-[12px] font-semibold">
             <span className="flex items-center gap-2">
               <span className="pulse-dot relative h-1.5 w-1.5 rounded-full bg-accent text-accent" />
-              Gradient descent, live
+              {t('Gradient descent, live', 'Gradientenabstieg, live')}
             </span>
             <span className="font-mono text-[11px] font-normal text-muted">lr 0.08</span>
           </div>
           <dl className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
             <div>
-              <dt className="text-faint">step</dt>
-              <dd className="text-[15px] text-paper tabular-nums">{stats.step.toLocaleString('en')}</dd>
+              <dt className="text-faint">{t('step', 'Schritt')}</dt>
+              <dd className="text-[15px] text-paper tabular-nums">{stats.step.toLocaleString(lang)}</dd>
             </div>
             <div>
-              <dt className="text-faint">loss</dt>
-              <dd className="text-[15px] text-paper tabular-nums">{stats.loss.toFixed(3)}</dd>
+              <dt className="text-faint">{t('loss', 'Loss')}</dt>
+              <dd className="text-[15px] text-paper tabular-nums">{lang === 'de' ? stats.loss.toFixed(3).replace('.', ',') : stats.loss.toFixed(3)}</dd>
             </div>
             <div>
-              <dt className="text-faint">learners</dt>
+              <dt className="text-faint">{t('learners', 'Lerner')}</dt>
               <dd className="text-[15px] text-paper tabular-nums">{stats.learners}</dd>
             </div>
           </dl>
-          <p className="mt-3 border-t border-line pt-3 text-[12px] leading-snug text-muted">Move your cursor to dig a valley. Click anywhere to drop another learner.</p>
+          <p className="mt-3 border-t border-line pt-3 text-[12px] leading-snug text-muted">{t('Move your cursor to dig a valley. Click anywhere to drop another learner.', 'Bewegen Sie den Cursor, um ein Tal zu graben. Ein Klick setzt einen weiteren Lerner ab.')}</p>
         </motion.aside>
 
         <motion.div style={reduce ? undefined : { opacity: fade }} className="absolute inset-x-0 bottom-0 z-10">
@@ -108,10 +112,10 @@ export default function Hero() {
             <span className="flex items-center gap-2.5">
               <span className="pulse-dot relative h-2 w-2 shrink-0 rounded-full bg-proof text-proof" />
               <span className="hidden sm:inline">{profile.availability}</span>
-              <span className="sm:hidden">Open to roles</span>
+              <span className="sm:hidden">{t('Open to roles', 'Offen für Stellen')}</span>
             </span>
             <a href="#manifesto" className="flex items-center gap-2 transition-colors hover:text-paper">
-              Scroll <Icon name="arrowDown" size={14} />
+              {t('Scroll', 'Scrollen')} <Icon name="arrowDown" size={14} />
             </a>
           </motion.div>
         </motion.div>

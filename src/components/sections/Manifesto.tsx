@@ -6,12 +6,19 @@
  */
 import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
+import { useLang } from '@/lib/i18n';
 
-const TEXT =
-  'I build machine learning and security systems that explain every verdict, publish their misses, and link each claim to the evidence behind it.';
-const ACCENT = new Set(['evidence']);
-
-const CREDS = ['BSc Cyber Security, Distinction', 'MSc Data Analytics, Universität Hildesheim', 'Lower Saxony State Scholarship', '3rd place, Smart City Hackathon 2026'];
+const COPY = {
+  en: {
+    text: 'I build machine learning and security systems that explain every verdict, publish their misses, and link each claim to the evidence behind it.',
+    creds: ['BSc Cyber Security, Distinction', 'MSc Data Analytics, Universität Hildesheim', 'Lower Saxony State Scholarship', '3rd place, Smart City Hackathon 2026'],
+  },
+  de: {
+    text: 'Ich entwickle Machine-Learning- und Security-Systeme, die jedes Urteil erklären, ihre Fehler offenlegen und jede Aussage mit dem Beleg dahinter verknüpfen.',
+    creds: ['B.Sc. Cyber Security, mit Auszeichnung', 'M.Sc. Data Analytics, Universität Hildesheim', 'Stipendium des Landes Niedersachsen', '3. Platz, Smart City Hackathon 2026'],
+  },
+};
+const ACCENT = new Set(['evidence', 'Beleg']);
 
 function Word({ word, i, n, progress }: { word: string; i: number; n: number; progress: MotionValue<number> }) {
   const start = (i / n) * 0.72;
@@ -33,15 +40,17 @@ export default function Manifesto() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
   const credsOpacity = useTransform(scrollYProgress, [0.78, 0.92], [0, 1]);
   const credsY = useTransform(scrollYProgress, [0.78, 0.92], [20, 0]);
+  const { lang, t } = useLang();
+  const { text: TEXT, creds: CREDS } = COPY[lang];
   const words = TEXT.split(' ');
 
   return (
-    <section ref={ref} id="manifesto" aria-label="About" className={reduce ? 'relative py-40' : 'relative h-[260svh]'}>
+    <section ref={ref} id="manifesto" aria-label={t('About', 'Über mich')} className={reduce ? 'relative py-40' : 'relative h-[260svh]'}>
       <div className={reduce ? '' : 'sticky top-0 flex h-[100svh] flex-col items-center justify-center'}>
         <p className="mx-auto max-w-[20ch] px-5 text-center font-display text-[clamp(2.1rem,5.4vw,5rem)] leading-[1.04] text-balance md:max-w-[24ch]">
-          {reduce ? TEXT : words.map((w, i) => <Word key={i} word={w} i={i} n={words.length} progress={scrollYProgress} />)}
+          {reduce ? TEXT : words.map((w, i) => <Word key={`${lang}-${i}`} word={w} i={i} n={words.length} progress={scrollYProgress} />)}
         </p>
-        <motion.ul style={reduce ? undefined : { opacity: credsOpacity, y: credsY }} className="mx-auto mt-14 flex max-w-4xl flex-wrap justify-center gap-x-8 gap-y-3 px-5 text-[13px] text-muted">
+        <motion.ul style={reduce ? undefined : { opacity: credsOpacity, y: credsY }} className="mx-auto mt-14 flex max-w-4xl flex-col items-start gap-y-3 px-5 text-[13px] text-muted sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-8">
           {CREDS.map((c) => (
             <li key={c} className="flex items-center gap-2.5">
               <span className="h-1 w-1 rounded-full bg-accent" aria-hidden />

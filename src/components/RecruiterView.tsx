@@ -3,23 +3,33 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { profile, languages } from '@/content/site';
-import { featured } from '@/content/projects';
+import { useContent } from '@/content/useContent';
+import { useLang } from '@/lib/i18n';
 import { asset } from '@/lib/utils';
 import { Evidence } from './ui';
 import { useUI } from './UIProvider';
 import Icon from './Icon';
 
-const highlights = [
-  { k: 'Education', v: 'MSc Data Analytics (Hildesheim, ongoing) · BSc Cyber Security, Distinction, WAM 84.88' },
-  { k: 'Recognition', v: 'Lower Saxony State Scholarship · 3rd place Smart City Hackathon 2026 · Dean’s Merit Award' },
-  { k: 'Strengths', v: 'Explainable ML, anomaly detection, applied cryptography, shipping full products end to end' },
-];
+const HIGHLIGHTS = {
+  en: [
+    { k: 'Education', v: 'MSc Data Analytics (Hildesheim, ongoing) · BSc Cyber Security, Distinction, WAM 84.88' },
+    { k: 'Recognition', v: 'Lower Saxony State Scholarship · 3rd place Smart City Hackathon 2026 · Dean’s Merit Award' },
+    { k: 'Strengths', v: 'Explainable ML, anomaly detection, applied cryptography, shipping full products end to end' },
+  ],
+  de: [
+    { k: 'Studium', v: 'M.Sc. Data Analytics (Hildesheim, laufend) · B.Sc. Cyber Security mit Auszeichnung, WAM 84,88' },
+    { k: 'Auszeichnungen', v: 'Stipendium des Landes Niedersachsen · 3. Platz Smart City Hackathon 2026 · Dean’s Merit Award' },
+    { k: 'Stärken', v: 'Erklärbares ML, Anomalieerkennung, angewandte Kryptografie, komplette Produkte von Anfang bis Ende umsetzen' },
+  ],
+};
 
-const core = ['Python', 'scikit-learn', 'PyTorch', 'SHAP', 'TypeScript', 'React', 'C++', 'SQL', 'Docker', 'Applied cryptography'];
+const core = ['Python', 'scikit-learn', 'PyTorch', 'SHAP', 'TypeScript', 'React', 'C++', 'SQL', 'Docker'];
 
 export default function RecruiterView({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { copyEmail } = useUI();
+  const { profile, languages, featured } = useContent();
+  const { t, lang } = useLang();
+  const highlights = HIGHLIGHTS[lang];
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -45,7 +55,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="30-second summary"
+            aria-label={t('30-second summary', '30-Sekunden-Überblick')}
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 30, opacity: 0 }}
@@ -63,7 +73,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                   </p>
                 </div>
               </div>
-              <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="rounded-full border border-line-2 px-3 py-1.5 font-mono text-xs text-muted hover:text-paper">
+              <button ref={closeRef} type="button" onClick={onClose} aria-label={t('Close', 'Schließen')} className="rounded-full border border-line-2 px-3 py-1.5 font-mono text-xs text-muted hover:text-paper">
                 ESC
               </button>
             </div>
@@ -80,9 +90,9 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                 </div>
               ))}
               <div className="grid gap-1 border-t border-line pt-4 md:grid-cols-[140px_1fr]">
-                <dt className="text-[13px] font-medium text-muted">Core stack</dt>
+                <dt className="text-[13px] font-medium text-muted">{t('Core stack', 'Kern-Stack')}</dt>
                 <dd className="flex flex-wrap gap-1.5">
-                  {core.map((c) => (
+                  {[...core, t('Applied cryptography', 'Angewandte Kryptografie')].map((c) => (
                     <span key={c} className="rounded-md bg-paper/5 px-2 py-0.5 text-[13px] text-paper/90">
                       {c}
                     </span>
@@ -90,12 +100,12 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                 </dd>
               </div>
               <div className="grid gap-1 border-t border-line pt-4 md:grid-cols-[140px_1fr]">
-                <dt className="text-[13px] font-medium text-muted">Languages</dt>
+                <dt className="text-[13px] font-medium text-muted">{t('Languages', 'Sprachen')}</dt>
                 <dd className="text-[15px] text-paper/90">{languages.map((l) => `${l.name} (${l.level})`).join(' · ')}</dd>
               </div>
             </dl>
 
-            <h3 className="mt-10 text-lg font-semibold">Best work, one line each</h3>
+            <h3 className="mt-10 text-lg font-semibold">{t('Best work, one line each', 'Die besten Projekte, je eine Zeile')}</h3>
             <ul className="mt-3 grid gap-2 md:grid-cols-2">
               {featured.map((p) => (
                 <li key={p.slug}>
@@ -125,16 +135,16 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
 
             <div className="mt-10 flex flex-wrap items-center gap-3">
               <a href={asset(profile.cv)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-paper px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-accent hover:text-on-accent">
-                Download CV <Icon name="external" size={14} />
+                {t('Download CV', 'Lebenslauf (EN)')} <Icon name="external" size={14} />
               </a>
               <button type="button" onClick={copyEmail} className="rounded-full border border-line-2 px-5 py-2.5 text-sm hover:bg-paper/5">
-                Copy email
+                {t('Copy email', 'E-Mail kopieren')}
               </button>
               <a href={profile.linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-5 py-2.5 text-sm hover:bg-paper/5">
                 LinkedIn <Icon name="external" size={14} />
               </a>
               <span className="ml-auto hidden md:block">
-                <Evidence source="All facts from CV" href={profile.cv} />
+                <Evidence source={t('All facts from CV', 'Alle Angaben laut Lebenslauf')} href={profile.cv} />
               </span>
             </div>
           </motion.div>

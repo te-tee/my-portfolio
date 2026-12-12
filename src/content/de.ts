@@ -1,0 +1,354 @@
+// German overlays for site.ts and projects.ts. Only prose lives here; names, links, stacks and
+// numbers' sources stay in the English files. Arrays line up with the English ones by index.
+// Kept in one file so a German speaker can review every translated sentence in one place.
+
+import type { Project } from './projects';
+
+export const profileDe = {
+  role: 'Data Analytics × KI & Machine Learning Engineer',
+  location: 'Hildesheim, Deutschland',
+  availability: 'Offen für Werkstudentenstellen, Praktika & Abschlussarbeiten',
+};
+
+/** Same order as `journey` in site.ts. */
+export const journeyDe: { when: string; title: string; org?: string; detail?: string; highlight?: string }[] = [
+  {
+    when: 'Nov. 2026',
+    title: '3. Platz · Smart City Future Hackathon',
+    detail: 'Erklärbarer KI-Assistent für die kommunale Beschaffung, in 48 Stunden gebaut, mit menschlicher Kontrolle (Human in the Loop).',
+  },
+  {
+    when: 'Nov. 2026',
+    title: 'Stipendium des Landes Niedersachsen',
+    org: 'Universität Hildesheim & Niedersächsisches Ministerium für Wissenschaft und Kultur',
+    detail: 'Vergeben an Studierende mit herausragenden Studienleistungen.',
+  },
+  {
+    when: 'Okt. – Dez. 2026',
+    title: 'Seminar: Random Search zur Hyperparameter-Optimierung',
+    detail: 'Kritische Einordnung von Bergstra & Bengio (JMLR 2012) gegenüber TPE, SMAC, Hyperband, BOHB und Overtuning; Kernexperiment nachimplementiert.',
+  },
+  { when: 'seit Apr. 2026', title: 'M.Sc. Data Analytics', org: 'Universität Hildesheim, Deutschland' },
+  { when: 'Sep. 2024', title: 'Dean’s Merit Award', detail: 'Für einen Notendurchschnitt (WAM) ≥ 85 im Jahr 2024.' },
+  {
+    when: 'Okt. 2022 – Sep. 2024',
+    title: 'B.Comp.Sc. Cyber Security · mit Auszeichnung',
+    org: 'University of Wollongong (Campus Singapur)',
+    highlight: 'WAM 84,88 / 100',
+  },
+  { when: 'Sep. 2022', title: 'Certificate of Commendation' },
+  { when: 'Okt. 2021 – Sep. 2022', title: 'Diploma in Information Technology', highlight: 'CGPA 3,875 / 4' },
+];
+
+export const skillGroupNamesDe: Record<string, string> = {
+  'Machine learning & data': 'Machine Learning & Daten',
+  'Security & cryptography': 'Sicherheit & Kryptografie',
+  Engineering: 'Software-Engineering',
+};
+
+/** Only skills whose name changes in German; tool and library names stay as they are. */
+export const skillNamesDe: Record<string, string> = {
+  'Gradient boosting + SHAP': 'Gradient Boosting + SHAP',
+  'Conformal prediction': 'Conformal Prediction',
+  'LLM agents': 'LLM-Agenten',
+  'Vector databases': 'Vektordatenbanken',
+  'Linkable ring signatures': 'Verknüpfbare Ringsignaturen',
+  'HMAC hash chains': 'HMAC-Hashketten',
+  'Network & system security': 'Netzwerk- & Systemsicherheit',
+  'Web security': 'Websicherheit',
+};
+
+/** Stack tags on project cards: only descriptive ones change; product names stay. */
+export const stackDe: Record<string, string> = {
+  ...skillNamesDe,
+  'Robust z-scores': 'Robuste z-Scores',
+  'Gradient boosting': 'Gradient Boosting',
+  'Speech-to-text': 'Spracherkennung',
+  'LEAF tests': 'LEAF-Tests',
+  'Experiment design': 'Versuchsplanung',
+};
+
+export const languagesDe: Record<string, { name: string; level: string }> = {
+  Burmese: { name: 'Birmanisch', level: 'Muttersprache' },
+  English: { name: 'Englisch', level: 'C1–C2' },
+  German: { name: 'Deutsch', level: 'A2 · lerne aktiv weiter' },
+};
+
+export const sourceDe: Record<string, string> = {
+  benchmark: 'Benchmark',
+  README: 'README',
+  tests: 'Tests',
+  CV: 'Lebenslauf',
+  backtest: 'Backtest',
+  repo: 'Repo',
+};
+
+export const linkLabelDe: Record<string, string> = {
+  'Live demo': 'Live-Demo',
+  'Demo video': 'Demo-Video',
+};
+
+export type ProjectDe = Pick<Project, 'kicker' | 'hook' | 'summary' | 'when' | 'problem' | 'approach' | 'decisions' | 'limits'> & {
+  role?: string;
+  badge?: string;
+  demoHint?: string;
+  metrics: { value?: string; label: string }[];
+};
+
+export const projectsDe: Record<string, ProjectDe> = {
+  telltale: {
+    kicker: 'Erklärbare Anomalieerkennung · Fahrzeugtelemetrie',
+    hook: 'Lügt der Sensor, oder ändert sich die Physik?',
+    summary:
+      'Ein Detektor, der ein defektes Messinstrument von einem Fahrzeug unterscheidet, das sich tatsächlich verändert hat. Er erklärt die Regel hinter jedem Befund und zeigt, was das Signal hätte anzeigen müssen.',
+    when: 'Nov. – Dez. 2026',
+    problem: [
+      'Eine flache Linie oder ein plötzlicher Abfall in einem Kanal kann zwei gegensätzliche Dinge bedeuten: Das Instrument ist defekt (Sensor tauschen, das Fahrzeug ist in Ordnung), oder das Fahrzeug hat sich verändert (die Bremsen lassen nach).',
+      'Schwellenwerte auf Rohdaten können das nicht unterscheiden. Telltale gleicht stattdessen redundante Kanäle miteinander ab.',
+    ],
+    approach: [
+      {
+        title: 'Redundante Kanäle abgleichen',
+        body: 'Wenn drei Geschwindigkeitsquellen übereinstimmen und eine nicht, liegt der Ausreißer falsch. Die Residuen nutzen robuste z-Scores mit detektorspezifischen Untergrenzen aus der Konfiguration.',
+      },
+      {
+        title: 'Die Physik verfolgen',
+        body: 'Ein CUSUM verfolgt die Bremswirkung pro Bremsvorgang. Stimmen alle Sensoren überein, verzögert das Fahrzeug aber pro bar Bremsdruck weniger, hat sich die Physik verändert.',
+      },
+      {
+        title: 'Klassifizieren und erklären',
+        body: 'Ein regelbasierter Klassifikator dient als Baseline. Er lässt sich durch einen binären Gradient-Boosted-Tree pro Label ersetzen, sodass SHAP TreeExplainer funktioniert. Ein Split-Conformal-Band zeigt das erwartete Signal.',
+      },
+      {
+        title: 'Die Belege mitliefern',
+        body: 'Ein Offline-HTML-Dossier pro Vorfall, ein Streamlit-Replay-Inspector, eine CLI und eine veröffentlichte Seite „Was falsch lief“, erzeugt aus dem Benchmark.',
+      },
+    ],
+    metrics: [
+      { value: '71,6 %', label: 'Precision der Erkennung auf 60 Held-out-Fahrten' },
+      { value: '0,0', label: 'Fehlalarme pro fehlerfreier Fahrt' },
+      { value: '90,8 %', label: 'Abdeckung des Conformal-Bands (Ziel: 90 %)' },
+      { value: '100 %', label: 'Trennung von Sensor- und physikalischen Fehlern (n = 48)' },
+    ],
+    decisions: [
+      {
+        title: 'Eine reine analyze()-Funktion',
+        why: 'CLI, Dossier, Inspector und Benchmark laufen alle über denselben Pfad, daher kann keine Ansicht den Zahlen widersprechen.',
+      },
+      {
+        title: 'Zahlen werden generiert, nie getippt',
+        why: '`make bench` schreibt den Benchmark und `make readme` füllt den Ergebnisblock. Ein Tippfehler kann kein Ergebnis schönen.',
+      },
+      {
+        title: 'Split nach Run-Seed, nicht nach Fenster',
+        why: 'Fenster aus derselben Fahrt sind korreliert. Ein Split nach Seed hält das Test-Set ehrlich.',
+      },
+    ],
+    limits: [
+      'Physikalische Fehler sind nur beim Bremsen sichtbar. Bei IoU 0,5 schneiden sie daher schlecht ab, werden bei beliebiger Überlappung aber erkannt.',
+      'GBT und Regeln liegen beim Macro-F1 für den Fehlertyp gleichauf, innerhalb des Rauschens eines kleinen Test-Sets.',
+      'Auf echten comma2k19-Daten sind die injizierten Fehler offensichtlich: Das zeigt, dass die Abgleiche mit echten Signalen funktionieren, nicht, dass subtile Fehler erkannt werden.',
+    ],
+    demoHint: 'Lösen Sie einen Sensorausfall oder Bremsfading aus und sehen Sie zu, wie der Detektor entscheidet.',
+  },
+  flashback: {
+    kicker: 'Atlassian Codegeist 2026 · Release-Risiko-Engine für Jira',
+    hook: 'Was wissen wir bereits, das auf ein Risiko hindeutet, und wer hat dieses Risiko akzeptiert?',
+    summary:
+      'Eine Prüfung vor dem Release direkt in Jira: Sie macht aus vergangenen Incidents, Postmortems und Runbooks ein Urteil pro Änderung, prüft sich per Backtest an der eigenen Historie und führt einen manipulationserkennbaren Nachweis über jedes akzeptierte Risiko.',
+    when: 'seit Dez. 2026',
+    problem: [
+      'Die meisten Ausfälle gehen auf Änderungen zurück, und die Warnzeichen sind meist schon dokumentiert: „Dieser Bereich ist vor 40 Tagen ausgefallen“, „Seat-Hold vor dem Weiterverkauf erneut prüfen“.',
+      'Reviewer sehen den Code, nicht diesen Kontext. Der ist über Jira, JSM und Confluence verstreut. Wird ein Risiko einfach durchgewinkt, hält niemand fest, wer es für akzeptabel erklärt hat.',
+    ],
+    approach: [
+      {
+        title: 'Acht explizite Regeln',
+        body: 'Aktiver Incident, offene Abhängigkeit, verletzte Lesson, Owner nicht beteiligt, veraltetes Runbook, kein Rollback-Plan und mehr. Jedes Must-fix → Blockiert, jedes Should → Mit Vorsicht ausliefern.',
+      },
+      {
+        title: 'Erst beweisen: die Zeitleiste',
+        body: 'Springt man zu einem beliebigen Tag zurück, baut sich die Übersicht nur mit dem Wissen auf, das das Team damals hatte. Ein What-if-Panel berechnet Recall und Precision neu, während man Regeln ändert.',
+      },
+      {
+        title: 'Lessons, die sich selbst prüfen',
+        body: 'Endet eine Postmortem-Lesson mit `guard: seat_hold_minutes >= 5`, wird jede spätere Änderung mit einem niedrigeren Wert blockiert, und die Zeile wird zitiert.',
+      },
+      {
+        title: 'Verantwortetes Risiko',
+        body: 'Wer ein Risiko akzeptiert, muss es schriftlich begründen. Daraus entsteht ein Entscheidungseintrag, HMAC-signiert und mit dem vorherigen verkettet. Wird ein Eintrag an der App vorbei geändert, bricht die Kette.',
+      },
+    ],
+    metrics: [
+      { label: 'vergangene Incidents, die es gemeldet hätte (Recall 80 %)' },
+      { label: 'explizite Regeln, jeder Befund mit Beleg verlinkt' },
+      { label: 'Aktionen, die Rovo-Agent und MCP-Server teilen' },
+      { label: 'Datenabfluss: kein Remote-Backend, kein externes LLM' },
+    ],
+    decisions: [
+      {
+        title: 'Regeln entscheiden, KI erklärt',
+        why: 'Die KI kann keinen Befund hinzufügen, entfernen oder abschwächen. Ein prüfbares Urteil ist mehr wert als ein cleveres, das sich nicht prüfen lässt.',
+      },
+      {
+        title: 'Signiertes, verkettetes Ledger',
+        why: 'Akzeptierte Risiken werden mit einem Schlüssel HMAC-signiert, den nur die App besitzt. Gefälschte Einträge zählen nicht mehr, statt unbemerkt durchzugehen.',
+      },
+      {
+        title: 'Fail-open am Release-Gate',
+        why: 'Hat Flashback selbst einen Fehler, blockiert es nie ein Release. Ein Sicherheitswerkzeug darf nicht selbst zum Ausfall werden.',
+      },
+    ],
+    limits: [
+      'Die Precision liegt auf der Demo-Historie bei 40 %: Es warnt bewusst lieber einmal zu oft, als etwas zu übersehen.',
+      'Guards lesen nur Zeilen der Form `key = number`. Keine KI interpretiert Fließtext. Das hält es vorhersagbar, aber eng gefasst.',
+    ],
+    demoHint: 'Gehen Sie in der Zeit zurück, um zu sehen, was das Team wusste, und versuchen Sie dann, das Ledger zu fälschen.',
+  },
+  umbra: {
+    kicker: 'Learn AR with SPECS · Lens für Snap Spectacles',
+    hook: 'Strahlenschutzschilde wirken nur in ihrem Schatten. Kann eine Pflegekraft den Schatten sehen?',
+    summary:
+      'Eine AR-Lens, die neuen Pflegekräften im Herzkatheterlabor zeigt, wo sie stehen sollten: Ein virtueller Kardiologe führt eine Angiografie durch, während sich die Röntgenstreustrahlung in Originalgröße auf dem echten Boden ausbreitet.',
+    when: '2026',
+    problem: [
+      'Jeder Tritt auf das Röntgenpedal streut Strahlung in den Raum. Man sieht sie nicht, und das Dosimeter meldet sie erst einen Monat später.',
+      'Der Kardiologe hat drei fest montierte Schilde, die Pflegekraft nur ein fahrbares. Wer die Hand des Patienten hält, steht schnell außerhalb des Schildschattens. Und wenn der C-Bogen schwenkt, schwenkt die heiße Seite zur Pflegekraft.',
+    ],
+    approach: [
+      {
+        title: 'Eine reine dose()-Funktion',
+        body: '`dose(x, z, state)` steuert Boden, Ring, Spur, Debriefing, Coach und Tests. Die Röhrenseite ist heißer, ab etwa 1 m gilt das Abstandsquadratgesetz, Cine ≫ Fluoro.',
+      },
+      {
+        title: 'Mittendrin stehen',
+        body: 'Mit der Brille liegt das Strahlenfeld auf dem Boden, über den man geht. Wohin man die Füße setzt, ist die eigentliche Lektion.',
+      },
+      {
+        title: 'Lernen → Debriefing → Replay → Prüfung',
+        body: 'Das Debriefing vergleicht die eigene Dosis mit der direkt am Patiententisch. Das Replay zeigt den Durchlauf noch einmal. Im Prüfungsmodus ist das Feld unsichtbar: nur die Ansagen des Arztes und das eigene Gedächtnis.',
+      },
+    ],
+    metrics: [
+      { label: 'LEAF-Szenariotests bestehen in der Vorschau' },
+      { label: 'Dosis bei doppeltem Abstand, berechnet mit dose()' },
+      { value: '≥ 80 %', label: 'weniger Dosis im Schatten des Schildes' },
+    ],
+    decisions: [
+      {
+        title: 'Nur relative Einheiten, nie µSv',
+        why: 'Zahlen ändern sich von Labor zu Labor, die Regeln nicht. Es ist ein Lehrmodell, kein Dosimeter.',
+      },
+      {
+        title: 'Abbildungen berechnet, nicht gezeichnet',
+        why: 'Bodenkarte und Abstandsquadrat-Diagramm werden direkt aus dose() gerendert. So kann die Dokumentation nicht vom Code abweichen.',
+      },
+    ],
+    limits: [
+      'Noch nicht auf einem Gerät getestet: Es standen keine Spectacles zur Verfügung, daher sind Tragekomfort und echtes Hand-Tracking ungeprüft.',
+      'Noch kein Nachweis einer Verhaltensänderung. Eine Vorher-nachher-Studie mit Dosimetern oder einem Quiz würde das prüfen.',
+    ],
+    demoHint: 'Ziehen Sie Pflegekraft und Schild. Schwenken Sie den C-Bogen. Beobachten Sie Ihre Dosis.',
+  },
+  electsg: {
+    kicker: 'Abschlussprojekt (Capstone) · datenschutzfreundliches E-Voting',
+    hook: 'Kann eine Stimme anonym sein und trotzdem nicht doppelt abgegeben werden?',
+    summary:
+      'Ein E-Voting-System, das jeden Stimmzettel anonym hält und trotzdem doppelte Stimmabgaben verhindert. Dafür nutzt es die verknüpfbaren Ringsignaturen aus Moneros RingCT, in C++ direkt nach dem Whitepaper implementiert.',
+    when: 'Apr. – Sep. 2024',
+    role: 'Backend-Lead · Team von 5',
+    badge: 'Mit Auszeichnung',
+    problem: ['Wahlen brauchen zwei Dinge, die sich widersprechen: Niemand darf erfahren, wer einen Stimmzettel abgegeben hat, und niemand darf zweimal wählen.'],
+    approach: [
+      {
+        title: 'Ringsignaturen',
+        body: 'Wer wählt, signiert im Namen eines Rings aller Wahlberechtigten. Die Prüfstelle weiß, dass die Signatur von einem Ringmitglied stammt, aber nie, von welchem.',
+      },
+      {
+        title: 'Verknüpfbarkeit',
+        body: 'Jede Signatur enthält ein Key Image, das aus dem privaten Schlüssel abgeleitet wird. Zwei Stimmzettel mit demselben Schlüssel teilen es, daher wird der zweite abgelehnt, ohne die Identität preiszugeben.',
+      },
+      {
+        title: 'C++-Kern, Python-Service',
+        body: 'Die Kryptografie wurde in C++ nach dem RingCT-Whitepaper implementiert und über gRPC einem Python-Backend bereitgestellt.',
+      },
+    ],
+    metrics: [
+      { label: 'Note im Abschlussprojekt · mit Auszeichnung' },
+      { value: '6 Mon.', label: 'Team von 5 Personen, Backend geleitet' },
+    ],
+    decisions: [
+      {
+        title: 'Direkt nach dem Paper implementieren',
+        why: 'RingCT so genau zu lesen, dass man es implementieren kann, ist der Unterschied zwischen Kryptografie benutzen und sie verstehen.',
+      },
+      {
+        title: 'Eine typisierte gRPC-Schnittstelle',
+        why: 'Hält den kryptografischen Kern in C++ und die Anwendungslogik in Python, mit einem klaren Vertrag dazwischen.',
+      },
+    ],
+    limits: ['Akademisches Abschlussprojekt, nicht auditiert. Der Quellcode wird bald auf GitHub veröffentlicht.'],
+    demoHint: 'Geben Sie im Ring eine Stimme ab und versuchen Sie dann, ein zweites Mal zu wählen.',
+  },
+  procurement: {
+    kicker: 'Smart City Future Hackathon 2026 · 48 Stunden',
+    hook: 'Kann KI die öffentliche Beschaffung beschleunigen, ohne Menschen die Entscheidung abzunehmen?',
+    summary:
+      'Ein Assistent mit Human in the Loop für die kommunale Beschaffung: Er prüft Anträge gegen Budget und Lieferantenregister, erzeugt die passenden Formulare und bewertet Angebote mit Begründungen, die vor jeder Entscheidung von der Sachbearbeitung geprüft werden.',
+    when: 'Nov. 2026',
+    role: 'Co-Entwicklung',
+    badge: '3. Platz',
+    problem: [
+      'Kommunale Beschaffung ist langsam, formularlastig und muss nachvollziehbar sein. Eine KI-Entscheidung als Blackbox ist in der öffentlichen Verwaltung nicht akzeptabel.',
+    ],
+    approach: [
+      {
+        title: 'Antragsaufnahme & dynamische Formulare',
+        body: 'Anträge werden gegen ein Beispielbudget und ein Beispiel-Lieferantenregister geprüft und in die passenden Formulare überführt.',
+      },
+      { title: 'Multikriterielle Angebotsbewertung', body: 'Angebote werden pro Kriterium bewertet, mit einer schriftlichen Begründung für jede Bewertung.' },
+      {
+        title: 'Die Sachbearbeitung entscheidet',
+        body: 'Jede Bewertung wird vor einer Entscheidung von einem Menschen geprüft. Ein Hilfe-Assistent kennt nur das Handbuch und die Prozessschritte und kann nichts verändern.',
+      },
+    ],
+    metrics: [
+      { value: '3.', label: 'Platz · Smart City Future Hackathon 2026' },
+      { label: 'von der Aufgabe zum funktionierenden Prototyp' },
+      { label: 'Secrets im Docker-Image (per Check verifiziert)' },
+    ],
+    decisions: [
+      {
+        title: 'Human in the Loop als Prinzip',
+        why: 'Die KI begründet, die Sachbearbeitung entscheidet. Erst das macht den Einsatz in einer Behörde möglich.',
+      },
+      { title: 'Tests mocken Gemini', why: 'Die Testsuite läuft ohne API-Key und Netzwerk und greift nie auf die Demo-Datenbank zu.' },
+    ],
+    limits: ['Ein 48-Stunden-Prototyp mit Beispieldaten; das Kubernetes-Beispiel ist ungetestet.'],
+    demoHint: 'Gewichten Sie die Kriterien neu. Das Ranking begründet sich selbst, aber Sie entscheiden.',
+  },
+  hpo: {
+    kicker: 'Seminararbeit · Universität Hildesheim',
+    hook: 'Warum erreichen 8 zufällige Versuche so viel wie ein Grid mit 256?',
+    summary:
+      'Eine kritische Einordnung von Bergstra & Bengio (JMLR 2012) gegenüber späteren HPO-Arbeiten (TPE, SMAC, Hyperband, BOHB, Overtuning), mit nachimplementiertem Kernexperiment.',
+    when: 'Okt. – Dez. 2026',
+    problem: [
+      'Grid Search verbraucht den Großteil des Budgets damit, dieselben Werte der wichtigen Hyperparameter erneut zu testen, weil die meisten Hyperparameter kaum eine Rolle spielen.',
+    ],
+    approach: [
+      {
+        title: 'Geringe effektive Dimensionalität',
+        body: 'Wenn nur eine von zwei Achsen zählt, testet ein 16×16-Grid 16 verschiedene Werte davon. 16 zufällige Punkte testen ebenfalls 16, für 1/16 der Kosten.',
+      },
+      {
+        title: 'Erst nachimplementieren, dann kritisieren',
+        body: 'RBF-SVM über 2000 Wiederholungen, anschließend die Einordnung des Papers gegenüber TPE, SMAC, Hyperband, BOHB und Overtuning.',
+      },
+    ],
+    metrics: [{ label: 'zufällige Versuche erreichten ein volles Grid' }, { label: 'Wiederholungen des RBF-SVM-Experiments' }],
+    decisions: [{ title: '2000-mal wiederholen', why: 'Ein einzelner Lauf von Random Search beweist nichts. Die Verteilung ist das Ergebnis.' }],
+    limits: ['Die interaktive Demo veranschaulicht das Argument; sie ist nicht das exakte Experiment des Papers.'],
+    demoHint: 'Gleiches Budget, zwei Strategien. Lassen Sie sie gegeneinander antreten.',
+  },
+};

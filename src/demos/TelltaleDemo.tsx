@@ -13,13 +13,14 @@ import { useCanvasSize, useFrame, useInView, usePrefersReducedMotion } from '@/l
 import { mulberry32 } from '@/lib/utils';
 import Icon from '@/components/Icon';
 import { alpha, palette } from '@/lib/theme';
+import { useLang } from '@/lib/i18n';
 
 const HZ = 60;
 const WINDOW = HZ * 7;
 const SIGMA = 0.75; // km/h noise of a healthy speed sensor
 // GPS lags ~0.2 s, so it gets a wider tolerance than the wheel sensors
 const TOL = [1, 1, 2.4];
-const CH = ['front wheel', 'rear wheel', 'GPS'] as const;
+const CH = { en: ['front wheel', 'rear wheel', 'GPS'], de: ['Vorderrad', 'Hinterrad', 'GPS'] } as const;
 const channelColors = () => {
   const p = palette();
   return [p.paper, p.accent, p.violet];
@@ -31,6 +32,8 @@ type Verdict =
   | { kind: 'physical'; gain: number };
 
 type Sample = { v: number[]; p: number; exp: number; flag: 0 | 1 | 2 };
+// Log entries are data, formatted at render time, so they follow a language switch.
+type LogEntry = { t: number; kind: 'sensor'; ch: number; z: number } | { t: number; kind: 'physical'; gain: number };
 
 export default function TelltaleDemo({ compact = false }: { compact?: boolean }) {
   const [wrapRef, inView] = useInView<HTMLDivElement>();
@@ -39,7 +42,9 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
   const size = useCanvasSize(canvasRef);
 
   const [verdict, setVerdict] = useState<Verdict>({ kind: 'ok' });
-  const [log, setLog] = useState<string[]>([]);
+  const { t: tr, lang } = useLang();
+  const de = lang === 'de';
+  const [log, setLog] = useState<LogEntry[]>([]);
   const [gainUI, setGainUI] = useState(1);
   const [fade, setFade] = useState(false);
 
@@ -72,7 +77,15 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
     return Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 * Math.PI * r());
   };
 
-  const pushLog = (s: string) => setLog((l) => [`t=${sim.current.t.toFixed(1)}s  ${s}`, ...l].slice(0, 3));
+  const pushLog = (e: LogEntry) => setLog((l) => [e, ...l].slice(0, 3));
+  const dec = (v: number, d: number) => (de ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+  const fmtLog = (e: LogEntry) => {
+    const head = `t=${dec(e.t, 1)}s  `;
+    if (e.kind === 'sensor')
+      return head + (de ? `SENSORFEHLER · ${CH.de[e.ch]} weicht von 2/2 Referenzen ab (z=${dec(e.z, 1)})` : `SENSOR FAULT · ${CH.en[e.ch]} disagrees with 2/2 references (z=${dec(e.z, 1)})`);
+    const pct = (e.gain * 100 - 100).toFixed(0);
+    return head + (de ? `PHYSIKALISCHE ÄNDERUNG · Bremswirkung ${pct} % · alle Sensoren stimmen überein` : `PHYSICAL SHIFT · brake gain ${pct}% · all sensors agree`);
+  };
 
   const step = () => {
     const s = sim.current;
@@ -173,8 +186,8 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
       next = { kind: 'physical', gain: s.gEst };
     }
     if (next.kind !== s.lastVerdict) {
-      if (next.kind === 'sensor') pushLog(`SENSOR FAULT · ${CH[next.ch]} disagrees with 2/2 references (z=${next.z.toFixed(1)})`);
-      if (next.kind === 'physical') pushLog(`PHYSICAL SHIFT · brake gain ${(next.gain * 100 - 100).toFixed(0)}% · all sensors agree`);
+      if (next.kind === 'sensor') pushLog({ t: s.t, kind: 'sensor', ch: next.ch, z: next.z });
+      if (next.kind === 'physical') pushLog({ t: s.t, kind: 'physical', gain: next.gain });
       s.lastVerdict = next.kind;
     }
     s.buf.push({ v, p, exp: cons, flag });
@@ -233,7 +246,7 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
       ctx.strokeStyle = alpha(col, 0.9);
       ctx.strokeRect(x0 + 0.5, padT + 0.5, x1 - x0, plotH);
       ctx.fillStyle = col;
-      ctx.fillText(f === 1 ? 'SENSOR' : 'PHYSICAL', x0 + 4, padT + 12);
+      ctx.fillText(f === 1 ? 'SENSOR' : de ? 'PHYSIK' : 'PHYSICAL', x0 + 4, padT + 12);
       i = j;
     }
 
@@ -256,7 +269,7 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
     ctx.fillStyle = alpha(pal.care, 0.18);
     ctx.fill();
     ctx.fillStyle = alpha(pal.care, 0.6);
-    ctx.fillText('brake bar', 4, pBase - 2);
+    ctx.fillText(de ? 'Bremsdruck (bar)' : 'brake bar', 4, pBase - 2);
 
     // channels
     for (let c2 = 2; c2 >= 0; c2--) {
@@ -310,27 +323,34 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
   };
 
   const status =
-    verdict.kind === 'ok' ? 'nominal · sensors agree' : verdict.kind === 'sensor' ? `sensor fault · ${CH[verdict.ch]}` : 'physical shift · brake fade';
+    verdict.kind === 'ok'
+      ? tr('nominal · sensors agree', 'normal · Sensoren stimmen überein')
+      : verdict.kind === 'sensor'
+        ? `${tr('sensor fault', 'Sensorfehler')} · ${CH[lang][verdict.ch]}`
+        : tr('physical shift · brake fade', 'physikalische Änderung · Bremsfading');
   const tone = verdict.kind === 'ok' ? 'ok' : verdict.kind === 'sensor' ? 'bad' : 'care';
 
   return (
     <div ref={wrapRef}>
       <DemoFrame
-        title="Telltale mini · 3 speed sources + brakes"
+        title={tr('Telltale mini · 3 speed sources + brakes', 'Telltale-Mini · 3 Geschwindigkeitsquellen + Bremse')}
         status={status}
         statusTone={tone}
-        footer="Toy simulation of the real engine’s two ideas: cross-check redundant channels (robust z) and CUSUM on brake gain. Not the benchmark model."
+        footer={tr(
+          'Toy simulation of the real engine’s two ideas: cross-check redundant channels (robust z) and CUSUM on brake gain. Not the benchmark model.',
+          'Vereinfachte Simulation der zwei Kernideen der echten Engine: Abgleich redundanter Kanäle (robuster z-Score) und CUSUM auf die Bremswirkung. Nicht das Benchmark-Modell.',
+        )}
       >
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px]">
           <div className="relative">
-            <canvas ref={canvasRef} className={`block w-full ${compact ? 'h-[240px]' : 'h-[300px]'}`} aria-label="Live speed traces from three sensors and brake pressure" role="img" />
+            <canvas ref={canvasRef} className={`block w-full ${compact ? 'h-[240px]' : 'h-[300px]'}`} aria-label={tr('Live speed traces from three sensors and brake pressure', 'Live-Geschwindigkeitsverläufe von drei Sensoren und Bremsdruck')} role="img" />
             {reduced && !started && (
               <button type="button" onClick={() => setStarted(true)} className="absolute inset-0 flex items-center justify-center gap-2 bg-ink-2/80 text-sm text-paper">
-                <Icon name="play" size={14} /> Start simulation
+                <Icon name="play" size={14} /> {tr('Start simulation', 'Simulation starten')}
               </button>
             )}
             <div className="pointer-events-none absolute top-2 right-3 flex gap-3 font-mono text-[10px]">
-              {CH.map((c, i) => (
+              {CH[lang].map((c, i) => (
                 <span key={c} className="flex items-center gap-1.5 text-muted">
                   <span className="h-0.5 w-3 rounded-full" style={{ background: ['var(--paper)', 'var(--accent)', 'var(--violet)'][i] }} />
                   {c}
@@ -339,17 +359,17 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
             </div>
           </div>
           <div className="flex flex-col gap-3 border-t border-line p-4 md:border-t-0 md:border-l">
-            <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">Break something</div>
+            <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{tr('Break something', 'Etwas kaputt machen')}</div>
             <div className="flex flex-wrap gap-2">
-              <DemoButton tone="signal" onClick={() => inject('dropout')}>Front wheel dropout</DemoButton>
-              <DemoButton tone="signal" onClick={() => inject('freeze')}>Freeze rear sensor</DemoButton>
-              <DemoButton tone="care" active={fade} onClick={() => inject('fade')}>Brake fade</DemoButton>
-              <DemoButton onClick={() => inject('reset')}>Reset</DemoButton>
+              <DemoButton tone="signal" onClick={() => inject('dropout')}>{tr('Front wheel dropout', 'Ausfall Vorderradsensor')}</DemoButton>
+              <DemoButton tone="signal" onClick={() => inject('freeze')}>{tr('Freeze rear sensor', 'Hinterradsensor einfrieren')}</DemoButton>
+              <DemoButton tone="care" active={fade} onClick={() => inject('fade')}>{tr('Brake fade', 'Bremsfading')}</DemoButton>
+              <DemoButton onClick={() => inject('reset')}>{tr('Reset', 'Zurücksetzen')}</DemoButton>
             </div>
             <div className="mt-1">
               <div className="flex justify-between font-mono text-[10px] text-faint">
-                <span>brake gain (est.)</span>
-                <span className={gainUI < 0.8 ? 'text-care' : 'text-paper'}>{gainUI.toFixed(2)}×</span>
+                <span>{tr('brake gain (est.)', 'Bremswirkung (geschätzt)')}</span>
+                <span className={gainUI < 0.8 ? 'text-care' : 'text-paper'}>{dec(gainUI, 2)}×</span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-paper/10">
                 <div className="h-full rounded-full bg-care transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(1, gainUI / 1.2)) * 100}%` }} />
@@ -357,11 +377,11 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
             </div>
             <div className="min-h-[64px] space-y-1 font-mono text-[10px] leading-snug">
               {log.length === 0 ? (
-                <span className="text-faint">Event log is empty. Healthy channels agree within the grey band.</span>
+                <span className="text-faint">{tr('Event log is empty. Healthy channels agree within the grey band.', 'Das Ereignisprotokoll ist leer. Intakte Kanäle stimmen innerhalb des grauen Bands überein.')}</span>
               ) : (
-                log.map((l, i) => (
-                  <div key={l + i} className={l.includes('SENSOR') ? 'text-accent' : 'text-proof'} style={{ opacity: 1 - i * 0.3 }}>
-                    {l}
+                log.map((e, i) => (
+                  <div key={`${e.t}-${e.kind}`} className={e.kind === 'sensor' ? 'text-accent' : 'text-proof'} style={{ opacity: 1 - i * 0.3 }}>
+                    {fmtLog(e)}
                   </div>
                 ))
               )}

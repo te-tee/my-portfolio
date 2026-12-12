@@ -5,9 +5,11 @@ import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type HTMLMotionProps } from 'motion/react';
 import { asset, clamp, cx, isExternal } from '@/lib/utils';
 import Icon from './Icon';
+import { useLang } from '@/lib/i18n';
 
 /** Small "proof" chip: every claim on the site points to where it can be checked. */
 export function Evidence({ source, href, className }: { source: string; href?: string; className?: string }) {
+  const { t } = useLang();
   const body = (
     <>
       <Icon name="check" size={11} className="shrink-0" />
@@ -22,7 +24,7 @@ export function Evidence({ source, href, className }: { source: string; href?: s
   );
   if (!href) return <span className={cls}>{body}</span>;
   return (
-    <a href={asset(href)} target="_blank" rel="noreferrer" className={cls} title={`Evidence: ${source}`}>
+    <a href={asset(href)} target="_blank" rel="noreferrer" className={cls} title={`${t('Evidence', 'Beleg')}: ${source}`}>
       {body}
     </a>
   );

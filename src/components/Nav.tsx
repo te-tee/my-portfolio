@@ -3,18 +3,20 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { motion, useScroll, useSpring } from 'motion/react';
+import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useUI } from './UIProvider';
 import { cx } from '@/lib/utils';
 import { Magnetic } from './ui';
 import Icon from './Icon';
 import { toggleTheme, useTheme } from '@/lib/theme';
+import { useLang } from '@/lib/i18n';
+import LangToggle from './LangToggle';
 
 const links = [
-  { id: 'work', label: 'Work' },
-  { id: 'journey', label: 'Journey' },
-  { id: 'toolbox', label: 'Toolbox' },
-  { id: 'contact', label: 'Contact' },
+  { id: 'work', en: 'Work', de: 'Projekte' },
+  { id: 'journey', en: 'Journey', de: 'Werdegang' },
+  { id: 'toolbox', en: 'Toolbox', de: 'Skills' },
+  { id: 'contact', en: 'Contact', de: 'Kontakt' },
 ];
 
 export default function Nav() {
@@ -24,7 +26,9 @@ export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const theme = useTheme();
+  const { t } = useLang();
   const pathname = usePathname();
 
   // On the home page the logo always scrolls to the top (a same-URL link would otherwise do nothing).
@@ -36,6 +40,28 @@ export default function Nav() {
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   };
   const pill = hovered ?? active;
+
+  // Mobile sheet: close on route change, Escape, or growing past the md breakpoint; lock page scroll while open.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setMenu(false);
+  }
+  useEffect(() => {
+    if (!menu) return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const close = () => setMenu(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    mq.addEventListener('change', close);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+      mq.removeEventListener('change', close);
+    };
+  }, [menu]);
 
   useEffect(() => {
     // Active section = the last one whose top has passed 45% of the viewport; none while on the hero.
@@ -69,13 +95,13 @@ export default function Nav() {
     <header className="fixed inset-x-0 top-0 z-50">
       <motion.div style={{ scaleX: progress }} className="h-px origin-left bg-accent" />
       <nav
-        aria-label="Main"
+        aria-label={t('Main', 'Hauptnavigation')}
         className={cx(
           'mx-auto mt-3 flex max-w-[1400px] items-center justify-between gap-3 rounded-full px-3 py-2 transition-all duration-500 md:px-4',
           scrolled ? 'w-[calc(100%-1.5rem)] border border-line bg-ink/70 backdrop-blur-xl md:w-[calc(100%-3rem)]' : 'w-full border border-transparent',
         )}
       >
-        <Link href="/" onClick={goTop} className="group flex items-center gap-2.5 pl-1" aria-label="Phyo Wai Lin, back to top">
+        <Link href="/" onClick={goTop} className="group flex items-center gap-2.5 pl-1" aria-label={t('Phyo Wai Lin, back to top', 'Phyo Wai Lin, zurück nach oben')}>
           <span className="grid h-8 w-8 place-items-center rounded-full bg-paper font-display text-[14px] text-ink transition-all duration-500 group-hover:-rotate-12 group-hover:bg-accent group-hover:text-on-accent">
             P
           </span>
@@ -101,30 +127,31 @@ export default function Nav() {
                   />
                 )}
                 {active === l.id && <span aria-hidden className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
-                {l.label}
+                {t(l.en, l.de)}
               </Link>
             </li>
           ))}
         </ul>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <LangToggle />
           <Magnetic>
-          <button type="button" onClick={openRecruiter} className="group flex items-center gap-1.5 rounded-full border border-line-2 px-3 py-1.5 text-xs text-paper transition-colors hover:border-accent/60 hover:bg-accent-soft active:scale-95">
-            <Icon name="bolt" size={13} className="text-accent transition-transform duration-300 group-hover:scale-125" /> 30s
+          <button type="button" onClick={openRecruiter} aria-label={t('30-second version', '30-Sekunden-Version')} className="group flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-xs text-paper md:h-[30px] transition-colors hover:border-accent/60 hover:bg-accent-soft active:scale-95">
+            <Icon name="bolt" size={13} className="text-accent transition-transform duration-300 group-hover:scale-125" /> {t('30s', '30 s')}
           </button>
           </Magnetic>
           <Magnetic>
-          <button type="button" onClick={openPalette} aria-label="Open command palette" className="flex items-center gap-1.5 rounded-full border border-line-2 px-3 py-1.5 text-xs text-muted transition-colors hover:border-paper/40 hover:text-paper active:scale-95">
+          <button type="button" onClick={openPalette} aria-label={t('Open command palette', 'Befehlspalette öffnen')} className="hidden items-center md:flex gap-1.5 rounded-full border border-line-2 px-3 py-1.5 text-xs text-muted transition-colors hover:border-paper/40 hover:text-paper active:scale-95">
             <Icon name="command" size={13} />
-            <span className="hidden sm:inline">K</span>
+            <span>K</span>
           </button>
           </Magnetic>
           <Magnetic>
           <button
             type="button"
             onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="group grid h-[30px] w-[30px] place-items-center overflow-hidden rounded-full border border-line-2 text-muted transition-colors hover:border-accent/60 hover:text-accent active:scale-90"
+            aria-label={theme === 'dark' ? t('Switch to light theme', 'Zum hellen Design wechseln') : t('Switch to dark theme', 'Zum dunklen Design wechseln')}
+            className="group grid h-9 w-9 place-items-center md:h-[30px] md:w-[30px] overflow-hidden rounded-full border border-line-2 text-muted transition-colors hover:border-accent/60 hover:text-accent active:scale-90"
           >
             <span className="relative block h-[15px] w-[15px]">
               <span className={cx('absolute inset-0 transition-all duration-500', theme === 'dark' ? 'translate-y-0 rotate-0 opacity-100' : '-translate-y-5 rotate-90 opacity-0')}>
@@ -136,8 +163,58 @@ export default function Nav() {
             </span>
           </button>
           </Magnetic>
+          <button
+            type="button"
+            onClick={() => setMenu((m) => !m)}
+            aria-label={menu ? t('Close menu', 'Menü schließen') : t('Open menu', 'Menü öffnen')}
+            aria-expanded={menu}
+            aria-controls="mobile-menu"
+            className="grid h-9 w-9 place-items-center rounded-full border border-line-2 text-paper transition-colors active:scale-90 md:hidden"
+          >
+            <Icon name={menu ? 'close' : 'menu'} size={16} />
+          </button>
         </div>
       </nav>
+
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            id="mobile-menu"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-x-3 top-[68px] bottom-3 flex flex-col overflow-y-auto rounded-3xl border border-line bg-panel/95 p-5 shadow-2xl backdrop-blur-xl md:hidden"
+          >
+            <ul className="flex flex-col">
+              {links.map((l, i) => (
+                <motion.li key={l.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i + 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+                  <Link
+                    href={`/#${l.id}`}
+                    onClick={() => setMenu(false)}
+                    className={cx('flex items-center justify-between border-b border-line py-4 font-display text-3xl', active === l.id ? 'text-accent' : 'text-paper')}
+                  >
+                    {t(l.en, l.de)}
+                    <Icon name="arrowRight" size={20} className="text-faint" />
+                  </Link>
+                </motion.li>
+              ))}
+            </ul>
+            <div className="mt-auto flex flex-col gap-2 pt-8">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenu(false);
+                  openPalette();
+                }}
+                className="flex h-12 items-center gap-2.5 rounded-full border border-line-2 px-5 text-sm text-muted"
+              >
+                <Icon name="command" size={15} /> {t('Search projects & actions', 'Projekte & Aktionen suchen')}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

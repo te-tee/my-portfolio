@@ -14,13 +14,19 @@ export default function BootIntro() {
     let seen = false;
     try {
       seen = sessionStorage.getItem('booted') === '1';
-      sessionStorage.setItem('booted', '1');
     } catch {}
     if (seen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Mark as seen only once the intro ends, so StrictMode's double effect run can't strand the curtain.
+    const finish = () => {
+      try {
+        sessionStorage.setItem('booted', '1');
+      } catch {}
+      setShow(false);
+    };
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShow(true);
-    const done = setTimeout(() => setShow(false), 1300);
-    const skip = () => setShow(false);
+    const done = setTimeout(finish, 1300);
+    const skip = finish;
     window.addEventListener('keydown', skip, { once: true });
     window.addEventListener('pointerdown', skip, { once: true });
     return () => {

@@ -9,6 +9,8 @@ Recruiters and judges spend seconds on a portfolio, and every portfolio claims t
 - **Hero: a live loss landscape.** Topographic contours (marching squares on canvas) of a drifting loss surface, shaded cobalt in the valleys and warm on the peaks. Learners roll downhill by gradient descent with momentum. Your cursor digs a valley they chase, a click drops another learner, and a lab-notebook card shows the step count and loss live.
 - **Scroll choreography.** The hero is pinned: scrolling disperses the cloud before the page moves on. A pinned manifesto sharpens word by word. Headings rise out of masks, project demos grow into place, Journey is a text-only timeline rail that scrolls sideways while pinned (desktop), and the page closes on an inverted-theme contact panel. Everything is built with Motion's `useScroll`.
 - **Two themes, light by default.** Warm skin-tone light and graphite dark, with an electric cobalt accent. Switching grows the new theme as a circle from the toggle (View Transitions API plus a `clip-path` animation). The choice is remembered, and a tiny script in `<head>` applies it before first paint so there's no flash.
+- **English / Deutsch.** An EN | DE switch in the nav (English by default) translates the whole site, demos included, with German number and date formats (71,6 %, Okt. 2026). No routing or i18n library: the language lives on `<html lang>`, a `<head>` script restores the visitor's choice before first paint, and `useSyncExternalStore` keeps hydration clean. Metadata stays English for search engines.
+- **Mobile first-class.** Below 768 px the nav becomes a menu sheet; tap targets are at least 36 px, demos take touch input, and keyboard-only hints are hidden on touch screens.
 - **Playable projects.** Every featured project has a browser demo that shows its core idea in about ten seconds:
 
   | Project | Demo |
@@ -46,6 +48,7 @@ Pushing to `main` deploys via `.github/workflows/nextjs.yml`.
 All text lives in two typed files:
 - `src/content/site.ts`: profile, highlights, journey, skills (with the projects each skill was used in)
 - `src/content/projects.ts`: case studies, metrics with evidence links, decisions, limits, YouTube ids
+- `src/content/de.ts`: the German version of the prose above, in one file so it can be reviewed in one place. UI strings sit next to their markup as `t('English', 'Deutsch')`.
 
 To add a demo video, set `video: '<youtube id>'` on the project.
 
@@ -54,6 +57,7 @@ To add a demo video, set `video: '<youtube id>'` on the project.
 src/app/            routes: home, /work/[slug], OG image, sitemap, robots
 src/components/     hero (KineticName), sections, nav + theme toggle, ⌘K palette, 30-second view
 src/lib/theme.ts    theme tokens for canvas/SVG, circular theme transition
+src/lib/i18n.ts     EN/DE language store and t() helper
 src/demos/          the six playable demos
 src/content/        all copy and data
 ```

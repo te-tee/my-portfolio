@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
-import { projects } from '@/content/projects';
 import { profile } from '@/content/site';
+import { useContent } from '@/content/useContent';
+import { useLang } from '@/lib/i18n';
 import { asset } from '@/lib/utils';
 import { useUI } from './UIProvider';
 import Icon from './Icon';
@@ -15,6 +16,8 @@ type Item = { id: string; group: string; label: string; hint?: string; run: () =
 export default function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const ui = useUI();
+  const { projects } = useContent();
+  const { t, lang, setLang } = useLang();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
@@ -28,22 +31,26 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       onClose();
       window.open(asset(href), '_blank', 'noopener');
     };
+    const quick = t('Quick', 'Schnellzugriff');
+    const nav = t('Navigate', 'Navigation');
+    // keywords stay bilingual so a search in either language finds the item
     return [
-      { id: 'recruiter', group: 'Quick', label: '30-second version', hint: 'Everything on one screen', run: () => ui.openRecruiter(), keywords: 'summary tldr recruiter' },
-      { id: 'cv', group: 'Quick', label: 'Download CV (PDF)', run: ext(profile.cv), keywords: 'resume' },
-      { id: 'theme', group: 'Quick', label: 'Switch light / dark theme', run: () => (onClose(), setTimeout(() => toggleTheme(), 60)), keywords: 'theme dark light mode colour color' },
-      { id: 'email', group: 'Quick', label: 'Copy email address', hint: profile.email, run: () => (onClose(), ui.copyEmail()), keywords: 'contact mail' },
-      { id: 'work', group: 'Navigate', label: 'Selected work', run: go('/#work') },
-      { id: 'journey', group: 'Navigate', label: 'Journey: education & awards', run: go('/#journey'), keywords: 'education awards scholarship' },
-      { id: 'toolbox', group: 'Navigate', label: 'Toolbox: skills', run: go('/#toolbox'), keywords: 'skills stack' },
-      { id: 'contact', group: 'Navigate', label: 'Contact', run: go('/#contact') },
+      { id: 'recruiter', group: quick, label: t('30-second version', '30-Sekunden-Version'), hint: t('Everything on one screen', 'Alles auf einen Blick'), run: () => ui.openRecruiter(), keywords: 'summary tldr recruiter zusammenfassung' },
+      { id: 'cv', group: quick, label: t('Download CV (PDF)', 'Lebenslauf herunterladen (PDF, Englisch)'), run: ext(profile.cv), keywords: 'resume cv lebenslauf' },
+      { id: 'theme', group: quick, label: t('Switch light / dark theme', 'Helles / dunkles Design'), run: () => (onClose(), setTimeout(() => toggleTheme(), 60)), keywords: 'theme dark light mode colour color design hell dunkel' },
+      { id: 'lang', group: quick, label: t('Auf Deutsch wechseln', 'Switch to English'), run: () => (onClose(), setLang(lang === 'de' ? 'en' : 'de')), keywords: 'language sprache deutsch english german englisch' },
+      { id: 'email', group: quick, label: t('Copy email address', 'E-Mail-Adresse kopieren'), hint: profile.email, run: () => (onClose(), ui.copyEmail()), keywords: 'contact mail kontakt' },
+      { id: 'work', group: nav, label: t('Selected work', 'Ausgewählte Projekte'), run: go('/#work'), keywords: 'work projects projekte' },
+      { id: 'journey', group: nav, label: t('Journey: education & awards', 'Werdegang: Ausbildung & Auszeichnungen'), run: go('/#journey'), keywords: 'education awards scholarship ausbildung stipendium studium' },
+      { id: 'toolbox', group: nav, label: t('Toolbox: skills', 'Skills & Kenntnisse'), run: go('/#toolbox'), keywords: 'skills stack kenntnisse' },
+      { id: 'contact', group: nav, label: t('Contact', 'Kontakt'), run: go('/#contact'), keywords: 'contact kontakt' },
       ...projects
         .filter((p) => p.featured)
-        .map((p) => ({ id: p.slug, group: 'Case studies', label: p.title, hint: p.hook, run: go(`/work/${p.slug}/`), keywords: `${p.stack.join(' ')} ${p.kicker} ${p.summary}` })),
-      { id: 'gh', group: 'Elsewhere', label: 'GitHub', hint: 'te-tee', run: ext(profile.github) },
-      { id: 'li', group: 'Elsewhere', label: 'LinkedIn', run: ext(profile.linkedin) },
+        .map((p) => ({ id: p.slug, group: t('Case studies', 'Fallstudien'), label: p.title, hint: p.hook, run: go(`/work/${p.slug}/`), keywords: `${p.stack.join(' ')} ${p.kicker} ${p.summary}` })),
+      { id: 'gh', group: t('Elsewhere', 'Extern'), label: 'GitHub', hint: 'te-tee', run: ext(profile.github) },
+      { id: 'li', group: t('Elsewhere', 'Extern'), label: 'LinkedIn', run: ext(profile.linkedin) },
     ];
-  }, [onClose, router, ui]);
+  }, [onClose, router, ui, projects, t, lang, setLang]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -82,7 +89,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[70] flex items-start justify-center bg-ink/70 px-4 pt-[14vh] backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex items-start justify-center bg-ink/70 px-4 pt-[10vh] sm:pt-[14vh] backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -91,7 +98,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Command palette"
+            aria-label={t('Command palette', 'Befehlspalette')}
             initial={{ opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -108,14 +115,14 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
                 }}
                 autoFocus
                 onKeyDown={onKey}
-                placeholder="Jump to a project, copy email, download CV…"
+                placeholder={t('Jump to a project, copy email, CV…', 'Projekt, E-Mail, Lebenslauf…')}
                 className="h-14 w-full bg-transparent text-[15px] text-paper placeholder:text-faint focus:outline-none focus-visible:outline-none"
-                aria-label="Search commands"
+                aria-label={t('Search commands', 'Befehle durchsuchen')}
               />
-              <button type="button" onClick={onClose} className="shrink-0 rounded-md border border-line-2 px-2 py-1 font-mono text-[10px] text-muted transition-colors hover:border-paper/40 hover:text-paper" aria-label="Close command palette">ESC</button>
+              <button type="button" onClick={onClose} className="shrink-0 rounded-md border border-line-2 px-2 py-1 font-mono text-[10px] text-muted transition-colors hover:border-paper/40 hover:text-paper" aria-label={t('Close command palette', 'Befehlspalette schließen')}>ESC</button>
             </div>
             <ul ref={listRef} className="max-h-[50vh] overflow-y-auto p-2" role="listbox">
-              {filtered.length === 0 && <li className="px-3 py-8 text-center text-sm text-faint">No match. Try “telltale” or “cv”.</li>}
+              {filtered.length === 0 && <li className="px-3 py-8 text-center text-sm text-faint">{t('No match. Try “telltale” or “cv”.', 'Kein Treffer. Versuchen Sie „telltale“ oder „lebenslauf“.')}</li>}
               {filtered.map((it, idx) => {
                 const header = it.group !== lastGroup ? it.group : null;
                 lastGroup = it.group;
@@ -138,10 +145,10 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
                 );
               })}
             </ul>
-            <div className="flex items-center gap-4 border-t border-line px-4 py-2 font-mono text-[10px] text-faint">
-              <span>↑↓ move</span>
-              <span>↵ open</span>
-              <span className="ml-auto">⌘K toggle</span>
+            <div className="hidden items-center gap-4 border-t border-line px-4 py-2 font-mono text-[10px] text-faint [@media(hover:hover)]:flex">
+              <span>↑↓ {t('move', 'bewegen')}</span>
+              <span>↵ {t('open', 'öffnen')}</span>
+              <span className="ml-auto">⌘K {t('toggle', 'ein/aus')}</span>
             </div>
           </motion.div>
         </motion.div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { cx } from '@/lib/utils';
+import { useLang } from '@/lib/i18n';
 
 export default function DemoFrame({
   title,
@@ -17,6 +18,7 @@ export default function DemoFrame({
   footer?: React.ReactNode;
   className?: string;
 }) {
+  const { t } = useLang();
   const tone = {
     muted: 'text-muted border-line-2',
     ok: 'text-proof border-proof/40 bg-proof-soft',
@@ -33,7 +35,7 @@ export default function DemoFrame({
             <span className="h-2 w-2 rounded-full bg-paper/10" />
           </span>
           <span className="truncate font-mono text-[10.5px] tracking-[0.14em] text-faint uppercase">
-            <span className="text-accent">playable</span> · {title}
+            <span className="text-accent">{t('playable', 'interaktiv')}</span> · {title}
           </span>
         </div>
         {status && (

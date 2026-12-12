@@ -10,6 +10,7 @@ import DemoFrame, { DemoButton } from './DemoFrame';
 import { useFrame, useInView, usePrefersReducedMotion } from '@/lib/hooks';
 import { mulberry32 } from '@/lib/utils';
 import { alpha, usePalette } from '@/lib/theme';
+import { useLang } from '@/lib/i18n';
 
 const BUDGETS = [9, 16, 25, 36, 64];
 const WIDTH = 0.045;
@@ -29,6 +30,8 @@ function randPts(n: number, seed: number) {
 
 export default function HpoDemo() {
   const pal = usePalette();
+  const { t, lang } = useLang();
+  const num = (v: number, d: number) => v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
   const [ref, inView] = useInView<HTMLDivElement>();
   const reduced = usePrefersReducedMotion();
   const [n, setN] = useState(16);
@@ -78,23 +81,34 @@ export default function HpoDemo() {
   return (
     <div ref={ref}>
       <DemoFrame
-        title="Seminar mini · grid vs random, same budget"
-        status={shown >= n ? (rBest > gBest ? 'random wins this run' : rBest < gBest ? 'grid wins this run' : 'tie') : 'racing…'}
+        title={t('Seminar mini · grid vs random, same budget', 'Seminar-Mini · Grid vs. Random, gleiches Budget')}
+        status={
+          shown >= n
+            ? rBest > gBest
+              ? t('random wins this run', 'Random gewinnt diesen Lauf')
+              : rBest < gBest
+                ? t('grid wins this run', 'Grid gewinnt diesen Lauf')
+                : t('tie', 'Gleichstand')
+            : t('racing…', 'läuft…')
+        }
         statusTone={shown >= n ? (rBest > gBest ? 'ok' : 'care') : 'muted'}
-        footer="Toy objective where only one hyperparameter matters (the bright band). An illustration of the paper’s argument, not the seminar’s RBF-SVM experiment."
+        footer={t(
+          'Toy objective where only one hyperparameter matters (the bright band). An illustration of the paper’s argument, not the seminar’s RBF-SVM experiment.',
+          'Spielzeug-Zielfunktion, bei der nur ein Hyperparameter zählt (das helle Band). Eine Veranschaulichung des Arguments, nicht das RBF-SVM-Experiment aus dem Seminar.',
+        )}
       >
         <div className="p-4">
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="mr-1 font-mono text-[10px] tracking-[0.16em] text-faint uppercase">Budget</span>
+            <span className="mr-1 font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{t('Budget', 'Budget')}</span>
             {BUDGETS.map((b) => (
               <DemoButton key={b} active={b === n} onClick={() => restart(b, seed)}>
                 {b}
               </DemoButton>
             ))}
             <span className="mx-1 h-4 w-px bg-line-2" />
-            <DemoButton onClick={() => restart(n, seed + 1)}>New problem</DemoButton>
+            <DemoButton onClick={() => restart(n, seed + 1)}>{t('New problem', 'Neues Problem')}</DemoButton>
             <DemoButton tone="proof" onClick={repeat}>
-              Repeat 2000×
+              {t('Repeat 2000×', '2000× wiederholen')}
             </DemoButton>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -108,10 +122,10 @@ export default function HpoDemo() {
                   <div className="mb-1.5 flex items-baseline justify-between font-mono text-[11px]">
                     <span style={{ color: p.color }}>{p.name}</span>
                     <span className="text-faint">
-                      best <span className="text-paper tabular-nums">{p.best.toFixed(3)}</span>
+                      {t('best', 'bester')} <span className="text-paper tabular-nums">{num(p.best, 3)}</span>
                     </span>
                   </div>
-                  <svg viewBox="0 0 100 116" className="font-mono w-full rounded-lg border border-line bg-ink/60" role="img" aria-label={`${p.name}: ${tried.size} distinct values of the important hyperparameter tried`}>
+                  <svg viewBox="0 0 100 116" className="font-mono w-full rounded-lg border border-line bg-ink/60" role="img" aria-label={`${p.name}: ${tried.size} ${t('distinct values of the important hyperparameter tried', 'verschiedene Werte des wichtigen Hyperparameters getestet')}`}>
                     <defs>
                       <linearGradient id={`hpo-band-${pi}`} x1="0" x2="1">
                         {Array.from({ length: 41 }, (_, i) => {
@@ -129,7 +143,7 @@ export default function HpoDemo() {
                       <line key={x} x1={Number(x) * 100} x2={Number(x) * 100} y1="102" y2="110" stroke={p.color} strokeWidth="0.5" />
                     ))}
                     <text x="0.5" y="115" fontSize="3.6" fill={pal.faint}>
-                      {tried.size} distinct values on the axis that matters
+                      {tried.size} {t('distinct values on the axis that matters', 'verschiedene Werte auf der relevanten Achse')}
                     </text>
                   </svg>
                 </div>
@@ -138,14 +152,25 @@ export default function HpoDemo() {
           </div>
           <div className="mt-4 min-h-[44px] rounded-lg border border-line bg-ink/40 px-3 py-2.5 text-sm">
             {stats ? (
-              <span>
-                Over {stats.runs.toLocaleString('en')} problems at budget {n}, random beat the grid in{' '}
-                <span className="font-mono text-proof">{((stats.wins / stats.runs) * 100).toFixed(1)}%</span> of runs (mean best{' '}
-                <span className="font-mono">{stats.r.toFixed(3)}</span> vs <span className="font-mono">{stats.g.toFixed(3)}</span>).
-              </span>
+              lang === 'de' ? (
+                <span>
+                  Über {stats.runs.toLocaleString('de')} Probleme bei Budget {n} schlug Random das Grid in{' '}
+                  <span className="font-mono text-proof">{num((stats.wins / stats.runs) * 100, 1)} %</span> der Läufe (Mittel des besten Werts{' '}
+                  <span className="font-mono">{num(stats.r, 3)}</span> vs. <span className="font-mono">{num(stats.g, 3)}</span>).
+                </span>
+              ) : (
+                <span>
+                  Over {stats.runs.toLocaleString('en')} problems at budget {n}, random beat the grid in{' '}
+                  <span className="font-mono text-proof">{num((stats.wins / stats.runs) * 100, 1)}%</span> of runs (mean best{' '}
+                  <span className="font-mono">{num(stats.r, 3)}</span> vs <span className="font-mono">{num(stats.g, 3)}</span>).
+                </span>
+              )
             ) : (
               <span className="text-muted">
-                The grid re-tests the same few values of the hyperparameter that matters. Random spends every trial on a new one.
+                {t(
+                  'The grid re-tests the same few values of the hyperparameter that matters. Random spends every trial on a new one.',
+                  'Das Grid testet immer wieder dieselben wenigen Werte des relevanten Hyperparameters. Random nutzt jeden Versuch für einen neuen.',
+                )}
               </span>
             )}
           </div>

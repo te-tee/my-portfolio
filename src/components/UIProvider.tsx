@@ -6,6 +6,7 @@ import CommandPalette from './CommandPalette';
 import RecruiterView from './RecruiterView';
 import { profile } from '@/content/site';
 import Icon from './Icon';
+import { useLang } from '@/lib/i18n';
 
 type UI = {
   openPalette: () => void;
@@ -25,6 +26,7 @@ export default function UIProvider({ children }: { children: React.ReactNode }) 
   const [palette, setPalette] = useState(false);
   const [recruiter, setRecruiter] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const { t } = useLang();
 
   const toast = useCallback((m: string) => {
     setMsg(m);
@@ -33,10 +35,10 @@ export default function UIProvider({ children }: { children: React.ReactNode }) 
 
   const copyEmail = useCallback(() => {
     navigator.clipboard?.writeText(profile.email).then(
-      () => toast(`Copied ${profile.email}`),
+      () => toast(`${t('Copied', 'Kopiert:')} ${profile.email}`),
       () => (window.location.href = `mailto:${profile.email}`),
     );
-  }, [toast]);
+  }, [toast, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

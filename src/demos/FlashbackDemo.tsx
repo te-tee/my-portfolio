@@ -12,21 +12,22 @@ import { useFrame, useInView, usePrefersReducedMotion } from '@/lib/hooks';
 import { cx } from '@/lib/utils';
 import { alpha, usePalette } from '@/lib/theme';
 import Icon from '@/components/Icon';
+import { useLang } from '@/lib/i18n';
 
 const DAYS = 120;
 const SHIP = 112;
 const OUTAGE = 114;
 
 type Level = 'must' | 'should';
-type Finding = { id: string; from: number; level: Level; title: string; evidence: string };
+type Finding = { id: string; from: number; level: Level; title: string; evidence: string; titleDe: string; evidenceDe: string };
 
 const FINDINGS: Finding[] = [
-  { id: 'broke', from: 30, level: 'should', title: 'Area broke before', evidence: 'INC-41 · double booking in ticketing, caused by release R2' },
-  { id: 'runbook', from: 30, level: 'should', title: 'Stale runbook', evidence: 'Ticketing runbook last reviewed day 10, before INC-41' },
-  { id: 'lesson', from: 36, level: 'must', title: 'Lesson broken', evidence: 'PM-41 guard `seat_hold_minutes >= 5`; TIX-167 sets `= 3`' },
-  { id: 'rollback', from: 100, level: 'should', title: 'No rollback plan', evidence: 'TIX-167 description and subtasks never mention rollback' },
-  { id: 'owner', from: 100, level: 'must', title: 'Owner not involved', evidence: 'Area owner is not assignee or watcher (must: area has incident history)' },
-  { id: 'fire', from: OUTAGE, level: 'must', title: 'Active fire', evidence: 'INC-72 “Same seat sold to two fans” is open right now' },
+  { id: 'broke', from: 30, level: 'should', title: 'Area broke before', evidence: 'INC-41 · double booking in ticketing, caused by release R2', titleDe: 'Bereich schon einmal ausgefallen', evidenceDe: 'INC-41 · Doppelbuchung im Ticketing, verursacht durch Release R2' },
+  { id: 'runbook', from: 30, level: 'should', title: 'Stale runbook', evidence: 'Ticketing runbook last reviewed day 10, before INC-41', titleDe: 'Veraltetes Runbook', evidenceDe: 'Ticketing-Runbook zuletzt an Tag 10 geprüft, vor INC-41' },
+  { id: 'lesson', from: 36, level: 'must', title: 'Lesson broken', evidence: 'PM-41 guard `seat_hold_minutes >= 5`; TIX-167 sets `= 3`', titleDe: 'Lesson verletzt', evidenceDe: 'PM-41-Guard `seat_hold_minutes >= 5`; TIX-167 setzt `= 3`' },
+  { id: 'rollback', from: 100, level: 'should', title: 'No rollback plan', evidence: 'TIX-167 description and subtasks never mention rollback', titleDe: 'Kein Rollback-Plan', evidenceDe: 'Beschreibung und Subtasks von TIX-167 erwähnen nie ein Rollback' },
+  { id: 'owner', from: 100, level: 'must', title: 'Owner not involved', evidence: 'Area owner is not assignee or watcher (must: area has incident history)', titleDe: 'Owner nicht beteiligt', evidenceDe: 'Bereichs-Owner ist weder Assignee noch Watcher (Must: Bereich hat Incident-Historie)' },
+  { id: 'fire', from: OUTAGE, level: 'must', title: 'Active fire', evidence: 'INC-72 “Same seat sold to two fans” is open right now', titleDe: 'Aktiver Incident', evidenceDe: 'INC-72 „Derselbe Sitzplatz an zwei Fans verkauft“ ist gerade offen' },
 ];
 
 const RELEASES = [
@@ -42,22 +43,25 @@ const INCIDENTS = [
 ];
 const LESSONS = [{ d: 36, label: 'PM-41' }];
 
+const VERDICT_DE = { Blocked: 'Blockiert', 'Ship with care': 'Mit Vorsicht ausliefern', Ready: 'Bereit' } as const;
+
 function verdictOf(day: number) {
   const open = FINDINGS.filter((f) => f.from <= day);
-  const v = open.some((f) => f.level === 'must') ? 'Blocked' : open.length ? 'Ship with care' : 'Ready';
+  const v: keyof typeof VERDICT_DE = open.some((f) => f.level === 'must') ? 'Blocked' : open.length ? 'Ship with care' : 'Ready';
   return { open, v } as const;
 }
 
 export default function FlashbackDemo() {
   const [tab, setTab] = useState<'time' | 'ledger'>('time');
+  const { t } = useLang();
   return (
     <div>
-      <div className="mb-3 flex gap-2" role="tablist" aria-label="Flashback demo mode">
+      <div className="mb-3 flex gap-2" role="tablist" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
         <DemoButton active={tab === 'time'} onClick={() => setTab('time')}>
-          <Icon name="rewind" size={13} /> Time machine
+          <Icon name="rewind" size={13} /> {t('Time machine', 'Zeitmaschine')}
         </DemoButton>
         <DemoButton active={tab === 'ledger'} onClick={() => setTab('ledger')}>
-          <Icon name="lock" size={13} /> Signed ledger
+          <Icon name="lock" size={13} /> {t('Signed ledger', 'Signiertes Ledger')}
         </DemoButton>
       </div>
       {tab === 'time' ? <TimeMachine /> : <Ledger />}
@@ -67,6 +71,8 @@ export default function FlashbackDemo() {
 
 function TimeMachine() {
   const pal = usePalette();
+  const { t, lang } = useLang();
+  const de = lang === 'de';
   const [day, setDay] = useState(SHIP - 1);
   const [playing, setPlaying] = useState(false);
   const [ref, inView] = useInView<HTMLDivElement>();
@@ -96,17 +102,21 @@ function TimeMachine() {
   const x = (d: number) => padX + (d / DAYS) * (W - padX * 2);
   const tone = v === 'Blocked' ? 'bad' : v === 'Ship with care' ? 'care' : 'ok';
   const dot = v === 'Blocked' ? 'bg-block' : v === 'Ship with care' ? 'bg-care' : 'bg-proof';
+  const vLabel = de ? VERDICT_DE[v] : v;
 
   return (
     <div ref={ref}>
       <DemoFrame
-        title="Flashback mini · change TIX-167, seat-hold tweak"
-        status={`${v} · day ${Math.floor(day)}`}
+        title={t('Flashback mini · change TIX-167, seat-hold tweak', 'Flashback-Mini · Änderung TIX-167, Seat-Hold-Anpassung')}
+        status={`${vLabel} · ${t('day', 'Tag')} ${Math.floor(day)}`}
         statusTone={tone}
-        footer="Synthetic story modelled on the real demo data. Rules decide; every finding cites the evidence the team had that day."
+        footer={t(
+          'Synthetic story modelled on the real demo data. Rules decide; every finding cites the evidence the team had that day.',
+          'Fiktives Szenario nach dem Vorbild der echten Demodaten. Regeln entscheiden; jeder Befund zitiert die Belege, die das Team an diesem Tag hatte.',
+        )}
       >
         <div className="p-4">
-          <svg viewBox={`0 0 ${W} ${H}`} className="font-mono w-full" role="img" aria-label="Project timeline with releases, incidents and lessons">
+          <svg viewBox={`0 0 ${W} ${H}`} className="font-mono w-full" role="img" aria-label={t('Project timeline with releases, incidents and lessons', 'Projektzeitleiste mit Releases, Incidents und Lessons')}>
             <line x1={padX} x2={W - padX} y1={base} y2={base} stroke={alpha(pal.paper, 0.15)} />
             {/* future is fog */}
             <rect x={x(day)} y={0} width={Math.max(0, W - padX - x(day))} height={H} fill={alpha(pal.ink, 0.7)} />
@@ -127,7 +137,7 @@ function TimeMachine() {
               <g key={l.label} opacity={l.d <= day ? 1 : 0.15}>
                 <circle cx={x(l.d)} cy={base} r={4} fill={pal.proof} />
                 <text x={x(l.d) + 6} y={base + 16} fill={pal.proof} fontSize="10">
-                  {l.label} lesson
+                  {l.label} {t('lesson', 'Lesson')}
                 </text>
               </g>
             ))}
@@ -141,12 +151,12 @@ function TimeMachine() {
             ))}
             <line x1={x(day)} x2={x(day)} y1={6} y2={H - 4} stroke={pal.accent} strokeWidth={1.5} />
             <text x={Math.min(x(day) + 5, W - 70)} y={14} fill={pal.accent} fontSize="10">
-              today · d{Math.floor(day)}
+              {t('today · d', 'heute · T')}{Math.floor(day)}
             </text>
           </svg>
 
           <div className="mt-2 flex items-center gap-3">
-            <button type="button" onClick={play} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line-2 text-xs hover:bg-paper/5" aria-label={playing ? 'Pause' : 'Play history'}>
+            <button type="button" onClick={play} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line-2 text-xs hover:bg-paper/5" aria-label={playing ? t('Pause', 'Pausieren') : t('Play history', 'Verlauf abspielen')}>
               <Icon name={playing ? 'pause' : 'play'} size={13} />
             </button>
             <input
@@ -160,30 +170,32 @@ function TimeMachine() {
                 setPlaying(false);
                 setDay(Number(e.target.value));
               }}
-              aria-label="Day in project history"
+              aria-label={t('Day in project history', 'Tag im Projektverlauf')}
             />
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[200px_minmax(0,1fr)]">
             <div className="rounded-xl border border-line bg-ink/50 p-4">
-              <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">Verdict on TIX-167</div>
+              <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{t('Verdict on TIX-167', 'Urteil zu TIX-167')}</div>
               <div className="mt-2 flex items-center gap-2 text-xl font-medium">
                 <span className={cx('h-2.5 w-2.5 rounded-full', dot)} />
-                {v}
+                {vLabel}
               </div>
               <p className="mt-3 text-xs leading-relaxed text-muted">
                 {day < firstBlocked
-                  ? 'Drag forward. Watch what the team learns before this change ships on day 112.'
+                  ? t('Drag forward. Watch what the team learns before this change ships on day 112.', 'Ziehen Sie nach vorn. Sehen Sie, was das Team lernt, bevor diese Änderung an Tag 112 ausgeliefert wird.')
                   : day < OUTAGE
-                    ? `Blocked since day ${firstBlocked}: ${SHIP - firstBlocked} days before it shipped, quoting a postmortem the team already wrote.`
-                    : 'Day 114: the outage. Flashback had the evidence 78 days earlier.'}
+                    ? de
+                      ? `Blockiert seit Tag ${firstBlocked}: ${SHIP - firstBlocked} Tage vor der Auslieferung, mit Verweis auf ein Postmortem, das das Team bereits geschrieben hatte.`
+                      : `Blocked since day ${firstBlocked}: ${SHIP - firstBlocked} days before it shipped, quoting a postmortem the team already wrote.`
+                    : t('Day 114: the outage. Flashback had the evidence 78 days earlier.', 'Tag 114: der Ausfall. Flashback hatte die Belege schon 78 Tage vorher.')}
               </p>
             </div>
-            <ul className="min-w-0 space-y-1.5" aria-label="Open findings">
+            <ul className="min-w-0 space-y-1.5" aria-label={t('Open findings', 'Offene Befunde')}>
               <AnimatePresence initial={false}>
                 {open.length === 0 && (
                   <motion.li key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm text-faint">
-                    Nothing known yet. 🟢 Ready.
+                    {t('Nothing known yet. 🟢 Ready.', 'Noch nichts bekannt. 🟢 Bereit.')}
                   </motion.li>
                 )}
                 {open.map((f) => (
@@ -197,9 +209,10 @@ function TimeMachine() {
                   >
                     <span className={cx('mt-0.5 rounded px-1.5 py-0.5 font-mono text-[9px] uppercase', f.level === 'must' ? 'bg-block/15 text-block' : 'bg-care/15 text-care')}>{f.level}</span>
                     <div className="min-w-0">
-                      <div className="text-sm text-paper">{f.title}</div>
+                      <div className="text-sm text-paper">{de ? f.titleDe : f.title}</div>
                       <div className="truncate font-mono text-[10.5px] text-faint">
-                        d{f.from} · {f.evidence}
+                        {de ? 'T' : 'd'}
+                        {f.from} · {de ? f.evidenceDe : f.evidence}
                       </div>
                     </div>
                   </motion.li>
@@ -222,11 +235,26 @@ const REASONS = [
   'Runbook review booked for next sprint',
   'Low traffic window, on-call aware',
 ];
+// Entries are signed over their canonical (English) text; German is a display-only translation.
+const LEDGER_DE: Record<string, string> = {
+  'release R4 shipped': 'Release R4 ausgeliefert',
+  'accepted: stale runbook': 'akzeptiert: veraltetes Runbook',
+  'fix: owner added as reviewer': 'Fix: Owner als Reviewer hinzugefügt',
+  'accepted: no rollback plan': 'akzeptiert: kein Rollback-Plan',
+  'Owner pinged on Slack, reviewing post-release': 'Owner per Slack informiert, prüft nach dem Release',
+  'Rollback is a feature flag, documented in TIX-170': 'Rollback per Feature-Flag, dokumentiert in TIX-170',
+  'Runbook review booked for next sprint': 'Runbook-Review für den nächsten Sprint eingeplant',
+  'Low traffic window, on-call aware': 'Zeitfenster mit wenig Traffic, Bereitschaft informiert',
+  'Approved by CTO (never happened)': 'Vom CTO genehmigt (nie passiert)',
+};
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 const payload = (e: Omit<Entry, 'mac'>) => `${e.seq}|${e.action}|${e.who}|${e.reason}|${e.prev}`;
 
 function Ledger() {
+  const { t, lang } = useLang();
+  const de = lang === 'de';
+  const show = (s: string) => (de ? (LEDGER_DE[s] ?? s) : s);
   const keyRef = useRef<CryptoKey | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [valid, setValid] = useState<boolean[]>([]);
@@ -297,27 +325,32 @@ function Ledger() {
 
   if (!supported)
     return (
-      <DemoFrame title="Flashback ledger">
-        <p className="p-6 text-sm text-muted">This browser has no WebCrypto. Open the page over HTTPS to try the signed ledger.</p>
+      <DemoFrame title={t('Flashback ledger', 'Flashback-Ledger')}>
+        <p className="p-6 text-sm text-muted">
+          {t('This browser has no WebCrypto. Open the page over HTTPS to try the signed ledger.', 'Dieser Browser unterstützt kein WebCrypto. Öffnen Sie die Seite über HTTPS, um das signierte Ledger auszuprobieren.')}
+        </p>
       </DemoFrame>
     );
 
   return (
     <DemoFrame
-      title="Flashback ledger · HMAC-SHA256 hash chain (real WebCrypto)"
-      status={broken ? 'chain broken · forged entry rejected' : 'chain intact'}
+      title={t('Flashback ledger · HMAC-SHA256 hash chain (real WebCrypto)', 'Flashback-Ledger · HMAC-SHA256-Hashkette (echtes WebCrypto)')}
+      status={broken ? t('chain broken · forged entry rejected', 'Kette gebrochen · gefälschter Eintrag abgelehnt') : t('chain intact', 'Kette intakt')}
       statusTone={broken ? 'bad' : 'ok'}
-      footer="Each entry is signed over its content + the previous signature, with a non-extractable key generated in your browser. Edit one and the chain breaks from that point on: forged entries stop counting."
+      footer={t(
+        'Each entry is signed over its content + the previous signature, with a non-extractable key generated in your browser. Edit one and the chain breaks from that point on: forged entries stop counting.',
+        'Jeder Eintrag wird über seinen Inhalt und die vorherige Signatur signiert, mit einem nicht exportierbaren Schlüssel, der in Ihrem Browser erzeugt wird. Wird ein Eintrag geändert, bricht die Kette ab dieser Stelle: Gefälschte Einträge zählen nicht mehr.',
+      )}
     >
       <div className="p-4">
         <div className="mb-3 flex flex-wrap gap-2">
           <DemoButton tone="proof" onClick={accept}>
-            + Accept a risk (with reason)
+            {t('+ Accept a risk (with reason)', '+ Risiko akzeptieren (mit Begründung)')}
           </DemoButton>
           <DemoButton tone="signal" onClick={tamper} disabled={tampered !== null}>
-            <Icon name="edit" size={13} /> Edit entry #2 behind the app’s back
+            <Icon name="edit" size={13} /> {t('Edit entry #2 behind the app’s back', 'Eintrag #2 an der App vorbei ändern')}
           </DemoButton>
-          <DemoButton onClick={reset}>Reset</DemoButton>
+          <DemoButton onClick={reset}>{t('Reset', 'Zurücksetzen')}</DemoButton>
         </div>
         <ol className="space-y-1.5">
           <AnimatePresence initial={false}>
@@ -334,13 +367,13 @@ function Ledger() {
                   <span className="font-mono text-[11px] text-faint">#{e.seq}</span>
                   <div className="min-w-0">
                     <div className={cx('truncate text-sm', tampered === i ? 'text-block line-through decoration-block/50' : 'text-paper')}>
-                      {e.action} <span className="text-faint">· {e.who}</span>
+                      {show(e.action)} <span className="text-faint">· {e.who}</span>
                     </div>
                     <div className="truncate font-mono text-[10.5px] text-faint">
-                      {e.reason !== '-' && <>“{e.reason}” · </>}mac {e.mac.slice(0, 16)}… ← prev {e.prev.slice(0, 8)}…
+                      {e.reason !== '-' && <>{de ? '„' : '“'}{show(e.reason)}{de ? '“' : '”'} · </>}mac {e.mac.slice(0, 16)}… ← prev {e.prev.slice(0, 8)}…
                     </div>
                   </div>
-                  <span className={cx('inline-flex items-center gap-1 font-mono text-[10px] uppercase', ok ? 'text-proof' : 'text-block')}><Icon name={ok ? 'check' : 'close'} size={12} />{ok ? 'verified' : 'invalid'}</span>
+                  <span className={cx('inline-flex items-center gap-1 font-mono text-[10px] uppercase', ok ? 'text-proof' : 'text-block')}><Icon name={ok ? 'check' : 'close'} size={12} />{ok ? t('verified', 'verifiziert') : t('invalid', 'ungültig')}</span>
                 </motion.li>
               );
             })}
