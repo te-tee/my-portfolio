@@ -11,6 +11,8 @@ import Icon from './Icon';
 import { toggleTheme, useTheme } from '@/lib/theme';
 import { useLang } from '@/lib/i18n';
 import LangToggle from './LangToggle';
+import { toggleMusic, useMusic } from '@/lib/sound';
+import { Bars } from './SoundDock';
 
 const links = [
   { id: 'work', en: 'Work', de: 'Projekte' },
@@ -29,6 +31,7 @@ export default function Nav() {
   const [menu, setMenu] = useState(false);
   const theme = useTheme();
   const { t } = useLang();
+  const music = useMusic();
   const pathname = usePathname();
 
   // On the home page the logo always scrolls to the top (a same-URL link would otherwise do nothing).
@@ -136,13 +139,13 @@ export default function Nav() {
         <div className="flex items-center gap-1.5 sm:gap-2">
           <LangToggle />
           <Magnetic>
-          <button type="button" onClick={openRecruiter} aria-label={t('30-second version', '30-Sekunden-Version')} className="group flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-xs text-paper md:h-[30px] transition-colors hover:border-accent/60 hover:bg-accent-soft active:scale-95">
-            <Icon name="bolt" size={13} className="text-accent transition-transform duration-300 group-hover:scale-125" /> {t('30s', '30 s')}
+          <button type="button" onClick={openRecruiter} aria-label={t('30-second version', '30-Sekunden-Version')} className="press group flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-xs text-paper hover:border-accent/60 hover:bg-accent-soft md:h-[30px]">
+            <Icon name="bolt" size={13} className="flicker text-accent" /> {t('30s', '30 s')}
           </button>
           </Magnetic>
           <Magnetic>
-          <button type="button" onClick={openPalette} aria-label={t('Open command palette', 'Befehlspalette öffnen')} className="hidden items-center md:flex gap-1.5 rounded-full border border-line-2 px-3 py-1.5 text-xs text-muted transition-colors hover:border-paper/40 hover:text-paper active:scale-95">
-            <Icon name="command" size={13} />
+          <button type="button" onClick={openPalette} aria-label={t('Open command palette', 'Befehlspalette öffnen')} className="press group hidden items-center gap-1.5 rounded-full border border-line-2 px-3 py-1.5 text-xs text-muted hover:border-paper/40 hover:text-paper md:flex">
+            <Icon name="command" size={13} className="spin-hover" />
             <span>K</span>
           </button>
           </Magnetic>
@@ -151,14 +154,19 @@ export default function Nav() {
             type="button"
             onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
             aria-label={theme === 'dark' ? t('Switch to light theme', 'Zum hellen Design wechseln') : t('Switch to dark theme', 'Zum dunklen Design wechseln')}
-            className="group grid h-9 w-9 place-items-center md:h-[30px] md:w-[30px] overflow-hidden rounded-full border border-line-2 text-muted transition-colors hover:border-accent/60 hover:text-accent active:scale-90"
+            className="press group grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-line-2 text-muted hover:border-accent/60 hover:text-accent md:h-[30px] md:w-[30px]"
           >
+            {/* day/night dial: both icons swing around a pivot below the button, like the sun and moon setting */}
             <span className="relative block h-[15px] w-[15px]">
-              <span className={cx('absolute inset-0 transition-all duration-500', theme === 'dark' ? 'translate-y-0 rotate-0 opacity-100' : '-translate-y-5 rotate-90 opacity-0')}>
-                <Icon name="sun" size={15} />
+              <span
+                className={cx('absolute inset-0 origin-[50%_260%] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.34,1.4,0.64,1)]', theme === 'dark' ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0')}
+              >
+                <Icon name="sun" size={15} className="transition-transform duration-700 group-hover:rotate-45" />
               </span>
-              <span className={cx('absolute inset-0 transition-all duration-500', theme === 'light' ? 'translate-y-0 rotate-0 opacity-100' : 'translate-y-5 -rotate-90 opacity-0')}>
-                <Icon name="moon" size={15} />
+              <span
+                className={cx('absolute inset-0 origin-[50%_260%] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.34,1.4,0.64,1)]', theme === 'light' ? 'rotate-0 opacity-100' : 'rotate-90 opacity-0')}
+              >
+                <Icon name="moon" size={15} className="transition-transform duration-500 group-hover:-rotate-12" />
               </span>
             </span>
           </button>
@@ -169,9 +177,13 @@ export default function Nav() {
             aria-label={menu ? t('Close menu', 'Menü schließen') : t('Open menu', 'Menü öffnen')}
             aria-expanded={menu}
             aria-controls="mobile-menu"
-            className="grid h-9 w-9 place-items-center rounded-full border border-line-2 text-paper transition-colors active:scale-90 md:hidden"
+            className="press grid h-9 w-9 place-items-center rounded-full border border-line-2 text-paper md:hidden"
           >
-            <Icon name={menu ? 'close' : 'menu'} size={16} />
+            {/* two lines that cross into an ✕ */}
+            <span aria-hidden className="relative block h-3 w-4">
+              <span className={cx('absolute left-0 h-[1.5px] w-4 rounded-full bg-current transition-all duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)]', menu ? 'top-[5px] rotate-45' : 'top-[2px] rotate-0')} />
+              <span className={cx('absolute left-0 h-[1.5px] w-4 rounded-full bg-current transition-all duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)]', menu ? 'top-[5px] -rotate-45' : 'top-[8.5px] rotate-0')} />
+            </span>
           </button>
         </div>
       </nav>
@@ -201,6 +213,15 @@ export default function Nav() {
               ))}
             </ul>
             <div className="mt-auto flex flex-col gap-2 pt-8">
+              <button
+                type="button"
+                onClick={toggleMusic}
+                aria-pressed={music}
+                className={cx('flex h-12 items-center gap-2.5 rounded-full border px-5 text-sm', music ? 'border-accent/50 text-accent' : 'border-line-2 text-muted')}
+              >
+                {music ? <Bars /> : <span aria-hidden>♪</span>}
+                {music ? t('Stop music', 'Musik stoppen') : t('Play soft piano (Satie)', 'Leise Klaviermusik (Satie)')}
+              </button>
               <button
                 type="button"
                 onClick={() => {

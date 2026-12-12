@@ -5,7 +5,7 @@
  * Time machine: the verdict on change TIX-167 is recomputed with only what the team knew on the chosen day.
  * Ledger: real HMAC-SHA256 (WebCrypto) over a hash chain. Tamper with an entry and the chain breaks.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import DemoFrame, { DemoButton } from './DemoFrame';
 import { useFrame, useInView, usePrefersReducedMotion } from '@/lib/hooks';
@@ -69,6 +69,42 @@ export default function FlashbackDemo() {
   );
 }
 
+/** Open findings with enter/exit animation. Memoised: re-renders only when the set of findings changes. */
+const FindingsList = memo(function FindingsList({ open }: { open: Finding[] }) {
+  const { t, lang } = useLang();
+  const de = lang === 'de';
+  return (
+    <ul className="min-w-0 space-y-1.5" aria-label={t('Open findings', 'Offene Befunde')}>
+      <AnimatePresence initial={false}>
+        {open.length === 0 && (
+          <motion.li key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm text-faint">
+            {t('Nothing known yet. 🟢 Ready.', 'Noch nichts bekannt. 🟢 Bereit.')}
+          </motion.li>
+        )}
+        {open.map((f) => (
+          <motion.li
+            key={f.id}
+            layout
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 12 }}
+            className="flex items-start gap-3 rounded-lg border border-line bg-paper/[0.02] px-3 py-2"
+          >
+            <span className={cx('mt-0.5 rounded px-1.5 py-0.5 font-mono text-[9px] uppercase', f.level === 'must' ? 'bg-block/15 text-block' : 'bg-care/15 text-care')}>{f.level}</span>
+            <div className="min-w-0">
+              <div className="text-sm text-paper">{de ? f.titleDe : f.title}</div>
+              <div className="truncate font-mono text-[10.5px] text-faint">
+                {de ? 'T' : 'd'}
+                {f.from} · {de ? f.evidenceDe : f.evidence}
+              </div>
+            </div>
+          </motion.li>
+        ))}
+      </AnimatePresence>
+    </ul>
+  );
+});
+
 function TimeMachine() {
   const pal = usePalette();
   const { t, lang } = useLang();
@@ -77,7 +113,10 @@ function TimeMachine() {
   const [playing, setPlaying] = useState(false);
   const [ref, inView] = useInView<HTMLDivElement>();
   const reduced = usePrefersReducedMotion();
-  const { open, v } = useMemo(() => verdictOf(day), [day]);
+  // Findings only change when the day crosses a threshold; keying the memo on the count keeps `open`
+  // referentially stable between frames, so the animated list below doesn't re-render 60×/s while playing.
+  const openCount = FINDINGS.filter((f) => f.from <= day).length;
+  const { open, v } = useMemo(() => verdictOf(FINDINGS[openCount - 1]?.from ?? 0), [openCount]);
   const firstBlocked = FINDINGS.filter((f) => f.level === 'must').reduce((m, f) => Math.min(m, f.from), DAYS);
 
   useFrame(
@@ -164,8 +203,8 @@ function TimeMachine() {
               className="slider w-full"
               min={0}
               max={DAYS}
-              step={1}
-              value={Math.floor(day)}
+              step="any"
+              value={day}
               onChange={(e) => {
                 setPlaying(false);
                 setDay(Number(e.target.value));
@@ -191,34 +230,7 @@ function TimeMachine() {
                     : t('Day 114: the outage. Flashback had the evidence 78 days earlier.', 'Tag 114: der Ausfall. Flashback hatte die Belege schon 78 Tage vorher.')}
               </p>
             </div>
-            <ul className="min-w-0 space-y-1.5" aria-label={t('Open findings', 'Offene Befunde')}>
-              <AnimatePresence initial={false}>
-                {open.length === 0 && (
-                  <motion.li key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm text-faint">
-                    {t('Nothing known yet. 🟢 Ready.', 'Noch nichts bekannt. 🟢 Bereit.')}
-                  </motion.li>
-                )}
-                {open.map((f) => (
-                  <motion.li
-                    key={f.id}
-                    layout
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 12 }}
-                    className="flex items-start gap-3 rounded-lg border border-line bg-paper/[0.02] px-3 py-2"
-                  >
-                    <span className={cx('mt-0.5 rounded px-1.5 py-0.5 font-mono text-[9px] uppercase', f.level === 'must' ? 'bg-block/15 text-block' : 'bg-care/15 text-care')}>{f.level}</span>
-                    <div className="min-w-0">
-                      <div className="text-sm text-paper">{de ? f.titleDe : f.title}</div>
-                      <div className="truncate font-mono text-[10.5px] text-faint">
-                        {de ? 'T' : 'd'}
-                        {f.from} · {de ? f.evidenceDe : f.evidence}
-                      </div>
-                    </div>
-                  </motion.li>
-                ))}
-              </AnimatePresence>
-            </ul>
+            <FindingsList open={open} />
           </div>
         </div>
       </DemoFrame>

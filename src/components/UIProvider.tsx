@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { AnimatePresence, motion } from 'motion/react';
 import CommandPalette from './CommandPalette';
 import RecruiterView from './RecruiterView';
+import SoundDock from './SoundDock';
 import { profile } from '@/content/site';
 import Icon from './Icon';
 import { useLang } from '@/lib/i18n';
@@ -80,6 +81,7 @@ export default function UIProvider({ children }: { children: React.ReactNode }) 
       {children}
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <RecruiterView open={recruiter} onClose={() => setRecruiter(false)} />
+      <SoundDock />
       <AnimatePresence>
         {msg && (
           <motion.div

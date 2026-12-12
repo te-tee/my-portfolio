@@ -5,7 +5,9 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import LossLandscape, { type DescentStats } from './LossLandscape';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
-import { Button } from '@/components/ui';
+import { toggleMusic, useMusic } from '@/lib/sound';
+import { Bars } from '@/components/SoundDock';
+import { Button, SwapIcon } from '@/components/ui';
 import Icon from '@/components/Icon';
 import { useUI } from '@/components/UIProvider';
 
@@ -36,6 +38,7 @@ export default function Hero() {
   const { openRecruiter } = useUI();
   const { profile } = useContent();
   const { t, lang } = useLang();
+  const music = useMusic();
   const [stats, setStats] = useState<DescentStats>({ step: 0, loss: 1, learners: 1 });
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 0.6], [0, -90]);
@@ -68,10 +71,10 @@ export default function Hero() {
           </motion.p>
           <motion.div {...rise(0.82)} className="mt-8 flex flex-wrap items-center gap-2.5">
             <Button href="/#work" variant="primary">
-              {t('See the work', 'Zu den Projekten')} <Icon name="arrowDown" size={15} className="transition-transform duration-300 group-hover:translate-y-0.5" />
+              {t('See the work', 'Zu den Projekten')} <SwapIcon name="arrowDown" size={15} dir="down" />
             </Button>
             <Button onClick={openRecruiter}>
-              <Icon name="bolt" size={15} className="text-accent" /> {t('30-second version', '30-Sekunden-Version')}
+              <Icon name="bolt" size={15} className="flicker text-accent" /> {t('30-second version', '30-Sekunden-Version')}
             </Button>
           </motion.div>
         </motion.div>
@@ -114,9 +117,20 @@ export default function Hero() {
               <span className="hidden sm:inline">{profile.availability}</span>
               <span className="sm:hidden">{t('Open to roles', 'Offen für Stellen')}</span>
             </span>
-            <a href="#manifesto" className="flex items-center gap-2 transition-colors hover:text-paper">
-              {t('Scroll', 'Scrollen')} <Icon name="arrowDown" size={14} />
-            </a>
+            <span className="flex items-center gap-5">
+              <button
+                type="button"
+                onClick={toggleMusic}
+                aria-pressed={music}
+                className={`group flex items-center gap-2 transition-colors hover:text-paper ${music ? 'text-accent' : ''}`}
+              >
+                {music ? <Bars /> : <span aria-hidden className="text-[15px] leading-none transition-transform duration-500 group-hover:-rotate-12">♪</span>}
+                {music ? t('Sound on', 'Musik an') : t('Sound', 'Musik')}
+              </button>
+              <a href="#manifesto" className="group flex items-center gap-2 transition-colors hover:text-paper">
+                {t('Scroll', 'Scrollen')} <SwapIcon name="arrowDown" size={14} dir="down" />
+              </a>
+            </span>
           </motion.div>
         </motion.div>
       </div>

@@ -10,6 +10,7 @@ import { asset } from '@/lib/utils';
 import { useUI } from './UIProvider';
 import Icon from './Icon';
 import { toggleTheme } from '@/lib/theme';
+import { toggleMusic, useMusic } from '@/lib/sound';
 
 type Item = { id: string; group: string; label: string; hint?: string; run: () => void; keywords?: string };
 
@@ -18,6 +19,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const ui = useUI();
   const { projects } = useContent();
   const { t, lang, setLang } = useLang();
+  const music = useMusic();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
@@ -39,6 +41,13 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       { id: 'cv', group: quick, label: t('Download CV (PDF)', 'Lebenslauf herunterladen (PDF, Englisch)'), run: ext(profile.cv), keywords: 'resume cv lebenslauf' },
       { id: 'theme', group: quick, label: t('Switch light / dark theme', 'Helles / dunkles Design'), run: () => (onClose(), setTimeout(() => toggleTheme(), 60)), keywords: 'theme dark light mode colour color design hell dunkel' },
       { id: 'lang', group: quick, label: t('Auf Deutsch wechseln', 'Switch to English'), run: () => (onClose(), setLang(lang === 'de' ? 'en' : 'de')), keywords: 'language sprache deutsch english german englisch' },
+      {
+        id: 'music',
+        group: quick,
+        label: music ? t('Stop music', 'Musik stoppen') : t('Play soft piano (Satie)', 'Leise Klaviermusik abspielen (Satie)'),
+        run: () => (onClose(), toggleMusic()),
+        keywords: 'music sound audio piano satie musik klavier ton',
+      },
       { id: 'email', group: quick, label: t('Copy email address', 'E-Mail-Adresse kopieren'), hint: profile.email, run: () => (onClose(), ui.copyEmail()), keywords: 'contact mail kontakt' },
       { id: 'work', group: nav, label: t('Selected work', 'Ausgewählte Projekte'), run: go('/#work'), keywords: 'work projects projekte' },
       { id: 'journey', group: nav, label: t('Journey: education & awards', 'Werdegang: Ausbildung & Auszeichnungen'), run: go('/#journey'), keywords: 'education awards scholarship ausbildung stipendium studium' },
@@ -50,7 +59,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       { id: 'gh', group: t('Elsewhere', 'Extern'), label: 'GitHub', hint: 'te-tee', run: ext(profile.github) },
       { id: 'li', group: t('Elsewhere', 'Extern'), label: 'LinkedIn', run: ext(profile.linkedin) },
     ];
-  }, [onClose, router, ui, projects, t, lang, setLang]);
+  }, [onClose, router, ui, projects, t, lang, setLang, music]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type HTMLMotionProps } from 'motion/react';
 import { asset, clamp, cx, isExternal } from '@/lib/utils';
-import Icon from './Icon';
+import Icon, { type IconName } from './Icon';
 import { useLang } from '@/lib/i18n';
 
 /** Small "proof" chip: every claim on the site points to where it can be checked. */
@@ -74,6 +74,26 @@ export function Magnetic({ children, strength = 0.3, max = 6, className }: { chi
   );
 }
 
+/**
+ * An icon that swaps on hover: the current one flies out in `dir`, a fresh copy flies in behind it.
+ * Needs a `group` ancestor (every button and text link here has one).
+ */
+export function SwapIcon({ name, size = 14, dir = 'right', className }: { name: IconName; size?: number; dir?: 'right' | 'left' | 'down' | 'ne'; className?: string }) {
+  return (
+    <span aria-hidden className={cx('swap relative inline-grid shrink-0 overflow-hidden', `swap-${dir}`, className)} style={{ width: size, height: size }}>
+      <Icon name={name} size={size} className="swap-a col-start-1 row-start-1" />
+      <Icon name={name} size={size} className="swap-b col-start-1 row-start-1" />
+    </span>
+  );
+}
+
+/** Track the pointer so the hover fill can grow from (and shrink back to) where the cursor crossed the edge. */
+const trackInk = (e: React.PointerEvent<HTMLElement>) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--x', `${e.clientX - r.left}px`);
+  e.currentTarget.style.setProperty('--y', `${e.clientY - r.top}px`);
+};
+
 export function Button({
   href,
   onClick,
@@ -89,25 +109,31 @@ export function Button({
   className?: string;
 } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
   const cls = cx(
-    'group relative isolate inline-flex items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-medium transition-[background-color,color,border-color,box-shadow] duration-300 select-none active:scale-[0.97]',
-    variant === 'primary' &&
-      'bg-paper text-ink hover:bg-accent hover:text-on-accent hover:shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--accent)_70%,transparent)]',
+    'btn group relative isolate inline-flex items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-medium select-none',
+    variant === 'primary' && 'bg-paper text-ink hover:text-on-accent hover:shadow-[0_12px_32px_-12px_color-mix(in_oklab,var(--accent)_75%,transparent)]',
     variant === 'ghost' && 'border border-line-2 text-paper hover:border-paper/40',
     variant === 'quiet' && 'text-muted hover:text-paper',
     className,
   );
-  // ghost buttons fill from the left on hover
-  const fill = variant === 'ghost' && (
-    <span aria-hidden className="absolute inset-0 -z-10 origin-left scale-x-0 rounded-full bg-paper/[0.07] transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100" />
+  // Ink: a circle that spreads from the cursor's entry point and retreats to where it left.
+  const ink = variant !== 'quiet' && (
+    <span
+      aria-hidden
+      className={cx(
+        'ink pointer-events-none absolute top-[var(--y,50%)] left-[var(--x,50%)] -z-10 aspect-square w-[260%] -translate-x-1/2 -translate-y-1/2 scale-0 rounded-full group-hover:scale-100',
+        variant === 'primary' ? 'bg-accent' : 'bg-paper/[0.08]',
+      )}
+    />
   );
+  const handlers = { onPointerEnter: trackInk, onPointerLeave: trackInk };
   const inner = href ? (
-    <SmartLink href={href} className={cls} {...rest}>
-      {fill}
+    <SmartLink href={href} className={cls} {...handlers} {...rest}>
+      {ink}
       {children}
     </SmartLink>
   ) : (
-    <button type="button" onClick={onClick} className={cls}>
-      {fill}
+    <button type="button" onClick={onClick} className={cls} {...handlers}>
+      {ink}
       {children}
     </button>
   );

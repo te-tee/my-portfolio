@@ -3,11 +3,10 @@
 import Link from 'next/link';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
-import { Evidence, Reveal, SmartLink, Tag } from '@/components/ui';
+import { Evidence, Reveal, SmartLink, SwapIcon, Tag } from '@/components/ui';
 import CountUp from '@/components/CountUp';
 import YouTube from '@/components/YouTube';
 import Demo from '@/demos';
-import Icon from '@/components/Icon';
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -32,8 +31,8 @@ export default function CaseStudy({ slug }: { slug: string }) {
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[700px] opacity-[0.12] blur-3xl" style={{ background: `radial-gradient(40% 50% at 70% 20%, ${p.accent}, transparent 70%)` }} />
       <header className="mx-auto max-w-[1200px] px-5 pt-36 md:px-10 md:pt-44">
         <Reveal>
-          <Link href="/#work" className="inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-paper">
-            <Icon name="arrowLeft" size={14} /> {t('All work', 'Alle Projekte')}
+          <Link href="/#work" className="group inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-paper">
+            <SwapIcon name="arrowLeft" size={14} dir="left" /> {t('All work', 'Alle Projekte')}
           </Link>
           <h1 className="mt-10 font-display text-[clamp(3.5rem,10vw,8.5rem)] leading-[0.9]">{p.title}</h1>
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-muted">
@@ -60,8 +59,8 @@ export default function CaseStudy({ slug }: { slug: string }) {
               <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 {p.links.length ? (
                   p.links.map((l) => (
-                    <SmartLink key={l.href} href={l.href} className="inline-flex items-center gap-1 text-paper link-u">
-                      {l.label} <Icon name="external" size={13} />
+                    <SmartLink key={l.href} href={l.href} className="group link-u inline-flex items-center gap-1 text-paper">
+                      {l.label} <SwapIcon name="external" size={13} dir="ne" />
                     </SmartLink>
                   ))
                 ) : (
@@ -172,7 +171,7 @@ export default function CaseStudy({ slug }: { slug: string }) {
                 <div className="font-display text-5xl tracking-tight md:text-7xl">{next.title}</div>
                 <div className="mt-3 max-w-xl text-muted">{next.hook}</div>
               </div>
-              <Icon name="arrowRight" size={40} className="shrink-0 text-muted transition-transform duration-500 group-hover:translate-x-2 group-hover:text-accent" />
+              <SwapIcon name="arrowRight" size={40} className="text-muted transition-colors duration-500 group-hover:text-accent" />
             </div>
           </Link>
         </Reveal>

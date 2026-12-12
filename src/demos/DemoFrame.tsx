@@ -76,7 +76,10 @@ export function DemoButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      className={cx('rounded-full border px-3 py-1.5 text-xs font-medium transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40', tones)}
+      className={cx(
+        'press inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0',
+        tones,
+      )}
     >
       {children}
     </button>

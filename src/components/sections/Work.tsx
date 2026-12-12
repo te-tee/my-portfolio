@@ -1,11 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
-import { Evidence, MaskText, Reveal, ScrollGrow, SmartLink, Tag } from '@/components/ui';
+import { Button, Evidence, MaskText, Reveal, ScrollGrow, SmartLink, SwapIcon, Tag } from '@/components/ui';
 import CountUp from '@/components/CountUp';
-import Icon from '@/components/Icon';
 import Demo from '@/demos';
 import { cx } from '@/lib/utils';
 
@@ -59,12 +57,12 @@ export default function Work() {
               </div>
 
               <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
-                <Link href={`/work/${p.slug}/`} className="group inline-flex items-center gap-2 rounded-full bg-paper px-4 py-2 font-medium text-ink transition hover:bg-accent hover:text-on-accent">
-                  {t('Case study', 'Fallstudie')} <Icon name="arrowRight" size={15} className="transition-transform group-hover:translate-x-0.5" />
-                </Link>
+                <Button href={`/work/${p.slug}/`} variant="primary">
+                  {t('Case study', 'Fallstudie')} <SwapIcon name="arrowRight" size={15} />
+                </Button>
                 {p.links.map((l) => (
-                  <SmartLink key={l.href} href={l.href} className="inline-flex items-center gap-1 text-muted link-u transition hover:text-paper">
-                    {l.label} <Icon name="external" size={13} />
+                  <SmartLink key={l.href} href={l.href} className="group link-u inline-flex items-center gap-1 text-muted hover:text-paper">
+                    {l.label} <SwapIcon name="external" size={13} dir="ne" />
                   </SmartLink>
                 ))}
               </div>

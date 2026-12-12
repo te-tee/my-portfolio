@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
 import { asset } from '@/lib/utils';
-import { Evidence } from './ui';
+import { Button, Evidence, SwapIcon } from './ui';
 import { useUI } from './UIProvider';
 import Icon from './Icon';
 
@@ -134,15 +134,15 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
             </ul>
 
             <div className="mt-10 flex flex-wrap items-center gap-3">
-              <a href={asset(profile.cv)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-paper px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-accent hover:text-on-accent">
-                {t('Download CV', 'Lebenslauf (EN)')} <Icon name="external" size={14} />
-              </a>
-              <button type="button" onClick={copyEmail} className="rounded-full border border-line-2 px-5 py-2.5 text-sm hover:bg-paper/5">
-                {t('Copy email', 'E-Mail kopieren')}
-              </button>
-              <a href={profile.linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-5 py-2.5 text-sm hover:bg-paper/5">
-                LinkedIn <Icon name="external" size={14} />
-              </a>
+              <Button href={profile.cv} variant="primary">
+                {t('Download CV', 'Lebenslauf (EN)')} <SwapIcon name="external" size={14} dir="ne" />
+              </Button>
+              <Button onClick={copyEmail}>
+                <Icon name="copy" size={14} className="transition-transform duration-500 group-hover:-rotate-6" /> {t('Copy email', 'E-Mail kopieren')}
+              </Button>
+              <Button href={profile.linkedin}>
+                LinkedIn <SwapIcon name="external" size={14} dir="ne" />
+              </Button>
               <span className="ml-auto hidden md:block">
                 <Evidence source={t('All facts from CV', 'Alle Angaben laut Lebenslauf')} href={profile.cv} />
               </span>

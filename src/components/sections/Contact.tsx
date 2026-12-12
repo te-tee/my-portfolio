@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { profile } from '@/content/site';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
-import { Magnetic, MaskText, Reveal } from '@/components/ui';
+import { Button, MaskText, Reveal, SwapIcon } from '@/components/ui';
 import { useUI } from '@/components/UIProvider';
-import { asset } from '@/lib/utils';
+
 import Icon from '@/components/Icon';
 
 function LocalTime() {
@@ -50,21 +50,15 @@ export default function Contact() {
             <Icon name="copy" size={26} className="shrink-0 text-muted transition-all group-hover:-rotate-6 group-hover:text-accent" />
           </button>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Magnetic>
-            <a href={profile.linkedin} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-5 py-2.5 text-sm hover:bg-paper/5 active:scale-95 transition">
-              LinkedIn <Icon name="external" size={14} />
-            </a>
-            </Magnetic>
-            <Magnetic>
-            <a href={profile.github} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line-2 px-5 py-2.5 text-sm hover:bg-paper/5 active:scale-95 transition">
-              GitHub <Icon name="external" size={14} />
-            </a>
-            </Magnetic>
-            <Magnetic>
-            <a href={asset(profile.cv)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-paper px-5 py-2.5 text-sm font-medium text-ink transition hover:bg-accent hover:text-on-accent">
-              {t('Download CV', 'Lebenslauf (EN)')} <Icon name="external" size={14} />
-            </a>
-            </Magnetic>
+            <Button href={profile.linkedin}>
+              LinkedIn <SwapIcon name="external" size={14} dir="ne" />
+            </Button>
+            <Button href={profile.github}>
+              GitHub <SwapIcon name="external" size={14} dir="ne" />
+            </Button>
+            <Button href={profile.cv} variant="primary">
+              {t('Download CV', 'Lebenslauf (EN)')} <SwapIcon name="external" size={14} dir="ne" />
+            </Button>
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-6 self-start font-mono text-xs">
