@@ -343,7 +343,7 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
       >
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px]">
           <div className="relative">
-            <canvas ref={canvasRef} className={`block w-full ${compact ? 'h-[240px]' : 'h-[300px]'}`} aria-label={tr('Live speed traces from three sensors and brake pressure', 'Live-Geschwindigkeitsverläufe von drei Sensoren und Bremsdruck')} role="img" />
+            <canvas ref={canvasRef} className={`block w-full ${compact ? 'h-[240px]' : 'h-[300px] lg:h-[380px]'}`} aria-label={tr('Live speed traces from three sensors and brake pressure', 'Live-Geschwindigkeitsverläufe von drei Sensoren und Bremsdruck')} role="img" />
             {reduced && !started && (
               <button type="button" onClick={() => setStarted(true)} className="absolute inset-0 flex items-center justify-center gap-2 bg-ink-2/80 text-sm text-paper">
                 <Icon name="play" size={14} /> {tr('Start simulation', 'Simulation starten')}
@@ -375,7 +375,7 @@ export default function TelltaleDemo({ compact = false }: { compact?: boolean })
                 <div className="h-full rounded-full bg-care transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(1, gainUI / 1.2)) * 100}%` }} />
               </div>
             </div>
-            <div className="min-h-[64px] space-y-1 font-mono text-[10px] leading-snug">
+            <div className="h-[96px] space-y-1 overflow-hidden font-mono text-[10px] leading-snug [&>div]:line-clamp-2">
               {log.length === 0 ? (
                 <span className="text-faint">{tr('Event log is empty. Healthy channels agree within the grey band.', 'Das Ereignisprotokoll ist leer. Intakte Kanäle stimmen innerhalb des grauen Bands überein.')}</span>
               ) : (

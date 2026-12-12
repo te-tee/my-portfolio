@@ -7,6 +7,7 @@
 import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
 import { useLang } from '@/lib/i18n';
+import { useMounted } from '@/lib/hooks';
 
 const COPY = {
   en: {
@@ -20,7 +21,7 @@ const COPY = {
 };
 const ACCENT = new Set(['evidence', 'Beleg']);
 
-function Word({ word, i, n, progress }: { word: string; i: number; n: number; progress: MotionValue<number> }) {
+function Word({ word, i, n, progress, live }: { word: string; i: number; n: number; progress: MotionValue<number>; live: boolean }) {
   const start = (i / n) * 0.72;
   const end = start + 0.72 / n + 0.06;
   const opacity = useTransform(progress, [start, end], [0.14, 1]);
@@ -28,7 +29,7 @@ function Word({ word, i, n, progress }: { word: string; i: number; n: number; pr
   const filter = useTransform(blur, (b) => `blur(${b}px)`);
   const accent = ACCENT.has(word.replace(/[.,]/g, ''));
   return (
-    <motion.span style={{ opacity, filter }} className={accent ? 'text-accent' : undefined}>
+    <motion.span style={live ? { opacity, filter } : undefined} className={accent ? 'text-accent' : undefined}>
       {word}{' '}
     </motion.span>
   );
@@ -36,7 +37,9 @@ function Word({ word, i, n, progress }: { word: string; i: number; n: number; pr
 
 export default function Manifesto() {
   const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
+  // Structure only switches for reduced-motion visitors after mount; scroll styles wait for mount (hydration-safe).
+  const mounted = useMounted();
+  const reduce = (useReducedMotion() ?? false) && mounted;
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
   const credsOpacity = useTransform(scrollYProgress, [0.78, 0.92], [0, 1]);
   const credsY = useTransform(scrollYProgress, [0.78, 0.92], [20, 0]);
@@ -48,9 +51,9 @@ export default function Manifesto() {
     <section ref={ref} id="manifesto" aria-label={t('About', 'Über mich')} className={reduce ? 'relative py-40' : 'relative h-[260svh]'}>
       <div className={reduce ? '' : 'sticky top-0 flex h-[100svh] flex-col items-center justify-center'}>
         <p className="mx-auto max-w-[20ch] px-5 text-center font-display text-[clamp(2.1rem,5.4vw,5rem)] leading-[1.04] text-balance md:max-w-[24ch]">
-          {reduce ? TEXT : words.map((w, i) => <Word key={`${lang}-${i}`} word={w} i={i} n={words.length} progress={scrollYProgress} />)}
+          {reduce ? TEXT : words.map((w, i) => <Word key={`${lang}-${i}`} word={w} i={i} n={words.length} progress={scrollYProgress} live={mounted} />)}
         </p>
-        <motion.ul style={reduce ? undefined : { opacity: credsOpacity, y: credsY }} className="mx-auto mt-14 flex max-w-4xl flex-col items-start gap-y-3 px-5 text-[13px] text-muted sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-8">
+        <motion.ul style={reduce || !mounted ? undefined : { opacity: credsOpacity, y: credsY }} className="mx-auto mt-14 flex max-w-4xl flex-col items-start gap-y-3 px-5 text-[13px] text-muted sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-8">
           {CREDS.map((c) => (
             <li key={c} className="flex items-center gap-2.5">
               <span className="h-1 w-1 rounded-full bg-accent" aria-hidden />

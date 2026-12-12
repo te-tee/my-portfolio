@@ -125,7 +125,7 @@ export default function HpoDemo() {
                       {t('best', 'bester')} <span className="text-paper tabular-nums">{num(p.best, 3)}</span>
                     </span>
                   </div>
-                  <svg viewBox="0 0 100 116" className="font-mono w-full rounded-lg border border-line bg-ink/60" role="img" aria-label={`${p.name}: ${tried.size} ${t('distinct values of the important hyperparameter tried', 'verschiedene Werte des wichtigen Hyperparameters getestet')}`}>
+                  <svg viewBox="0 0 100 74" className="font-mono w-full rounded-lg border border-line bg-ink/60" role="img" aria-label={`${p.name}: ${tried.size} ${t('distinct values of the important hyperparameter tried', 'verschiedene Werte des wichtigen Hyperparameters getestet')}`}>
                     <defs>
                       <linearGradient id={`hpo-band-${pi}`} x1="0" x2="1">
                         {Array.from({ length: 41 }, (_, i) => {
@@ -134,15 +134,15 @@ export default function HpoDemo() {
                         })}
                       </linearGradient>
                     </defs>
-                    <rect x="0" y="0" width="100" height="100" fill={`url(#hpo-band-${pi})`} />
+                    <rect x="0" y="0" width="100" height="56" fill={`url(#hpo-band-${pi})`} />
                     {p.pts.slice(0, k).map(([x, y], i) => (
-                      <circle key={i} cx={x * 100} cy={y * 100} r={1.6} fill={p.color} opacity={0.9} />
+                      <circle key={i} cx={x * 100} cy={2 + y * 52} r={1.4} fill={p.color} opacity={0.9} />
                     ))}
-                    <line x1="0" x2="100" y1="106" y2="106" stroke={alpha(pal.paper, 0.15)} strokeWidth="0.4" />
+                    <line x1="0" x2="100" y1="62" y2="62" stroke={alpha(pal.paper, 0.15)} strokeWidth="0.4" />
                     {[...tried].map((x) => (
-                      <line key={x} x1={Number(x) * 100} x2={Number(x) * 100} y1="102" y2="110" stroke={p.color} strokeWidth="0.5" />
+                      <line key={x} x1={Number(x) * 100} x2={Number(x) * 100} y1="58.5" y2="65.5" stroke={p.color} strokeWidth="0.5" />
                     ))}
-                    <text x="0.5" y="115" fontSize="3.6" fill={pal.faint}>
+                    <text x="0.5" y="72" fontSize="3.6" fill={pal.faint}>
                       {tried.size} {t('distinct values on the axis that matters', 'verschiedene Werte auf der relevanten Achse')}
                     </text>
                   </svg>
@@ -150,7 +150,7 @@ export default function HpoDemo() {
               );
             })}
           </div>
-          <div className="mt-4 min-h-[44px] rounded-lg border border-line bg-ink/40 px-3 py-2.5 text-sm">
+          <div className="mt-4 flex h-[68px] items-center overflow-hidden rounded-lg border border-line bg-ink/40 px-3 py-2.5 text-sm">
             {stats ? (
               lang === 'de' ? (
                 <span>

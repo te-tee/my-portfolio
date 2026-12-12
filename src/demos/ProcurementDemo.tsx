@@ -128,12 +128,12 @@ export default function ProcurementDemo() {
                   <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-paper/10">
                     <motion.div className="h-full rounded-full bg-proof" animate={{ width: `${b.score * 100}%` }} />
                   </div>
-                  <p className="mt-1.5 text-xs text-muted">{b.why}</p>
+                  <p className="mt-1.5 line-clamp-2 min-h-[2lh] text-xs text-muted">{b.why}</p>
                 </button>
               </motion.li>
             ))}
           </ol>
-          <div className="mt-3 rounded-xl border border-line bg-ink/40 p-3">
+          <div className="mt-3 flex h-[76px] flex-col justify-center overflow-hidden rounded-xl border border-line bg-ink/40 p-3">
             {decided ? (
               <div className="text-sm">
                 <span className="inline-flex items-center gap-1 text-proof"><Icon name="check" size={14} /> {t('Decision record', 'Entscheidungsvermerk')}</span> · {BIDS.find((b) => b.id === decided.pick)?.name[lang]} · {t('caseworker at', 'Sachbearbeitung um')} {decided.at}
@@ -144,7 +144,7 @@ export default function ProcurementDemo() {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
                 {override && (
                   <input
                     value={reason}

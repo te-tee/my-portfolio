@@ -77,7 +77,7 @@ export function DemoButton({
       disabled={disabled}
       aria-pressed={active}
       className={cx(
-        'press inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0',
+        'press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0',
         tones,
       )}
     >

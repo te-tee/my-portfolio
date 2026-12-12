@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type HTMLMotionProps } from 'motion/react';
 import { asset, clamp, cx, isExternal } from '@/lib/utils';
 import Icon, { type IconName } from './Icon';
+import { useMounted } from '@/lib/hooks';
 import { useLang } from '@/lib/i18n';
 
 /** Small "proof" chip: every claim on the site points to where it can be checked. */
@@ -194,7 +195,8 @@ export function MaskText({ text, accent = [], className, as: Tag = 'h2' }: { tex
 /** Scroll-linked: grows from 92% and brightens as it travels into view (used for the demos). */
 export function ScrollGrow({ children, className }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const mounted = useMounted();
+  const reduce = useReducedMotion() || !mounted;
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'start 35%'] });
   const scale = useTransform(scrollYProgress, [0, 1], [0.9, 1]);
   const opacity = useTransform(scrollYProgress, [0, 0.6], [0.25, 1]);

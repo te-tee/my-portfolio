@@ -56,7 +56,7 @@ export default function FlashbackDemo() {
   const { t } = useLang();
   return (
     <div>
-      <div className="mb-3 flex gap-2" role="tablist" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
+      <div className="mb-2.5 flex gap-2" role="tablist" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
         <DemoButton active={tab === 'time'} onClick={() => setTab('time')}>
           <Icon name="rewind" size={13} /> {t('Time machine', 'Zeitmaschine')}
         </DemoButton>
@@ -64,7 +64,16 @@ export default function FlashbackDemo() {
           <Icon name="lock" size={13} /> {t('Signed ledger', 'Signiertes Ledger')}
         </DemoButton>
       </div>
-      {tab === 'time' ? <TimeMachine /> : <Ledger />}
+      {/* Both panels stay mounted in the same grid cell: the frame always takes the taller one's height,
+          so switching tabs never resizes the card. The hidden one is inert. */}
+      <div className="grid">
+        <div className={cx('col-start-1 row-start-1', tab !== 'time' && 'invisible')} inert={tab !== 'time'}>
+          <TimeMachine />
+        </div>
+        <div className={cx('col-start-1 row-start-1', tab !== 'ledger' && 'invisible')} inert={tab !== 'ledger'}>
+          <Ledger />
+        </div>
+      </div>
     </div>
   );
 }
@@ -74,14 +83,15 @@ const FindingsList = memo(function FindingsList({ open }: { open: Finding[] }) {
   const { t, lang } = useLang();
   const de = lang === 'de';
   return (
-    <ul className="min-w-0 space-y-1.5" aria-label={t('Open findings', 'Offene Befunde')}>
+    // Fixed height, newest first: the card never grows as findings pile up (needed for the stacked cards).
+    <ul className="h-[164px] min-w-0 space-y-1.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]" aria-label={t('Open findings', 'Offene Befunde')}>
       <AnimatePresence initial={false}>
         {open.length === 0 && (
           <motion.li key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm text-faint">
             {t('Nothing known yet. 🟢 Ready.', 'Noch nichts bekannt. 🟢 Bereit.')}
           </motion.li>
         )}
-        {open.map((f) => (
+        {[...open].reverse().map((f) => (
           <motion.li
             key={f.id}
             layout
@@ -137,7 +147,8 @@ function TimeMachine() {
     setPlaying((p) => !p);
   };
 
-  const W = 640, H = 120, padX = 16, base = 92;
+  // compact timeline: incidents rise at most 60 units above the axis, labels sit just below it
+  const W = 640, H = 106, padX = 16, base = 80;
   const x = (d: number) => padX + (d / DAYS) * (W - padX * 2);
   const tone = v === 'Blocked' ? 'bad' : v === 'Ship with care' ? 'care' : 'ok';
   const dot = v === 'Blocked' ? 'bg-block' : v === 'Ship with care' ? 'bg-care' : 'bg-proof';
@@ -164,9 +175,9 @@ function TimeMachine() {
               const x1 = x(inc.cause), x2 = x(inc.d);
               return (
                 <g key={inc.label} opacity={known ? 1 : 0.15}>
-                  <path d={`M${x1},${base} Q${(x1 + x2) / 2},${base - 60} ${x2},${base}`} fill="none" stroke={pal.block} strokeDasharray="3 3" strokeWidth={1} />
-                  <line x1={x2} x2={x2} y1={base} y2={base - 70 * inc.h} stroke={pal.block} strokeWidth={2} />
-                  <text x={x2 + 4} y={base - 70 * inc.h + 8} fill={pal.block} fontSize="10">
+                  <path d={`M${x1},${base} Q${(x1 + x2) / 2},${base - 50} ${x2},${base}`} fill="none" stroke={pal.block} strokeDasharray="3 3" strokeWidth={1} />
+                  <line x1={x2} x2={x2} y1={base} y2={base - 58 * inc.h} stroke={pal.block} strokeWidth={2} />
+                  <text x={x2 + 4} y={base - 58 * inc.h + 8} fill={pal.block} fontSize="10">
                     {inc.label}
                   </text>
                 </g>
@@ -188,8 +199,8 @@ function TimeMachine() {
                 </text>
               </g>
             ))}
-            <line x1={x(day)} x2={x(day)} y1={6} y2={H - 4} stroke={pal.accent} strokeWidth={1.5} />
-            <text x={Math.min(x(day) + 5, W - 70)} y={14} fill={pal.accent} fontSize="10">
+            <line x1={x(day)} x2={x(day)} y1={14} y2={H - 4} stroke={pal.accent} strokeWidth={1.5} />
+            <text x={Math.min(x(day) + 5, W - 70)} y={11} fill={pal.accent} fontSize="10">
               {t('today · d', 'heute · T')}{Math.floor(day)}
             </text>
           </svg>
@@ -213,14 +224,14 @@ function TimeMachine() {
             />
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[200px_minmax(0,1fr)]">
-            <div className="rounded-xl border border-line bg-ink/50 p-4">
+          <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-[216px_minmax(0,1fr)]">
+            <div className="h-[164px] overflow-hidden rounded-xl border border-line bg-ink/50 px-4 py-3.5">
               <div className="font-mono text-[10px] tracking-[0.16em] text-faint uppercase">{t('Verdict on TIX-167', 'Urteil zu TIX-167')}</div>
               <div className="mt-2 flex items-center gap-2 text-xl font-medium">
                 <span className={cx('h-2.5 w-2.5 rounded-full', dot)} />
                 {vLabel}
               </div>
-              <p className="mt-3 text-xs leading-relaxed text-muted">
+              <p className="mt-2 text-xs leading-snug text-muted">
                 {day < firstBlocked
                   ? t('Drag forward. Watch what the team learns before this change ships on day 112.', 'Ziehen Sie nach vorn. Sehen Sie, was das Team lernt, bevor diese Änderung an Tag 112 ausgeliefert wird.')
                   : day < OUTAGE
@@ -364,9 +375,19 @@ function Ledger() {
           </DemoButton>
           <DemoButton onClick={reset}>{t('Reset', 'Zurücksetzen')}</DemoButton>
         </div>
-        <ol className="space-y-1.5">
+        {/* The chain is verified in full; only the last 4 entries are shown so the card keeps its height. */}
+        <ol className="h-[284px] space-y-1.5 overflow-hidden">
+          {entries.length > 4 && (
+            <li className="flex items-center gap-2 px-3 font-mono text-[10.5px] text-faint">
+              <span>
+                ↑ {entries.length - 4} {t('earlier entries', 'frühere Einträge')} ·{' '}
+                {valid.slice(0, entries.length - 4).every(Boolean) ? t('verified', 'verifiziert') : t('chain broken', 'Kette gebrochen')}
+              </span>
+            </li>
+          )}
           <AnimatePresence initial={false}>
             {entries.map((e, i) => {
+              if (i < entries.length - 4) return null;
               const ok = valid[i] ?? true;
               return (
                 <motion.li
