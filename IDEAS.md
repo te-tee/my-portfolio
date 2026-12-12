@@ -8,3 +8,7 @@
   Why: German HR expects a German Lebenslauf. It matches the toggle end to end, and recruiters notice that kind of detail. Effort: M
 - **Auto-suggest German for German browsers**: if `navigator.language` starts with `de` and no choice is stored, show a small one-time "Auf Deutsch ansehen?" chip (English stays the default).
   Why: German recruiters find the translation without hunting for the toggle, and nothing switches without their consent. Effort: S
+- **Soft landing note when a learner lands**: when sound is on, play a quiet piano note on each landing and a lower one when a learner converges, pitched by its final loss.
+  Why: ties the Satie soundtrack to the visual, so the hero feels like one composed piece. Effort: S
+- **Terrain made from real project data**: shape the landscape from an actual loss curve or an HPO search surface from one of the projects (e.g. the HPO demo), labelled "this is real".
+  Why: the hero stops being decoration and becomes evidence, which is the site's whole thesis. Effort: M

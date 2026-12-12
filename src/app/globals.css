@@ -102,7 +102,6 @@
 html {
   background: var(--ink);
   color: var(--paper);
-  scroll-behavior: smooth;
   overflow-x: clip; /* decorative glows bleed past the edges; never allow sideways scroll */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -161,11 +160,45 @@ body {
 ::view-transition-new(root) {
   z-index: 2;
 }
+/* Hero name entrance (Hero.tsx): letters rise out of a blur while the weight sweeps hairline → heavy. */
+.hero-letter {
+  opacity: 0;
+}
+.hero-line[data-go] .hero-letter {
+  animation: hero-letter 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes hero-letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em) scale(0.96);
+    filter: blur(14px);
+    font-variation-settings: 'wght' 180, 'wdth' 90;
+  }
+  45% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+    font-variation-settings: 'wght' 780, 'wdth' 118;
+  }
+}
+
+/* Language switch (lib/i18n.ts): the nav stays live and sharp while the page text dissolves. */
+.vt-lang header {
+  view-transition-name: site-nav;
+}
+::view-transition-group(site-nav),
+::view-transition-old(site-nav),
+::view-transition-new(site-nav) {
+  animation: none;
+}
+::view-transition-old(site-nav) {
+  display: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {

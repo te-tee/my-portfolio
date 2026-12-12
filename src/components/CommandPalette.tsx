@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { profile } from '@/content/site';
 import { useContent } from '@/content/useContent';
@@ -11,11 +11,13 @@ import { useUI } from './UIProvider';
 import Icon from './Icon';
 import { toggleTheme } from '@/lib/theme';
 import { toggleMusic, useMusic } from '@/lib/sound';
+import { scrollToId } from '@/lib/scroll';
 
 type Item = { id: string; group: string; label: string; hint?: string; run: () => void; keywords?: string };
 
 export default function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
   const ui = useUI();
   const { projects } = useContent();
   const { t, lang, setLang } = useLang();
@@ -27,6 +29,8 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const items = useMemo<Item[]>(() => {
     const go = (href: string) => () => {
       onClose();
+      // same-page section: glide there instead of letting the router jump
+      if (href.startsWith('/#') && pathname === '/' && scrollToId(href.slice(2))) return;
       router.push(href);
     };
     const ext = (href: string) => () => {
@@ -59,7 +63,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       { id: 'gh', group: t('Elsewhere', 'Extern'), label: 'GitHub', hint: 'te-tee', run: ext(profile.github) },
       { id: 'li', group: t('Elsewhere', 'Extern'), label: 'LinkedIn', run: ext(profile.linkedin) },
     ];
-  }, [onClose, router, ui, projects, t, lang, setLang, music]);
+  }, [onClose, router, pathname, ui, projects, t, lang, setLang, music]);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();

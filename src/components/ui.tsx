@@ -68,7 +68,7 @@ export function Magnetic({ children, strength = 0.3, max = 6, className }: { chi
       ref={ref}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
-      className={cx('inline-flex transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none', className)}
+      className={cx('inline-flex transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none', className)}
     >
       {children}
     </span>
@@ -160,7 +160,7 @@ export function Reveal({ children, delay = 0, from = 'up', className, ...rest }:
       initial={{ opacity: 0, filter: 'blur(6px)', ...FROM[from] }}
       whileInView={{ opacity: 1, x: 0, y: 0, scale: 1, filter: 'blur(0px)' }}
       viewport={{ once: true, margin: '-12% 0px' }}
-      transition={{ duration: 1, delay, ease: EASE }}
+      transition={{ duration: 1.35, delay, ease: EASE }}
       className={className}
       {...rest}
     >
@@ -181,7 +181,7 @@ export function MaskText({ text, accent = [], className, as: Tag = 'h2' }: { tex
             initial={{ y: '105%' }}
             whileInView={{ y: '0%' }}
             viewport={{ once: true, margin: '-10% 0px' }}
-            transition={{ duration: 0.9, delay: i * 0.045, ease: EASE }}
+            transition={{ duration: 1.2, delay: i * 0.06, ease: EASE }}
           >
             {w}
           </motion.span>

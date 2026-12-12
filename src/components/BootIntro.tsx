@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { markIntroReady } from '@/lib/intro';
 
 export default function BootIntro() {
   const [show, setShow] = useState(false);
@@ -15,13 +16,18 @@ export default function BootIntro() {
     try {
       seen = sessionStorage.getItem('booted') === '1';
     } catch {}
-    if (seen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (seen || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      markIntroReady();
+      return;
+    }
     // Mark as seen only once the intro ends, so StrictMode's double effect run can't strand the curtain.
     const finish = () => {
       try {
         sessionStorage.setItem('booted', '1');
       } catch {}
       setShow(false);
+      // start the hero while the curtain is still lifting, so the two motions overlap
+      setTimeout(markIntroReady, 250);
     };
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShow(true);

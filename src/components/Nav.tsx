@@ -13,6 +13,7 @@ import { useLang } from '@/lib/i18n';
 import LangToggle from './LangToggle';
 import { toggleMusic, useMusic } from '@/lib/sound';
 import { Bars } from './SoundDock';
+import { smoothScrollTo } from '@/lib/scroll';
 
 const links = [
   { id: 'work', en: 'Work', de: 'Projekte' },
@@ -39,8 +40,7 @@ export default function Nav() {
     if (pathname !== '/') return;
     e.preventDefault();
     history.replaceState(null, '', window.location.pathname);
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    smoothScrollTo(0);
   };
   const pill = hovered ?? active;
 
@@ -126,7 +126,7 @@ export default function Nav() {
                   <motion.span
                     layoutId="nav-pill"
                     className={cx('absolute inset-0 -z-10 rounded-full', hovered && hovered !== active ? 'bg-paper/[0.09]' : 'bg-paper/[0.07]')}
-                    transition={{ type: 'spring', stiffness: 500, damping: 38, mass: 0.8 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 34, mass: 0.9 }}
                   />
                 )}
                 {active === l.id && <span aria-hidden className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
@@ -140,7 +140,7 @@ export default function Nav() {
           <LangToggle />
           <Magnetic>
           <button type="button" onClick={openRecruiter} aria-label={t('30-second version', '30-Sekunden-Version')} className="press group flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-xs text-paper hover:border-accent/60 hover:bg-accent-soft md:h-[30px]">
-            <Icon name="bolt" size={13} className="flicker text-accent" /> {t('30s', '30 s')}
+            <Icon name="bolt" size={13} className="flicker text-accent" /> {'30\u202fs' /* narrow no-break space: same in EN and DE */}
           </button>
           </Magnetic>
           <Magnetic>
@@ -195,12 +195,12 @@ export default function Nav() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             className="fixed inset-x-3 top-[68px] bottom-3 flex flex-col overflow-y-auto rounded-3xl border border-line bg-panel/95 p-5 shadow-2xl backdrop-blur-xl md:hidden"
           >
             <ul className="flex flex-col">
               {links.map((l, i) => (
-                <motion.li key={l.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i + 0.05, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+                <motion.li key={l.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 * i + 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
                   <Link
                     href={`/#${l.id}`}
                     onClick={() => setMenu(false)}

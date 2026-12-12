@@ -8,6 +8,7 @@ import SoundDock from './SoundDock';
 import { profile } from '@/content/site';
 import Icon from './Icon';
 import { useLang } from '@/lib/i18n';
+import { installSmoothAnchors } from '@/lib/scroll';
 
 type UI = {
   openPalette: () => void;
@@ -54,13 +55,17 @@ export default function UIProvider({ children }: { children: React.ReactNode }) 
       }
     };
     window.addEventListener('keydown', onKey);
+    const uninstallAnchors = installSmoothAnchors();
     // A note for the engineers who open devtools.
     console.log(
       '%cHi, fellow engineer.%c\nEvery number on this site links to its evidence. Source: https://github.com/te-tee/my-portfolio',
       'font: 600 14px ui-monospace; color: #7d8bff',
       'font: 12px ui-monospace; color: #9a978f',
     );
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      uninstallAnchors();
+    };
   }, []);
 
   const value = useMemo<UI>(
