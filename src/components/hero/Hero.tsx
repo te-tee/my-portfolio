@@ -1,31 +1,61 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import dynamic from 'next/dynamic';
+import { motion, useReducedMotion, useScroll, useTransform, type Variants } from 'motion/react';
 import LossLandscape, { type DescentStats } from './LossLandscape';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
 import { useMounted } from '@/lib/hooks';
+import { useIntroReady } from '@/lib/intro';
 import { toggleMusic, useMusic } from '@/lib/sound';
 import { Bars } from '@/components/SoundDock';
 import { Button, SwapIcon } from '@/components/ui';
 import Icon from '@/components/Icon';
 import { useUI } from '@/components/UIProvider';
 
+// three.js is code-split: the page paints first, the terrain streams in behind the name
+const LossLandscape3D = dynamic(() => import('./LossLandscape3D'), { ssr: false });
+
 const ease = [0.16, 1, 0.3, 1] as const;
-const rise = (d: number) => ({
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 1.1, delay: d, ease },
+/** Fade up out of a soft blur, `d` seconds after the curtain lifts. */
+const rise = (d: number, go: boolean, y = 24) => ({
+  initial: { opacity: 0, y, filter: 'blur(8px)' },
+  animate: go ? { opacity: 1, y: 0, filter: 'blur(0px)' } : undefined,
+  transition: { duration: 1.4, delay: d, ease },
 });
 
-function NameLine({ text, delay, className = '' }: { text: string; delay: number; className?: string }) {
+/**
+ * The name lands letter by letter: each one rises out of a blur while its weight sweeps from
+ * hairline to heavy (continuing the boot intro's sweep). Pure CSS keyframes, see globals.css.
+ */
+function NameLine({ text, delay, go }: { text: string; delay: number; go: boolean }) {
   return (
-    <span className="block overflow-hidden pb-[0.06em]">
-      <motion.span className={`block ${className}`} initial={{ y: '102%' }} animate={{ y: '0%' }} transition={{ duration: 1.2, delay, ease }}>
-        {text}
-      </motion.span>
+    <span aria-hidden className="hero-line block whitespace-nowrap" data-go={go || undefined}>
+      {[...text].map((ch, i) => (
+        <span key={i} className="hero-letter inline-block" style={{ animationDelay: `${delay + i * 0.055}s` }}>
+          {ch === ' ' ? '\u00a0' : ch}
+        </span>
+      ))}
     </span>
+  );
+}
+
+const words: Variants = {
+  hidden: { opacity: 0, y: '0.5em', filter: 'blur(6px)' },
+  show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 1.1, ease } },
+};
+
+/** Tagline words arrive one after another. Keyed by index, so a language switch swaps text without replaying. */
+function Words({ text, className }: { text: string; className?: string }) {
+  return (
+    <>
+      {text.split(' ').filter(Boolean).map((wd, i) => (
+        <motion.span key={i} variants={words} className={`inline-block ${className ?? ''}`}>
+          {wd}&nbsp;
+        </motion.span>
+      ))}
+    </>
   );
 }
 
@@ -42,6 +72,8 @@ export default function Hero() {
   const { profile } = useContent();
   const { t, lang } = useLang();
   const music = useMusic();
+  const go = useIntroReady();
+  const [no3d, setNo3d] = useState(false);
   const [stats, setStats] = useState<DescentStats>({ step: 0, loss: 1, learners: 1 });
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const y = useTransform(scrollYProgress, [0, 0.6], [0, -90]);
@@ -51,28 +83,37 @@ export default function Hero() {
   return (
     <section ref={ref} id="top" className="relative h-[160svh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.6, delay: 0.2 }}>
-          <LossLandscape progress={scrollYProgress} onStats={setStats} />
+        <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={go ? { opacity: 1 } : undefined} transition={{ duration: 1.2 }}>
+          {no3d ? (
+            <LossLandscape progress={scrollYProgress} onStats={setStats} />
+          ) : (
+            <LossLandscape3D progress={scrollYProgress} onStats={setStats} start={go} onFail={() => setNo3d(true)} />
+          )}
         </motion.div>
         {/* paper wash so the type always sits on calm ground */}
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--ink)_0%,color-mix(in_oklab,var(--ink)_85%,transparent)_34%,transparent_62%)] max-md:bg-[linear-gradient(180deg,var(--ink)_0%,color-mix(in_oklab,var(--ink)_80%,transparent)_55%,transparent_85%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--ink)_0%,color-mix(in_oklab,var(--ink)_85%,transparent)_34%,transparent_62%)] max-md:bg-[linear-gradient(180deg,var(--ink)_0%,color-mix(in_oklab,var(--ink)_70%,transparent)_38%,transparent_70%)]" />
 
         <motion.div style={exit} className="relative z-10 mx-auto flex h-full max-w-[1400px] flex-col justify-center px-5 pt-16 md:px-10">
-          <motion.div {...rise(0.15)} className="mb-6 flex items-center gap-3 text-[13px] font-medium text-muted">
+          <motion.div {...rise(0.2, go)} className="mb-6 flex items-center gap-3 text-[13px] font-medium text-muted">
             <span className="rounded-full bg-paper px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-ink">PORTFOLIO</span>
             {profile.role}
           </motion.div>
 
           <h1 className="font-display text-[clamp(4.6rem,13.5vw,13rem)] leading-[0.84] font-[780] tracking-[-0.045em] [font-stretch:118%]" aria-label={profile.name}>
-            <NameLine text="Phyo" delay={0.25} />
-            <NameLine text="Wai Lin." delay={0.38} />
+            <NameLine text="Phyo" delay={0.35} go={go} />
+            <NameLine text="Wai Lin." delay={0.6} go={go} />
           </h1>
 
-          <motion.p {...rise(0.7)} className="mt-8 max-w-[30ch] text-[clamp(1.15rem,1.7vw,1.5rem)] leading-snug font-medium text-pretty">
-            {t('I build machine learning and security systems that ', 'Ich entwickle Machine-Learning- und Security-Systeme, die ')}
-            <span className="text-accent">{t('show their evidence.', 'ihre Belege zeigen.')}</span>
+          <motion.p
+            initial="hidden"
+            animate={go ? 'show' : 'hidden'}
+            transition={{ staggerChildren: 0.06, delayChildren: 1.25 }}
+            className="mt-8 max-w-[30ch] text-[clamp(1.15rem,1.7vw,1.5rem)] leading-snug font-medium text-pretty"
+          >
+            <Words text={t('I build machine learning and security systems that', 'Ich entwickle Machine-Learning- und Security-Systeme, die')} />
+            <Words className="text-accent" text={t('show their evidence.', 'ihre Belege zeigen.')} />
           </motion.p>
-          <motion.div {...rise(0.82)} className="mt-8 flex flex-wrap items-center gap-2.5">
+          <motion.div {...rise(1.75, go)} className="mt-8 flex flex-wrap items-center gap-2.5">
             <Button href="/#work" variant="primary">
               {t('See the work', 'Zu den Projekten')} <SwapIcon name="arrowDown" size={15} dir="down" />
             </Button>
@@ -82,39 +123,46 @@ export default function Hero() {
           </motion.div>
         </motion.div>
 
-        {/* lab-notebook readout of the live descent */}
+        {/* lab-notebook readout of the live descent. Outer layer: scroll fade. Inner layer: entrance
+            (kept separate because the scroll-linked opacity would otherwise override the entrance fade). */}
         <motion.aside
-          {...rise(1.1)}
           style={reduce ? undefined : { opacity: fade }}
           aria-label={t('Live gradient descent', 'Gradientenabstieg live')}
-          className="absolute right-5 bottom-20 z-10 hidden w-[260px] rounded-2xl border border-line bg-panel/80 p-4 backdrop-blur-md md:right-10 md:block [@media(max-height:720px)]:!hidden"
+          className="absolute right-5 bottom-20 z-10 hidden w-[260px] md:right-10 md:block [@media(max-height:720px)]:!hidden"
         >
-          <div className="flex items-center justify-between text-[12px] font-semibold">
-            <span className="flex items-center gap-2">
-              <span className="pulse-dot relative h-1.5 w-1.5 rounded-full bg-accent text-accent" />
-              {t('Gradient descent, live', 'Gradientenabstieg, live')}
-            </span>
-            <span className="font-mono text-[11px] font-normal text-muted">lr 0.08</span>
-          </div>
-          <dl className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
-            <div>
-              <dt className="text-faint">{t('step', 'Schritt')}</dt>
-              <dd className="text-[15px] text-paper tabular-nums">{stats.step.toLocaleString(lang)}</dd>
+          <motion.div
+            initial={{ opacity: 0, x: 70, scale: 0.96, filter: 'blur(14px)' }}
+            animate={go ? { opacity: 1, x: 0, scale: 1, filter: 'blur(0px)' } : undefined}
+            transition={{ duration: 2, delay: 1.5, ease }}
+            className="rounded-2xl border border-line bg-panel/80 p-4 backdrop-blur-md"
+          >
+            <div className="flex items-center justify-between text-[12px] font-semibold">
+              <span className="flex items-center gap-2">
+                <span className="pulse-dot relative h-1.5 w-1.5 rounded-full bg-accent text-accent" />
+                {t('Gradient descent, live', 'Gradientenabstieg, live')}
+              </span>
+              <span className="font-mono text-[11px] font-normal text-muted">lr 0.08</span>
             </div>
-            <div>
-              <dt className="text-faint">{t('loss', 'Loss')}</dt>
-              <dd className="text-[15px] text-paper tabular-nums">{lang === 'de' ? stats.loss.toFixed(3).replace('.', ',') : stats.loss.toFixed(3)}</dd>
-            </div>
-            <div>
-              <dt className="text-faint">{t('learners', 'Lerner')}</dt>
-              <dd className="text-[15px] text-paper tabular-nums">{stats.learners}</dd>
-            </div>
-          </dl>
-          <p className="mt-3 border-t border-line pt-3 text-[12px] leading-snug text-muted">{t('Move your cursor to dig a valley. Click anywhere to drop another learner.', 'Bewegen Sie den Cursor, um ein Tal zu graben. Ein Klick setzt einen weiteren Lerner ab.')}</p>
+            <dl className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px]">
+              <div>
+                <dt className="text-faint">{t('step', 'Schritt')}</dt>
+                <dd className="text-[15px] text-paper tabular-nums">{stats.step.toLocaleString(lang)}</dd>
+              </div>
+              <div>
+                <dt className="text-faint">{t('loss', 'Loss')}</dt>
+                <dd className="text-[15px] text-paper tabular-nums">{lang === 'de' ? stats.loss.toFixed(3).replace('.', ',') : stats.loss.toFixed(3)}</dd>
+              </div>
+              <div>
+                <dt className="text-faint">{t('learners', 'Lerner')}</dt>
+                <dd className="text-[15px] text-paper tabular-nums">{stats.learners}</dd>
+              </div>
+            </dl>
+            <p className="mt-3 border-t border-line pt-3 text-[12px] leading-snug text-muted">{t('Move your cursor to dig a valley. Click anywhere to drop another learner.', 'Bewegen Sie den Cursor, um ein Tal zu graben. Ein Klick setzt einen weiteren Lerner ab.')}</p>
+          </motion.div>
         </motion.aside>
 
         <motion.div style={reduce ? undefined : { opacity: fade }} className="absolute inset-x-0 bottom-0 z-10">
-          <motion.div {...rise(1)} className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-5 pb-6 text-[13px] text-muted md:px-10">
+          <motion.div {...rise(2.6, go, 12)} className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-5 pb-6 text-[13px] text-muted md:px-10">
             <span className="flex items-center gap-2.5">
               <span className="pulse-dot relative h-2 w-2 shrink-0 rounded-full bg-proof text-proof" />
               <span className="hidden sm:inline">{profile.availability}</span>

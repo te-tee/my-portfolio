@@ -6,7 +6,7 @@
 Recruiters and judges spend seconds on a portfolio, and every portfolio claims the same things. Text alone does not prove anything.
 
 ## The idea: "systems that show their evidence"
-- **Hero: a live loss landscape.** Topographic contours (marching squares on canvas) of a drifting loss surface, shaded cobalt in the valleys and warm on the peaks. Learners roll downhill by gradient descent with momentum. Your cursor digs a valley they chase, a click drops another learner, and a lab-notebook card shows the step count and loss live.
+- **Hero: a live 3D loss landscape.** A drifting loss surface raised into a lit three.js terrain, with topographic contours drawn in the fragment shader, shaded cobalt in the valleys and warm on the peaks. It rises from flat on entry while the contours spread out from the deepest valley, then the first learner drops in with a ripple. Without WebGL it falls back to the 2D marching-squares map. Learners roll downhill by gradient descent with momentum. Your cursor digs a valley they chase, a click drops another learner, and a lab-notebook card shows the step count and loss live.
 - **Scroll choreography.** The hero is pinned: scrolling disperses the cloud before the page moves on. A pinned manifesto sharpens word by word. Headings rise out of masks, project demos grow into place, Journey is a text-only timeline rail that scrolls sideways while pinned (desktop), and the page closes on an inverted-theme contact panel. Everything is built with Motion's `useScroll`.
 - **Two themes, light by default.** Warm skin-tone light and graphite dark, with an electric cobalt accent. Switching grows the new theme as a circle from the toggle (View Transitions API plus a `clip-path` animation). The choice is remembered, and a tiny script in `<head>` applies it before first paint so there's no flash.
 - **English / Deutsch.** An EN | DE switch in the nav (English by default) translates the whole site, demos included, with German number and date formats (71,6 %, Okt. 2026). No routing or i18n library: the language lives on `<html lang>`, a `<head>` script restores the visitor's choice before first paint, and `useSyncExternalStore` keeps hydration clean. Metadata stays English for search engines.
@@ -27,7 +27,7 @@ Recruiters and judges spend seconds on a portfolio, and every portfolio claims t
 - **⌘K command palette** to jump to any project, copy the email or download the CV.
 
 ## Stack
-Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS v4 · Motion · Mona Sans + Geist Mono (self-hosted). The demos are hand-written canvas, SVG and WebCrypto with no chart or 3D libraries.
+Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS v4 · Motion · Mona Sans + Geist Mono (self-hosted). three.js powers the hero terrain only and is code-split so it loads after first paint. The demos are hand-written canvas, SVG and WebCrypto with no chart libraries. In-page links glide with a JS-eased scroll (Safari's native smooth scroll can't be tuned), and the EN/DE switch cross-blurs via the View Transitions API.
 
 Decisions:
 - **Static export to GitHub Pages:** no server to run or pay for, and fast everywhere.
