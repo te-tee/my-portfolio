@@ -1,0 +1,59 @@
+# Phyo Wai Lin · Portfolio
+
+**Live:** https://te-tee.github.io/my-portfolio
+
+## The problem
+Recruiters and judges spend seconds on a portfolio, and every portfolio claims the same things. Text alone does not prove anything.
+
+## The idea: "systems that show their evidence"
+- **Hero: a live loss landscape.** Topographic contours (marching squares on canvas) of a drifting loss surface, shaded cobalt in the valleys and warm on the peaks. Learners roll downhill by gradient descent with momentum. Your cursor digs a valley they chase, a click drops another learner, and a lab-notebook card shows the step count and loss live.
+- **Scroll choreography.** The hero is pinned: scrolling disperses the cloud before the page moves on. A pinned manifesto sharpens word by word. Headings rise out of masks, project demos grow into place, Journey is a text-only timeline rail that scrolls sideways while pinned (desktop), and the page closes on an inverted-theme contact panel. Everything is built with Motion's `useScroll`.
+- **Two themes, light by default.** Warm skin-tone light and graphite dark, with an electric cobalt accent. Switching grows the new theme as a circle from the toggle (View Transitions API plus a `clip-path` animation). The choice is remembered, and a tiny script in `<head>` applies it before first paint so there's no flash.
+- **Playable projects.** Every featured project has a browser demo that shows its core idea in about ten seconds:
+
+  | Project | Demo |
+  |---|---|
+  | Telltale | Inject a wheel-speed dropout or brake fade; robust-z cross-checks plus a CUSUM on brake gain decide |
+  | Flashback | Scrub project history to see the verdict change; a **real HMAC-SHA256 hash-chain ledger** (WebCrypto) breaks when you forge an entry |
+  | Umbra | Top-down cath lab: drag the nurse and the rolling shield; inverse square, tube-side lobe and shield shadow |
+  | ElectSG | Linkable ring signature: vote anonymously, then get caught voting twice without revealing who |
+  | Procurement | Re-weight bid criteria; the AI recommends, and a caseworker must decide (and justify an override) |
+  | HPO seminar | Grid vs random search at the same budget, plus a 2000-repetition experiment |
+
+- **Evidence chips.** Every metric links to the benchmark, test, README or CV it comes from.
+- **30-second view** (⚡ button) for recruiters: the whole profile on one screen.
+- **⌘K command palette** to jump to any project, copy the email or download the CV.
+
+## Stack
+Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS v4 · Motion · Mona Sans + Geist Mono (self-hosted). The demos are hand-written canvas, SVG and WebCrypto with no chart or 3D libraries.
+
+Decisions:
+- **Static export to GitHub Pages:** no server to run or pay for, and fast everywhere.
+- **Demos are code-split** with `next/dynamic` and pause when off-screen (IntersectionObserver).
+- **Privacy:** fonts are self-hosted at build time, YouTube loads only on click (`youtube-nocookie`), and there are no analytics or cookies. The phone number is left off on purpose.
+- **Accessibility:** under `prefers-reduced-motion` nothing auto-plays, every control is a real button, and there are a skip link, focus rings and ARIA live verdicts.
+
+## Run it
+```bash
+npm install
+npm run dev          # http://localhost:3000/my-portfolio
+npm run build        # static site in ./out
+npm run typecheck && npm run lint
+```
+Pushing to `main` deploys via `.github/workflows/nextjs.yml`.
+
+## Editing content
+All text lives in two typed files:
+- `src/content/site.ts`: profile, highlights, journey, skills (with the projects each skill was used in)
+- `src/content/projects.ts`: case studies, metrics with evidence links, decisions, limits, YouTube ids
+
+To add a demo video, set `video: '<youtube id>'` on the project.
+
+## Structure
+```
+src/app/            routes: home, /work/[slug], OG image, sitemap, robots
+src/components/     hero (KineticName), sections, nav + theme toggle, ⌘K palette, 30-second view
+src/lib/theme.ts    theme tokens for canvas/SVG, circular theme transition
+src/demos/          the six playable demos
+src/content/        all copy and data
+```
