@@ -160,7 +160,7 @@ function StackCard({
               <div className="mt-7">
                 <Heading p={p} size="md" />
               </div>
-              <p className="mt-5 text-[1.4rem] leading-snug font-medium text-paper text-pretty">{p.hook}</p>
+              <p className="mt-5 text-[1.4rem] leading-snug font-medium text-pretty"><Paint color="var(--paper)">{p.hook}</Paint></p>
               <div className="mt-6">
                 <Metrics p={p} count={2} />
               </div>
@@ -174,7 +174,7 @@ function StackCard({
               </div>
             </div>
             <div className="col-span-7 min-w-0 self-start">
-              {p.demoHint && <p className="mb-3 text-[13px] text-muted">{p.demoHint}</p>}
+              {p.demoHint && <p className="mb-3 text-[13px]"><Paint>{p.demoHint}</Paint></p>}
               <DemoPaused.Provider value={covered}>{p.demo && <Demo name={p.demo} />}</DemoPaused.Provider>
             </div>
           </div>
@@ -228,8 +228,8 @@ function FlowList({ items }: { items: Project[] }) {
               <Counter i={i} n={items.length} />
             </div>
             <Heading p={p} size="lg" />
-            <p className="mt-6 text-2xl leading-snug font-medium text-paper text-pretty">{p.hook}</p>
-            <p className="mt-4 text-[15.5px] leading-relaxed text-muted text-pretty">{p.summary}</p>
+            <p className="mt-6 text-2xl leading-snug font-medium text-pretty"><Paint color="var(--paper)">{p.hook}</Paint></p>
+            <p className="mt-4 text-[15.5px] leading-relaxed text-pretty"><Paint>{p.summary}</Paint></p>
             <div className="mt-8">
               <Metrics p={p} count={4} />
             </div>
@@ -259,7 +259,7 @@ export default function Work() {
   const stack = useStackMode();
   return (
     <section id="work" className="relative isolate mx-auto max-w-[1400px] px-5 pt-32 md:px-10 md:pt-44">
-      <ContourTrace seed={7} at={0.3} className="-top-6 -right-[14%] w-[560px] max-md:w-[400px]" />
+      <ContourTrace seed={7} at={0.3} className="-top-28 -right-[16%] w-[540px] max-md:-top-10 max-md:w-[380px]" />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
         <MaskText key={lang} text={t('Don’t read about it. Play it.', 'Nicht nur lesen. Ausprobieren.')} accent={lang === 'de' ? [3] : [4, 5]} className="font-display text-[clamp(2.6rem,6vw,5.75rem)] leading-[0.95] md:col-span-8" />
         <p className="max-w-md self-end text-lg leading-relaxed text-pretty md:col-span-4">

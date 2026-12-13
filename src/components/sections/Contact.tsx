@@ -10,6 +10,7 @@ import { useUI } from '@/components/UIProvider';
 import Icon from '@/components/Icon';
 import ModelCard from '@/components/ModelCard';
 import ContourTrace from '@/components/descent/ContourTrace';
+import Paint from '@/components/descent/Paint';
 
 function LocalTime() {
   const [now, setNow] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export default function Contact() {
         <dl className="grid grid-cols-2 gap-6 self-start font-mono text-xs">
           <div>
             <dt className="text-faint uppercase">{t('Based in', 'Standort')}</dt>
-            <dd className="mt-1 text-sm text-paper">{p.location}</dd>
+            <dd className="mt-1 text-sm"><Paint color="var(--paper)">{p.location}</Paint></dd>
           </div>
           <div>
             <dt className="text-faint uppercase">{t('Local time', 'Ortszeit')}</dt>
@@ -78,7 +79,7 @@ export default function Contact() {
           </div>
           <div className="col-span-2">
             <dt className="text-faint uppercase">{t('Looking for', 'Gesucht')}</dt>
-            <dd className="mt-1 text-sm leading-relaxed text-paper">{p.availability}</dd>
+            <dd className="mt-1 text-sm leading-relaxed"><Paint color="var(--paper)">{p.availability}</Paint></dd>
           </div>
         </dl>
       </Reveal>
