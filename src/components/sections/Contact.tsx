@@ -9,6 +9,9 @@ import { useUI } from '@/components/UIProvider';
 
 import Icon from '@/components/Icon';
 import ModelCard from '@/components/ModelCard';
+import ContourTrace from '@/components/descent/ContourTrace';
+import Paint from '@/components/descent/Paint';
+import WaterSurface from '@/components/descent/WaterSurface';
 
 function LocalTime() {
   const [now, setNow] = useState<string | null>(null);
@@ -28,7 +31,10 @@ export default function Contact() {
   const { profile: p } = useContent();
   const { t, lang } = useLang();
   return (
-    <section id="contact" className="flip relative mt-40 rounded-t-[2rem] md:mt-56 md:rounded-t-[3rem]">
+    <section id="contact" className="flip wave-top relative isolate mt-40 md:mt-56">
+      {/* still water under the closing panel: rain, the cursor and the landing traveller ripple it */}
+      <WaterSurface className="pointer-events-none absolute inset-0 -z-10 h-full w-full" />
+      <ContourTrace seed={23} at={0.97} className="top-6 -left-[8%] w-[680px] max-md:w-[440px]" />
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-16 px-5 pt-28 pb-20 md:px-10 md:pt-40 lg:grid-cols-[1fr_auto] lg:gap-20">
       <div>
       <MaskText
@@ -66,7 +72,7 @@ export default function Contact() {
         <dl className="grid grid-cols-2 gap-6 self-start font-mono text-xs">
           <div>
             <dt className="text-faint uppercase">{t('Based in', 'Standort')}</dt>
-            <dd className="mt-1 text-sm text-paper">{p.location}</dd>
+            <dd className="mt-1 text-sm"><Paint color="var(--paper)">{p.location}</Paint></dd>
           </div>
           <div>
             <dt className="text-faint uppercase">{t('Local time', 'Ortszeit')}</dt>
@@ -76,7 +82,7 @@ export default function Contact() {
           </div>
           <div className="col-span-2">
             <dt className="text-faint uppercase">{t('Looking for', 'Gesucht')}</dt>
-            <dd className="mt-1 text-sm leading-relaxed text-paper">{p.availability}</dd>
+            <dd className="mt-1 text-sm leading-relaxed"><Paint color="var(--paper)">{p.availability}</Paint></dd>
           </div>
         </dl>
       </Reveal>

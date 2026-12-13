@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useUI } from './UIProvider';
 import { cx } from '@/lib/utils';
 import { Magnetic } from './ui';
@@ -14,6 +14,7 @@ import LangToggle from './LangToggle';
 import { toggleMusic, useMusic } from '@/lib/sound';
 import { Bars } from './SoundDock';
 import { smoothScrollTo } from '@/lib/scroll';
+import Altimeter from './descent/Altimeter';
 
 const links = [
   { id: 'work', en: 'Work', de: 'Projekte' },
@@ -24,8 +25,6 @@ const links = [
 
 export default function Nav() {
   const { openPalette, openRecruiter } = useUI();
-  const { scrollYProgress } = useScroll();
-  const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 40 });
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -96,7 +95,6 @@ export default function Nav() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50">
-      <motion.div style={{ scaleX: progress }} className="h-px origin-left bg-accent" />
       <nav
         aria-label={t('Main', 'Hauptnavigation')}
         className={cx(
@@ -104,12 +102,18 @@ export default function Nav() {
           scrolled ? 'w-[calc(100%-1.5rem)] border border-line bg-ink/70 backdrop-blur-xl md:w-[calc(100%-3rem)]' : 'w-full border border-transparent',
         )}
       >
+        <div className="flex items-center">
         <Link href="/" onClick={goTop} className="group flex items-center gap-2.5 pl-1" aria-label={t('Phyo Wai Lin, back to top', 'Phyo Wai Lin, zurück nach oben')}>
           <span className="grid h-8 w-8 place-items-center rounded-full bg-paper font-display text-[14px] text-ink transition-all duration-500 group-hover:-rotate-12 group-hover:bg-accent group-hover:text-on-accent">
             P
           </span>
           <span className="hidden text-sm font-medium sm:inline">Phyo Wai Lin</span>
         </Link>
+        {/* scroll progress as a falling loss curve (home page only: it follows the traveller) */}
+        <div className="ml-1 sm:ml-3">
+          <Altimeter />
+        </div>
+        </div>
 
         {/* one pill: follows the hovered link, then glides back to the current section */}
         <ul className="hidden items-center gap-1 md:flex" onMouseLeave={() => setHovered(null)}>

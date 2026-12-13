@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { blobClip, blobPath, liveOverlay } from './transitions';
 
 export type Theme = 'dark' | 'light';
 
@@ -73,7 +74,7 @@ export function alpha(hex: string, a: number) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-/* ---------- switching, with a circular reveal from the click point ---------- */
+/* ---------- switching: the new theme floods out from the click point as a contour ring ---------- */
 export function setTheme(next: Theme, origin?: { x: number; y: number }) {
   const apply = () => {
     root().dataset.theme = next;
@@ -88,16 +89,28 @@ export function setTheme(next: Theme, origin?: { x: number; y: number }) {
   }
   const x = origin?.x ?? window.innerWidth - 48;
   const y = origin?.y ?? 40;
-  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-  const vt = document.startViewTransition(apply);
+  // the blob's radius wobbles by up to ~16%, so overshoot enough to clear the far corner
+  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 1.2;
+  const seed = Math.random() * 10;
+  let overlay: ReturnType<typeof liveOverlay> | null = null;
+  const vt = document.startViewTransition(() => {
+    apply();
+    // a contour ring riding the edge of the flood
+    overlay = liveOverlay(`<path d="${blobPath(x, y, r, seed)}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-opacity="0.8" vector-effect="non-scaling-stroke"/>`);
+  });
+  const timing = { duration: 1000, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
   vt.ready
     .then(() => {
-      root().animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
-        { duration: 850, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', pseudoElement: '::view-transition-new(root)' },
-      );
+      // the new theme floods out from the toggle as an irregular contour ring, not a circle
+      root().animate({ clipPath: [blobClip(x, y, 0, seed), blobClip(x, y, r, seed)] }, { ...timing, pseudoElement: '::view-transition-new(root)' });
+      const svg = overlay?.el.firstElementChild as SVGElement | undefined;
+      if (svg) {
+        svg.style.transformOrigin = `${x}px ${y}px`;
+        svg.animate({ transform: ['scale(0)', 'scale(1)'], opacity: [1, 1, 0] }, timing);
+      }
     })
     .catch(() => {});
+  vt.finished.finally(() => overlay?.remove());
 }
 
 export const toggleTheme = (origin?: { x: number; y: number }) => setTheme(current() === 'dark' ? 'light' : 'dark', origin);

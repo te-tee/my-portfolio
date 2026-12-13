@@ -5,6 +5,7 @@ import UIProvider from '@/components/UIProvider';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import BootIntro from '@/components/BootIntro';
+import HoverRipples from '@/components/descent/HoverRipples';
 import SkipLink from '@/components/SkipLink';
 import { profile } from '@/content/site';
 import { langBootScript, themeBootScript } from '@/lib/theme-boot';
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Nav />
           <main id="main">{children}</main>
           <Footer />
+          <HoverRipples />
         </UIProvider>
       </body>
     </html>

@@ -15,8 +15,9 @@ import { AnimatePresence, motion, useMotionValue, useMotionValueEvent, useScroll
 import type { TimelineItem } from '@/content/site';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
-import { MaskText, Reveal } from '@/components/ui';
+import { MaskText } from '@/components/ui';
 import { cx } from '@/lib/utils';
+import Paint from '@/components/descent/Paint';
 
 const KIND = {
   award: { en: 'Award', de: 'Auszeichnung', color: 'var(--care)' },
@@ -405,15 +406,17 @@ export default function Journey() {
 
   return (
     <section ref={section} id="journey" className="relative" style={m.desktop ? { height: m.vh + m.distance + m.vh * 0.2 } : undefined}>
-      <div className={m.desktop ? 'sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden pt-16' : 'pt-32'}>
+      <div className={m.desktop ? 'sticky top-0 isolate flex h-[100svh] flex-col justify-center overflow-hidden pt-16' : 'relative isolate pt-32'}>
         <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 gap-6 px-5 md:grid-cols-12 md:px-10">
           <MaskText key={lang} text={t('Myanmar → Singapore → Germany.', 'Myanmar → Singapur → Deutschland.')} accent={[4]} className="font-display text-[clamp(2.3rem,4.6vw,4.4rem)] leading-[0.98] md:col-span-8" />
-          <Reveal delay={0.2} className="self-end text-muted text-pretty md:col-span-4">
-            {t(
-              'A diploma and a cybersecurity degree in Singapore, both with top marks. Now an MSc in Data Analytics in Lower Saxony on a state scholarship.',
-              'Ein Diplom und ein Bachelor in Cyber Security in Singapur, beide mit Bestnoten. Jetzt ein Master in Data Analytics in Niedersachsen, gefördert durch ein Landesstipendium.',
-            )}
-          </Reveal>
+          <p className="self-end text-pretty md:col-span-4">
+            <Paint>
+              {t(
+                'A diploma and a cybersecurity degree in Singapore, both with top marks. Now an MSc in Data Analytics in Lower Saxony on a state scholarship.',
+                'Ein Diplom und ein Bachelor in Cyber Security in Singapur, beide mit Bestnoten. Jetzt ein Master in Data Analytics in Niedersachsen, gefördert durch ein Landesstipendium.',
+              )}
+            </Paint>
+          </p>
         </div>
 
         <div ref={list} className="relative mt-16">

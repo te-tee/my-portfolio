@@ -185,6 +185,50 @@ body {
   }
 }
 
+/* Painted text (components/descent/Paint.tsx): one gradient runs through every line fragment
+   (box-decoration-break: slice), so moving it paints the words in reading order: final colour
+   behind the brush, an accent edge, then nothing yet. */
+.paint {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--paint) 0%,
+    var(--paint) 40%,
+    var(--accent) 45%,
+    color-mix(in oklab, var(--accent) 40%, transparent) 51%,
+    transparent 58%
+  );
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+  transition: background-position 2s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.paint[data-painted='1'] {
+  background-position: 0% 0;
+}
+
+/* A soft wave for the top edge of a panel (the contact panel), feathered by a tiny blur in the
+   mask itself, instead of a hard rounded rectangle. */
+.wave-top {
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120' preserveAspectRatio='none'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' d='M0,120 L0,62 C180,30 330,24 520,48 C700,70 860,84 1040,58 C1200,36 1330,30 1440,44 L1440,120 Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
+  mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
+}
+
+/* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
+::view-transition-group(vt-overlay),
+::view-transition-old(vt-overlay),
+::view-transition-new(vt-overlay) {
+  animation: none;
+}
+::view-transition-old(vt-overlay) {
+  display: none;
+}
+
 /* Language switch (lib/i18n.ts): the nav stays live and sharp while the page text dissolves. */
 .vt-lang header {
   view-transition-name: site-nav;

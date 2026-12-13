@@ -7,6 +7,9 @@ import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
 import { MaskText, Reveal } from '@/components/ui';
 import { cx } from '@/lib/utils';
+import ContourTrace from '@/components/descent/ContourTrace';
+import Paint from '@/components/descent/Paint';
+import WavyBorder from '@/components/descent/WavyBorder';
 
 export default function Toolbox() {
   const [skill, setSkill] = useState<string | null>(null);
@@ -16,14 +19,17 @@ export default function Toolbox() {
   const used = new Set(skillGroups.flatMap((g) => g.skills).find((s) => s.name === skill)?.projects ?? []);
 
   return (
-    <section id="toolbox" className="relative mx-auto max-w-[1400px] px-5 pt-40 md:px-10 md:pt-56">
+    <section id="toolbox" className="relative isolate mx-auto max-w-[1400px] px-5 pt-40 md:px-10 md:pt-56">
+      <ContourTrace seed={19} at={0.8} className="top-20 -right-[6%] w-[600px] max-md:w-[420px]" />
       <MaskText key={lang} text={t('Skills, with receipts.', 'Skills, mit Belegen.')} accent={[2]} className="max-w-3xl font-display text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.95]" />
-      <Reveal delay={0.25}>
-        <p className="mt-6 max-w-xl text-muted">{t(
+      <p className="mt-6 max-w-xl">
+        <Paint>
+          {t(
             'Point at a skill to see which projects used it. If nothing lights up, it came from coursework.',
             'Zeigen oder tippen Sie auf einen Skill, um zu sehen, in welchen Projekten er steckt. Leuchtet nichts auf, stammt er aus dem Studium.',
-          )}</p>
-      </Reveal>
+          )}
+        </Paint>
+      </p>
 
       <div className="mt-16 grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-8">
@@ -57,7 +63,8 @@ export default function Toolbox() {
         </div>
 
         <Reveal className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start" delay={0.1}>
-          <div className="rounded-2xl border border-line bg-ink-2 p-5">
+          <div className="relative rounded-2xl border border-transparent bg-ink-2 p-5">
+            <WavyBorder seed={7} />
             <div className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">{skill ? `${t('Used in', 'Verwendet in')} · ${skillLabel}` : t('Projects', 'Projekte')}</div>
             <ul className="mt-3 space-y-1">
               {projects.map((p) => {

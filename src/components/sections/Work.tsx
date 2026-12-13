@@ -10,6 +10,9 @@ import { Button, Evidence, MaskText, Reveal, ScrollGrow, SmartLink, SwapIcon, Ta
 import CountUp from '@/components/CountUp';
 import Demo from '@/demos';
 import { cx } from '@/lib/utils';
+import ContourTrace from '@/components/descent/ContourTrace';
+import Paint from '@/components/descent/Paint';
+import WavyBorder from '@/components/descent/WavyBorder';
 
 /* Stacked cards only where there is room: a wide and reasonably tall window. Phones keep the flowing list. */
 const STACK_QUERY = '(min-width: 1024px) and (min-height: 640px)';
@@ -148,9 +151,10 @@ function StackCard({
       <div style={{ transform: `scale(${fit})`, transformOrigin: 'top center' }}>
         <motion.article
           aria-labelledby={`t-${p.slug}`}
-          style={{ scale: shrink, transformOrigin: 'top center', minHeight: height || undefined }}
-          className="relative isolate overflow-hidden rounded-[2rem] border border-line bg-panel shadow-[0_-24px_60px_-30px_rgb(0_0_0/0.35)]"
+          style={{ scale: shrink, transformOrigin: 'top center', minHeight: Number.isFinite(height) && height > 0 ? height : undefined }}
+          className="relative isolate overflow-hidden rounded-[2rem] border border-transparent bg-panel shadow-[0_-24px_60px_-30px_rgb(0_0_0/0.35)]"
         >
+          <WavyBorder seed={i * 1.9 + 1} />
           <div aria-hidden className="pointer-events-none absolute -top-40 -right-40 -z-10 h-[420px] w-[420px] rounded-full opacity-[0.16] blur-3xl" style={{ background: p.accent }} />
           <div ref={contentRef} className="grid grid-cols-12 gap-10 p-8 xl:gap-14 xl:p-10" style={{ minHeight: 'inherit' }}>
             <div className="col-span-5 flex min-w-0 flex-col">
@@ -158,7 +162,7 @@ function StackCard({
               <div className="mt-7">
                 <Heading p={p} size="md" />
               </div>
-              <p className="mt-5 text-[1.4rem] leading-snug font-medium text-paper text-pretty">{p.hook}</p>
+              <p className="mt-5 text-[1.4rem] leading-snug font-medium text-pretty"><Paint color="var(--paper)">{p.hook}</Paint></p>
               <div className="mt-6">
                 <Metrics p={p} count={2} />
               </div>
@@ -172,7 +176,7 @@ function StackCard({
               </div>
             </div>
             <div className="col-span-7 min-w-0 self-start">
-              {p.demoHint && <p className="mb-3 text-[13px] text-muted">{p.demoHint}</p>}
+              {p.demoHint && <p className="mb-3 text-[13px]"><Paint>{p.demoHint}</Paint></p>}
               <DemoPaused.Provider value={covered}>{p.demo && <Demo name={p.demo} />}</DemoPaused.Provider>
             </div>
           </div>
@@ -226,8 +230,8 @@ function FlowList({ items }: { items: Project[] }) {
               <Counter i={i} n={items.length} />
             </div>
             <Heading p={p} size="lg" />
-            <p className="mt-6 text-2xl leading-snug font-medium text-paper text-pretty">{p.hook}</p>
-            <p className="mt-4 text-[15.5px] leading-relaxed text-muted text-pretty">{p.summary}</p>
+            <p className="mt-6 text-2xl leading-snug font-medium text-pretty"><Paint color="var(--paper)">{p.hook}</Paint></p>
+            <p className="mt-4 text-[15.5px] leading-relaxed text-pretty"><Paint>{p.summary}</Paint></p>
             <div className="mt-8">
               <Metrics p={p} count={4} />
             </div>
@@ -256,15 +260,18 @@ export default function Work() {
   const { t, lang } = useLang();
   const stack = useStackMode();
   return (
-    <section id="work" className="relative mx-auto max-w-[1400px] px-5 pt-32 md:px-10 md:pt-44">
+    <section id="work" className="relative isolate mx-auto max-w-[1400px] px-5 pt-32 md:px-10 md:pt-44">
+      <ContourTrace seed={7} at={0.3} className="-top-28 -right-[16%] w-[540px] max-md:-top-10 max-md:w-[380px]" />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
         <MaskText key={lang} text={t('Don’t read about it. Play it.', 'Nicht nur lesen. Ausprobieren.')} accent={lang === 'de' ? [3] : [4, 5]} className="font-display text-[clamp(2.6rem,6vw,5.75rem)] leading-[0.95] md:col-span-8" />
-        <Reveal delay={0.3} className="max-w-md self-end text-lg leading-relaxed text-muted text-pretty md:col-span-4">
-          {t(
-            'Every project has a small live demo that shows its core idea in about ten seconds. Every number links to the benchmark, test or document behind it.',
-            'Jedes Projekt hat eine kleine Live-Demo, die die Kernidee in etwa zehn Sekunden zeigt. Jede Zahl verlinkt auf den Benchmark, Test oder das Dokument dahinter.',
-          )}
-        </Reveal>
+        <p className="max-w-md self-end text-lg leading-relaxed text-pretty md:col-span-4">
+          <Paint>
+            {t(
+              'Every project has a small live demo that shows its core idea in about ten seconds. Every number links to the benchmark, test or document behind it.',
+              'Jedes Projekt hat eine kleine Live-Demo, die die Kernidee in etwa zehn Sekunden zeigt. Jede Zahl verlinkt auf den Benchmark, Test oder das Dokument dahinter.',
+            )}
+          </Paint>
+        </p>
       </div>
 
       {stack ? <StackedList items={featured} /> : <FlowList items={featured} />}

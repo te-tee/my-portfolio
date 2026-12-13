@@ -13,6 +13,7 @@ import { Bars } from '@/components/SoundDock';
 import { Button, SwapIcon } from '@/components/ui';
 import Icon from '@/components/Icon';
 import { useUI } from '@/components/UIProvider';
+import WavyBorder from '@/components/descent/WavyBorder';
 
 // three.js is code-split: the page paints first, the terrain streams in behind the name
 const LossLandscape3D = dynamic(() => import('./LossLandscape3D'), { ssr: false });
@@ -134,8 +135,9 @@ export default function Hero() {
             initial={{ opacity: 0, x: 70, scale: 0.96, filter: 'blur(14px)' }}
             animate={go ? { opacity: 1, x: 0, scale: 1, filter: 'blur(0px)' } : undefined}
             transition={{ duration: 2, delay: 1.5, ease }}
-            className="rounded-2xl border border-line bg-panel/80 p-4 backdrop-blur-md"
+            className="relative rounded-2xl border border-transparent bg-panel/80 p-4 backdrop-blur-md"
           >
+            <WavyBorder seed={9} accent={false} />
             <div className="flex items-center justify-between text-[12px] font-semibold">
               <span className="flex items-center gap-2">
                 <span className="pulse-dot relative h-1.5 w-1.5 rounded-full bg-accent text-accent" />
