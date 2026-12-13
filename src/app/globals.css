@@ -461,3 +461,15 @@ html.cut .curtain-bar { transform: scaleY(1); }
 @media (prefers-reduced-motion: reduce) {
   .jr-pulse { animation: none; opacity: 0.5; }
 }
+
+/* intro: the name settles in after the field has started */
+.hero-name {
+  animation: hero-name 1.4s 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes hero-name {
+  from { opacity: 0; filter: blur(14px); scale: 0.96; }
+  to { opacity: 1; filter: blur(0); scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-name { animation: none; }
+}
