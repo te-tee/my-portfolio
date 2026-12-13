@@ -185,6 +185,32 @@ body {
   }
 }
 
+/* Painted text (components/descent/Paint.tsx): one gradient runs through every line fragment
+   (box-decoration-break: slice), so moving it paints the words in reading order: final colour
+   behind the brush, an accent edge, then nothing yet. */
+.paint {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--paint) 0%,
+    var(--paint) 40%,
+    var(--accent) 45%,
+    color-mix(in oklab, var(--accent) 40%, transparent) 51%,
+    transparent 58%
+  );
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+  transition: background-position 2s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.paint[data-painted='1'] {
+  background-position: 0% 0;
+}
+
 /* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
 ::view-transition-group(vt-overlay),
 ::view-transition-old(vt-overlay),

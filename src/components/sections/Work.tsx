@@ -11,6 +11,7 @@ import CountUp from '@/components/CountUp';
 import Demo from '@/demos';
 import { cx } from '@/lib/utils';
 import ContourTrace from '@/components/descent/ContourTrace';
+import Paint from '@/components/descent/Paint';
 
 /* Stacked cards only where there is room: a wide and reasonably tall window. Phones keep the flowing list. */
 const STACK_QUERY = '(min-width: 1024px) and (min-height: 640px)';
@@ -261,12 +262,14 @@ export default function Work() {
       <ContourTrace seed={7} at={0.3} className="-top-6 -right-[14%] w-[560px] max-md:w-[400px]" />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
         <MaskText key={lang} text={t('Don’t read about it. Play it.', 'Nicht nur lesen. Ausprobieren.')} accent={lang === 'de' ? [3] : [4, 5]} className="font-display text-[clamp(2.6rem,6vw,5.75rem)] leading-[0.95] md:col-span-8" />
-        <Reveal delay={0.3} className="max-w-md self-end text-lg leading-relaxed text-muted text-pretty md:col-span-4">
-          {t(
-            'Every project has a small live demo that shows its core idea in about ten seconds. Every number links to the benchmark, test or document behind it.',
-            'Jedes Projekt hat eine kleine Live-Demo, die die Kernidee in etwa zehn Sekunden zeigt. Jede Zahl verlinkt auf den Benchmark, Test oder das Dokument dahinter.',
-          )}
-        </Reveal>
+        <p className="max-w-md self-end text-lg leading-relaxed text-pretty md:col-span-4">
+          <Paint>
+            {t(
+              'Every project has a small live demo that shows its core idea in about ten seconds. Every number links to the benchmark, test or document behind it.',
+              'Jedes Projekt hat eine kleine Live-Demo, die die Kernidee in etwa zehn Sekunden zeigt. Jede Zahl verlinkt auf den Benchmark, Test oder das Dokument dahinter.',
+            )}
+          </Paint>
+        </p>
       </div>
 
       {stack ? <StackedList items={featured} /> : <FlowList items={featured} />}
