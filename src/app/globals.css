@@ -185,6 +185,16 @@ body {
   }
 }
 
+/* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
+::view-transition-group(vt-overlay),
+::view-transition-old(vt-overlay),
+::view-transition-new(vt-overlay) {
+  animation: none;
+}
+::view-transition-old(vt-overlay) {
+  display: none;
+}
+
 /* Language switch (lib/i18n.ts): the nav stays live and sharp while the page text dissolves. */
 .vt-lang header {
   view-transition-name: site-nav;
