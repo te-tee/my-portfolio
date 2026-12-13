@@ -462,19 +462,3 @@ html.cut .curtain-bar { transform: scaleY(1); }
   .jr-pulse { animation: none; opacity: 0.5; }
 }
 
-/* intro: the name is shown by the descent once it converges; this is the fallback if script never runs */
-.hero-wait {
-  opacity: 0;
-  filter: blur(12px);
-  transition: opacity 1.8s ease-out, filter 1.8s ease-out;
-}
-.hero-wait[data-done] {
-  opacity: 1;
-  filter: none;
-}
-.hero-wait:not([data-done]) {
-  animation: hero-wait 0.8s 9s forwards;
-}
-@keyframes hero-wait {
-  to { opacity: 1; filter: none; }
-}

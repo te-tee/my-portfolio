@@ -16,3 +16,7 @@
   Why: pure typography, very calm screen, instantly reads as AI. Effort: M
 - **Hero alternative, "Learned, coarse to fine"**: a tiny coordinate network learns to draw the name live: a soft blob, then rough word shapes, then sharp edges (networks really learn low frequencies first). A thin loss curve along the bottom drops and flattens. Hover makes that patch of weights "forgotten" and re-learned.
   Why: shows training itself, honestly. Risk: looks close to the dropped denoising intro. Effort: M
+- **Hero alternative, "Modular type"**: the name built from a few hundred flat geometric tiles (squares, quarter-circles, triangles) on a grid, like a bold modular typeface. Intro: a scattered pile that rotates, slides and snaps into place tile by tile. Hover tips tiles over to show a lit amber back face, then they flip back; drag pulls tiles out and they slide home; click scrambles a letter that reassembles.
+  Why: the most graphic, studio-grade option, very smooth. Risk: less obviously ML. Effort: M
+- **Hero alternative, "Tensor print"**: the name printed as a grid of small numbers (0.00–1.00) whose brightness is their own value, like an image tensor dumped to a data sheet. The cursor is a lens: numbers under it grow readable and the letters bend outward; a click runs a "convolution" pass that sweeps across and recomputes the numbers in a wave.
+  Why: calm, precise, unmistakably data. Risk: the interaction is a lens, not a physical push and pull. Effort: M

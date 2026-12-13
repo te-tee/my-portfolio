@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * Scene 1 · Title sequence. A slate in the corners, the name as the minimum of a loss landscape in the middle,
+ * Scene 1 · Title sequence. A slate in the corners, the name in the middle, made of code characters on springs,
  * and, as you scroll, letterbox bars closing to 2.39:1 while the title recedes into black.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import LossDescent, { type DescentState } from './LossDescent';
+import ElasticCode, { type ElasticState } from './ElasticCode';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { profile } from '@/content/site';
@@ -23,13 +23,13 @@ export default function TitleSequence() {
   const readout = useRef<HTMLSpanElement>(null);
   const bars = useRef<HTMLDivElement>(null);
 
-  const onState = useCallback((s: DescentState) => {
+  const onState = useCallback((s: ElasticState) => {
     if (!readout.current) return;
     const de = document.documentElement.lang === 'de';
-    const n = Math.round(s.step / 10) * 10;
+    const n = s.glyphs.toLocaleString(de ? 'de-DE' : 'en-US');
     readout.current.textContent = de
-      ? `Schritt ${n.toLocaleString('de-DE')} · Verlust ${s.loss.toFixed(3).replace('.', ',')}${s.done ? ' · konvergiert' : ''}`
-      : `step ${n.toLocaleString('en-US')} · loss ${s.loss.toFixed(3)}${s.done ? ' · converged' : ''}`;
+      ? `${n} Zeichen · ${s.settled ? 'in Ruhe' : `${s.displaced} ausgelenkt`}`
+      : `${n} characters · ${s.settled ? 'at rest' : `${s.displaced} displaced`}`;
   }, []);
 
   // scroll choreography: bars close, title recedes, everything fades to black
@@ -65,12 +65,12 @@ export default function TitleSequence() {
   return (
     <section ref={wrap} id="top" aria-labelledby="title" className="relative h-[170vh]" style={{ ['--k' as string]: 0 }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div ref={stage} className="absolute inset-0 origin-center will-change-transform" data-cursor="perturb">
-          <LossDescent source={title} onState={onState} className="absolute inset-0 z-[1] opacity-0 transition-opacity duration-700 data-[ready='1']:opacity-100" />
+        <div ref={stage} className="absolute inset-0 origin-center will-change-transform" data-cursor="drag" style={{ touchAction: 'pan-y' }}>
+          <ElasticCode source={title} onState={onState} className="absolute inset-0 h-full w-full select-none opacity-0 transition-opacity duration-500 data-[ready='1']:opacity-100" />
           <h1
             ref={title}
             id="title"
-            className="display pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-[4vw] text-center text-[clamp(4.5rem,24vw,9rem)] md:text-[clamp(3.6rem,12.4vw,14rem)] hero-wait"
+            className="display pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-[4vw] text-center text-[clamp(4.5rem,24vw,9rem)] md:text-[clamp(3.6rem,12.4vw,14rem)] transition-colors duration-1000 data-[gl='1']:text-transparent data-[formed='1']:text-paper/[0.06]"
           >
             <span className="sr-only">{profile.name}</span>
             {/* one line on wide screens, stacked on narrow ones; it is one name either way */}
@@ -114,14 +114,14 @@ export default function TitleSequence() {
               </span>
             </p>
             <p className="slate text-right text-faint">
-              {t('Gradient descent', 'Gradientenabstieg')}
+              {t('Elastic code', 'Elastischer Code')}
               <br />
               <span ref={readout} className="text-accent tabular-nums max-md:!text-[11px] md:whitespace-nowrap">
                 &nbsp;
               </span>
               <span className="hidden lg:inline">
                 <br />
-                {t('Hover to perturb · click to drop new particles', 'Bewegen stört · Klick setzt neue Partikel')}
+                {t('Push it · drag to stretch · click for a shockwave', 'Anstoßen · ziehen zum Dehnen · Klick für eine Schockwelle')}
               </span>
             </p>
           </div>
