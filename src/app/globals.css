@@ -513,3 +513,14 @@ html.cut .curtain-bar { transform: scaleY(1); }
   75% { transform: scaleY(0.85); }
 }
 @media (prefers-reduced-motion: reduce) { .eq-bar { animation: none; transform: scaleY(0.6); } }
+
+/* Festivals & Food (/festivals): the page is one fixed 3D canvas, so the document never scrolls. */
+html.festival-world,
+html.festival-world body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+@keyframes festival-load {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(330%); }
+}
