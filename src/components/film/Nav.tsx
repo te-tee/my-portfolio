@@ -72,6 +72,24 @@ function MusicToggle() {
   );
 }
 
+/** The 3D festivals and food world. Temporary home in the nav until it is reorganised. */
+function FestivalsLink({ active }: { active: boolean }) {
+  const { t } = useLang();
+  return (
+    <Link
+      href="/festivals"
+      aria-current={active ? 'page' : undefined}
+      className={cx(
+        'slate group flex items-center gap-2 rounded-full border py-1.5 pr-3.5 pl-2.5 leading-none whitespace-nowrap transition-colors',
+        active ? 'border-accent bg-accent text-on-accent' : 'border-line-2 text-paper hover:border-paper',
+      )}
+    >
+      <span aria-hidden className={cx('size-1.5 rounded-full', active ? 'bg-on-accent' : 'bg-accent')} />
+      {t('Festivals', 'Feste')}
+    </Link>
+  );
+}
+
 /** Sun on the dark theme (switch to light), moon on the light one; the new theme floods out from it. */
 function ThemeToggle() {
   const { t } = useLang();
@@ -102,6 +120,7 @@ export default function Nav() {
   const { openRecruiter } = useUI();
   const path = usePathname();
   const home = path === '/';
+  const festivals = path.startsWith('/festivals');
   const progress = usePageProgress();
   const [active, setActive] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -173,11 +192,11 @@ export default function Nav() {
         </Link>
 
         <p aria-hidden className="slate hidden items-center gap-3 text-paper/60 md:flex">
-          <span className="w-28 truncate text-right text-paper">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : t('Project', 'Projekt')}</span>
-          <span className="relative h-px w-24 bg-paper/20">
+          <span className="w-28 truncate text-right text-paper">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : festivals ? t('Festivals', 'Feste') : t('Project', 'Projekt')}</span>
+          <span className={cx('relative h-px w-24 bg-paper/20', festivals && 'invisible')}>
             <span className="absolute inset-y-0 left-0 bg-paper" style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
           </span>
-          <span className="w-9 text-paper tabular-nums">{String(Math.round(progress * 100)).padStart(2, '0')}%</span>
+          <span className={cx('w-9 text-paper tabular-nums', festivals && 'invisible')}>{String(Math.round(progress * 100)).padStart(2, '0')}%</span>
         </p>
 
         <div className="hidden items-center justify-end gap-7 md:flex">
@@ -190,6 +209,7 @@ export default function Nav() {
               </li>
             ))}
           </ul>
+          <FestivalsLink active={festivals} />
           <LangSwitch />
           <div className="flex items-center gap-2.5">
             <MusicToggle />
@@ -225,6 +245,10 @@ export default function Nav() {
             transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
             className="fixed inset-0 z-[49] flex flex-col justify-end bg-ink px-[5vw] pt-24 pb-10 md:hidden"
           >
+            <Link href="/festivals" onClick={() => setMenu(false)} className="mb-6 flex items-center justify-between rounded-full border border-line-2 px-5 py-3">
+              <span className="slate text-paper">{t('Festivals & Food', 'Feste & Essen')}</span>
+              <span className="slate text-accent">3D →</span>
+            </Link>
             <ul>
               {SCENES.filter((s) => s.id !== 'logline').map((s, i) => (
                 <li key={s.id} className="border-t border-line">
