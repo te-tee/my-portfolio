@@ -10,14 +10,12 @@ import ShapeCloud, { SHAPES, type CloudState } from './ShapeCloud';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { profile } from '@/content/site';
-import { useZoneTime } from '@/lib/clock';
 import { useUI } from '@/components/UIProvider';
 
 export default function TitleSequence() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const { profile: p } = useContent();
   const { openRecruiter } = useUI();
-  const time = useZoneTime(profile.timezone, lang);
   const wrap = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -107,25 +105,13 @@ export default function TitleSequence() {
 
         {/* slate */}
         <div ref={slate} className="pointer-events-none absolute inset-0 z-20 mx-auto flex max-w-[1600px] flex-col justify-between px-[5vw] pt-24 pb-8 md:pt-28 md:pb-10">
-          <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
-            <p className="slate text-faint">
-              <span className="text-paper">{t('Portfolio', 'Portfolio')} 2026</span>
-              <br />
-              {t('6 projects · 2024–2026', '6 Projekte · 2024–2026')}
-            </p>
+          <div className="flex items-start justify-between gap-6">
             <p className="slate hidden text-faint md:block">
               {t('Role', 'Rolle')}
               <br />
               <span className="text-paper">{p.role}</span>
             </p>
-            <p className="slate hidden text-faint md:block">
-              {t('Location', 'Ort')}
-              <br />
-              <span className="text-paper" suppressHydrationWarning>
-                Hildesheim, DE{time ? ` · ${time}` : ''}
-              </span>
-            </p>
-            <p className="slate text-right text-faint">
+            <p className="slate ml-auto text-right text-faint">
               {t('Point cloud', 'Punktwolke')} · <span ref={shapeLabel} className="text-paper">&nbsp;</span>
               <br />
               <span ref={readout} className="text-accent tabular-nums max-md:!text-[11px] md:whitespace-nowrap">

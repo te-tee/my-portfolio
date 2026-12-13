@@ -42,7 +42,7 @@ function LangSwitch() {
   );
 }
 
-/** Background piano on/off: four bars that dance while it plays. Never autoplays. */
+/** Background piano on/off: a muted speaker while off, four dancing bars while it plays. Never autoplays. */
 function MusicToggle() {
   const { t } = useLang();
   const on = useMusic();
@@ -55,11 +55,19 @@ function MusicToggle() {
       title={on ? t('Pause music', 'Musik pausieren') : t('Play music', 'Musik abspielen')}
       className={cx('grid size-9 place-items-center rounded-full border transition-[border-color,color,transform] hover:scale-[1.06]', on ? 'border-accent text-accent' : 'border-line-2 text-paper hover:border-paper')}
     >
-      <span aria-hidden data-on={on ? '1' : '0'} className="eq flex h-3.5 items-end gap-[2.5px]">
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="eq-bar w-[2.5px] rounded-full bg-current" style={{ animationDelay: `${i * -0.27}s` }} />
-        ))}
-      </span>
+      {on ? (
+        <span aria-hidden className="eq flex h-3.5 items-end gap-[2.5px]">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="eq-bar w-[2.5px] rounded-full bg-current" style={{ animationDelay: `${i * -0.27}s` }} />
+          ))}
+        </span>
+      ) : (
+        // off: a muted speaker, so it is obvious this is sound
+        <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" />
+          <path d="m16 9.5 5 5m0-5-5 5" />
+        </svg>
+      )}
     </button>
   );
 }
