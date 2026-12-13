@@ -1,22 +1,21 @@
-import Hero from '@/components/hero/Hero';
-import Manifesto from '@/components/sections/Manifesto';
-import Work from '@/components/sections/Work';
-import Journey from '@/components/sections/Journey';
-import Toolbox from '@/components/sections/Toolbox';
-import Contact from '@/components/sections/Contact';
-import Traveller from '@/components/descent/Traveller';
+import TitleSequence from '@/components/film/TitleSequence';
+import Logline from '@/components/film/Logline';
+import Season from '@/components/film/Season';
+import Reviews from '@/components/film/Reviews';
+import Previously from '@/components/film/Previously';
+import Credits from '@/components/film/Credits';
+import PostCredits from '@/components/film/PostCredits';
 
 export default function Home() {
   return (
     <>
-      <Hero />
-      <Manifesto />
-      <Work />
-      <Journey />
-      <Toolbox />
-      <Contact />
-      {/* the learner that descends through the whole page */}
-      <Traveller />
+      <TitleSequence />
+      <Logline />
+      <Season />
+      <Reviews />
+      <Previously />
+      <Credits />
+      <PostCredits />
     </>
   );
 }

@@ -60,14 +60,15 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 30, opacity: 0 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="relative mx-auto my-6 w-[calc(100%-2rem)] max-w-4xl rounded-3xl border border-line-2 bg-panel p-6 shadow-2xl md:my-12 md:p-10"
+            className="relative mx-auto my-6 w-[calc(100%-2rem)] max-w-4xl rounded-[8px] border border-line-2 bg-ink-2 p-6 shadow-2xl md:my-12 md:p-10"
           >
             <div className="flex items-start justify-between gap-6">
               <div className="flex items-center gap-5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={asset(profile.photo)} alt={profile.name} width={84} height={84} className="h-[72px] w-[72px] rounded-full object-cover ring-1 ring-line-2 md:h-[84px] md:w-[84px]" />
                 <div>
-                  <h2 className="font-display text-4xl leading-none md:text-5xl">{profile.name}</h2>
+                  <p className="slate mb-2 text-accent">{t('Trailer · the 30-second version', 'Trailer · die 30-Sekunden-Version')}</p>
+                  <h2 className="display text-4xl md:text-5xl">{profile.name}</h2>
                   <p className="mt-2 text-sm text-muted">
                     {profile.role} · {profile.location}
                   </p>
@@ -105,26 +106,26 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
               </div>
             </dl>
 
-            <h3 className="mt-10 text-lg font-semibold">{t('Best work, one line each', 'Die besten Projekte, je eine Zeile')}</h3>
+            <h3 className="display-md mt-10 text-xl">{t('Best work, one line each', 'Die besten Projekte, je eine Zeile')}</h3>
             <ul className="mt-3 grid gap-2 md:grid-cols-2">
               {featured.map((p) => (
                 <li key={p.slug}>
                   <Link
-                    href={`/work/${p.slug}/`}
+                    href={`/work/${p.slug}`}
                     onClick={onClose}
-                    className="group flex h-full flex-col gap-1 rounded-xl border border-line bg-ink/40 p-4 transition-colors hover:border-line-2 hover:bg-paper/[0.03]"
+                    className="group flex h-full flex-col gap-1 rounded-[6px] border border-line bg-ink/40 p-4 transition-colors hover:border-line-2 hover:bg-paper/[0.03]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">
-                        <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: p.accent }} />
+                        <span className="slate mr-2 !text-[11px] text-faint">E{String(featured.indexOf(p) + 1).padStart(2, '0')}</span>
                         {p.title}
                       </span>
-                      {p.badge && <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] font-semibold text-ink">{p.badge}</span>}
+                      {p.badge && <span className="slate rounded-full bg-accent px-2 py-0.5 !text-[11px] text-on-accent">{p.badge}</span>}
                     </div>
                     <span className="text-[13px] text-muted">{p.hook}</span>
                     {p.metrics[0] && (
                       <span className="mt-1 flex items-center gap-2 text-[13px]">
-                        <span className="font-mono text-paper">{p.metrics[0].value}</span>
+                        <span className="font-mono text-accent">{p.metrics[0].value}</span>
                         <span className="text-faint">{p.metrics[0].label}</span>
                       </span>
                     )}

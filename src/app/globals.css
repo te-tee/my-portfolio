@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 
-/* Utilities read runtime variables, so one class set serves both themes. */
+/* ------------------------------------------------------------------
+   v4 · Feature Presentation — design tokens
+   One dark theme. Cold steel-teal blacks, one warm amber accent; evidence green is
+   reserved for source chips. Token names are shared with the demos.
+   ------------------------------------------------------------------ */
 @theme inline {
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -11,7 +15,7 @@
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-accent: var(--accent);
-  --color-accent-soft: color-mix(in oklab, var(--accent) 13%, transparent);
+  --color-accent-soft: color-mix(in oklab, var(--accent) 14%, transparent);
   --color-on-accent: var(--on-accent);
   --color-proof: var(--proof);
   --color-proof-soft: color-mix(in oklab, var(--proof) 12%, transparent);
@@ -22,203 +26,153 @@
   --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-cubic: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-/* Dark: graphite night. */
 :root,
-[data-theme='dark'] {
+[data-theme='dark'],
+[data-theme='light'] {
   color-scheme: dark;
-  --ink: #08090b;
-  --ink-2: #0e0f12;
-  --panel: #13151a;
-  --line: rgb(255 255 255 / 0.08);
-  --line-2: rgb(255 255 255 / 0.15);
-  --paper: #ede9e1;
-  --muted: #9c988f;
-  --faint: #6d6a64;
-  --accent: #7d8bff;
-  --on-accent: #08090b;
-  --proof: #7ef0b4;
+  --ink: #06090b;
+  --ink-2: #0b1013;
+  --panel: #111920;
+  --line: rgb(200 225 235 / 0.09);
+  --line-2: rgb(200 225 235 / 0.17);
+  --paper: #edf0ee;
+  --muted: #9ea8aa;
+  --faint: #86918f;
+  --accent: #ffad42;
+  --on-accent: #06090b;
+  --proof: #6ee7a8;
   --care: #ffc65c;
   --block: #ff5a67;
   --violet: #b69cff;
 }
 
-/* Light: warm skin-tone paper. */
-[data-theme='light'] {
-  color-scheme: light;
-  --ink: #f1e6d8;
-  --ink-2: #ebdecd;
-  --panel: #f9f3eb;
-  --line: rgb(40 28 18 / 0.1);
-  --line-2: rgb(40 28 18 / 0.2);
-  --paper: #1c1612;
-  --muted: #65584b;
-  --faint: #7d6f61;
-  --accent: #2337e6;
-  --on-accent: #f9f3eb;
-  --proof: #0b7346;
-  --care: #935700;
-  --block: #c22436;
-  --violet: #5a3fcf;
-}
-
-/* .flip: a region in the opposite theme (the closing contact panel and footer). */
-:root .flip,
-[data-theme='dark'] .flip {
-  color-scheme: light;
-  --ink: #f1e6d8;
-  --ink-2: #ebdecd;
-  --panel: #f9f3eb;
-  --line: rgb(40 28 18 / 0.1);
-  --line-2: rgb(40 28 18 / 0.2);
-  --paper: #1c1612;
-  --muted: #65584b;
-  --faint: #7d6f61;
-  --accent: #2337e6;
-  --on-accent: #f9f3eb;
-  --proof: #0b7346;
-}
-[data-theme='light'] .flip {
-  /* after the fallback so it wins at equal specificity */
-  color-scheme: dark;
-  --ink: #141210;
-  --ink-2: #1b1815;
-  --panel: #211d19;
-  --line: rgb(255 255 255 / 0.1);
-  --line-2: rgb(255 255 255 / 0.18);
-  --paper: #f1e6d8;
-  --muted: #b3a797;
-  --faint: #8a7f72;
-  --accent: #8d99ff;
-  --on-accent: #141210;
-  --proof: #7ef0b4;
-}
-.flip {
-  background: var(--ink);
-  color: var(--paper);
-}
-
 html {
   background: var(--ink);
   color: var(--paper);
-  overflow-x: clip; /* decorative glows bleed past the edges; never allow sideways scroll */
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   scrollbar-color: var(--line-2) var(--ink);
-  caret-color: var(--accent);
 }
-
 body {
   background: var(--ink);
   font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.55;
   overflow-x: clip;
+}
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
 }
 
 @layer base {
-  /* Display voice: Mona Sans, slightly expanded and firm. */
-  .font-display {
-    font-weight: 640;
-    font-stretch: 112%;
-    letter-spacing: -0.03em;
+  /* No italics anywhere: the brief says so, and Mona Sans has none worth using. */
+  em,
+  i,
+  cite,
+  address,
+  dfn {
+    font-style: normal;
   }
-
   ::selection {
     background: var(--accent);
     color: var(--on-accent);
   }
-
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
-    border-radius: 6px;
+    border-radius: 4px;
   }
 }
 
-::-webkit-scrollbar {
-  width: 10px;
+/* Display voice: Mona Sans, expanded and heavy. Never thin. */
+.font-display,
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 0.86;
 }
-::-webkit-scrollbar-track {
-  background: var(--ink);
+.display-md {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--line-2);
-  border-radius: 99px;
-  border: 2px solid var(--ink);
+/* Slate / metadata voice */
+.slate {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.5;
 }
 
-/* Theme switch: the new theme grows as a circle from the toggle (see lib/theme.ts). */
+/* film grain, animated by stepping the tile position */
+.grain {
+  pointer-events: none;
+  position: fixed;
+  inset: -50%;
+  z-index: 90;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.9s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-6%, 4%); }
+  40% { transform: translate(5%, -7%); }
+  60% { transform: translate(-3%, 8%); }
+  80% { transform: translate(7%, 3%); }
+  100% { transform: translate(0, 0); }
+}
+
+/* masked line reveal: <span class="line"><span>text</span></span> */
+.mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+  margin-bottom: -0.06em;
+}
+.mask > span {
+  display: block;
+  transform: translateY(105%);
+  transition: transform 1.1s var(--ease-out-expo);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+[data-in='1'] .mask > span,
+.mask[data-in='1'] > span {
+  transform: none;
+}
+
+.text-balance { text-wrap: balance; }
+.text-pretty { text-wrap: pretty; }
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: var(--ink); }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 99px; border: 2px solid var(--ink); }
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-::view-transition-old(root) {
-  z-index: 1;
-}
-::view-transition-new(root) {
-  z-index: 2;
-}
-/* Hero name entrance (Hero.tsx): letters rise out of a blur while the weight sweeps hairline → heavy. */
-.hero-letter {
-  opacity: 0;
-}
-.hero-line[data-go] .hero-letter {
-  animation: hero-letter 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes hero-letter {
-  from {
-    opacity: 0;
-    transform: translateY(0.35em) scale(0.96);
-    filter: blur(14px);
-    font-variation-settings: 'wght' 180, 'wdth' 90;
-  }
-  45% {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: blur(0);
-    font-variation-settings: 'wght' 780, 'wdth' 118;
-  }
-}
-
-/* Painted text (components/descent/Paint.tsx): one gradient runs through every line fragment
-   (box-decoration-break: slice), so moving it paints the words in reading order: final colour
-   behind the brush, an accent edge, then nothing yet. */
-.paint {
-  color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--paint) 0%,
-    var(--paint) 40%,
-    var(--accent) 45%,
-    color-mix(in oklab, var(--accent) 40%, transparent) 51%,
-    transparent 58%
-  );
-  background-size: 260% 100%;
-  background-position: 100% 0;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-box-decoration-break: slice;
-  box-decoration-break: slice;
-  transition: background-position 2s cubic-bezier(0.45, 0, 0.25, 1);
-}
-.paint[data-painted='1'] {
-  background-position: 0% 0;
-}
-
-/* A soft wave for the top edge of a panel (the contact panel), feathered by a tiny blur in the
-   mask itself, instead of a hard rounded rectangle. */
-.wave-top {
-  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120' preserveAspectRatio='none'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' d='M0,120 L0,62 C180,30 330,24 520,48 C700,70 860,84 1040,58 C1200,36 1330,30 1440,44 L1440,120 Z'/%3E%3C/svg%3E");
-  -webkit-mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
-  mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
-}
-
 /* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
 ::view-transition-group(vt-overlay),
 ::view-transition-old(vt-overlay),
@@ -242,31 +196,9 @@ body {
   display: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-}
 
-.text-balance {
-  text-wrap: balance;
-}
-.text-pretty {
-  text-wrap: pretty;
-}
-
-.blink {
-  animation: blink 1.1s steps(1) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
+/* Language switch (lib/i18n.ts): the nav stays live and sharp. */
+.vt-lang header { view-transition-name: site-nav; }
 
 .pulse-dot {
   position: relative;
@@ -318,6 +250,7 @@ input[type='range'].slider::-moz-range-thumb {
   cursor: grab;
 }
 
+
 /* Text links: a faint resting underline; on hover a solid one draws in from the left. */
 .link-u {
   text-decoration: none;
@@ -326,53 +259,26 @@ input[type='range'].slider::-moz-range-thumb {
   background-size: 0% 1px, 100% 1px;
   background-repeat: no-repeat;
   padding-bottom: 2px;
-  transition: background-size 0.5s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s;
+  transition: background-size 0.5s var(--ease-out-expo), color 0.3s;
 }
 .link-u:hover,
 .link-u:focus-visible {
   background-size: 100% 1px, 100% 1px;
 }
-.link-u {
-  transition: background-size 0.5s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.link-u:hover {
-  transform: translateY(-1px);
-}
 
-/* Equalizer bars on the music controls */
-.eq-bar {
-  height: 100%;
-  transform-origin: bottom;
-  animation: eq 1.1s ease-in-out infinite;
-}
-@keyframes eq {
-  0%, 100% { transform: scaleY(0.3); }
-  25% { transform: scaleY(1); }
-  50% { transform: scaleY(0.55); }
-  75% { transform: scaleY(0.85); }
-}
-
-/* ---------- Motion system for controls ----------
-   Springy press (overshoot on release), ink that spreads from the cursor, icons that swap on hover. */
+/* Springy press for controls (used by the demos) */
 .btn,
 .press {
-  transition:
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
-    color 0.35s ease 0.05s,
-    border-color 0.3s,
-    box-shadow 0.4s,
-    background-color 0.3s;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s, border-color 0.3s, box-shadow 0.4s, background-color 0.3s;
 }
 .btn:active,
 .press:active {
-  transform: scale(0.94);
+  transform: scale(0.95);
   transition-duration: 0.12s;
 }
 .ink {
-  /* Tailwind v4 scale-* utilities use the individual `scale` property */
-  transition: scale 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: scale 0.6s var(--ease-out-expo);
 }
-
 .swap > * {
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -386,21 +292,80 @@ input[type='range'].slider::-moz-range-thumb {
 .group:hover .swap-ne > .swap-a { transform: translate(120%, -120%); }
 .group:hover .swap > .swap-b { transform: none; }
 
-/* nav micro-interactions */
-@keyframes flicker {
-  0%, 100% { opacity: 1; transform: scale(1.15) rotate(-8deg); }
-  20% { opacity: 0.35; }
-  30% { opacity: 1; }
-  45% { opacity: 0.5; transform: scale(1.25) rotate(6deg); }
-  60% { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .mask > span { transform: none; }
 }
-.group:hover .flicker {
-  animation: flicker 0.7s steps(1, end) 1, none;
-  transform: scale(1.15) rotate(-8deg);
+
+/* ---------- Scene 0 · leader ---------- */
+.leader-veil { display: none; }
+html.leader .leader-veil { display: grid; }
+html.leader body { overflow: hidden; }
+html.leader-out .leader-veil {
+  opacity: 0;
+  transition: opacity 0.55s var(--ease-in-out-cubic);
+  pointer-events: none;
 }
-.spin-hover {
-  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+.leader-sweep {
+  background: conic-gradient(from 0deg, rgb(127 169 181 / 0.2) 0deg, rgb(127 169 181 / 0.2) var(--a, 0deg), transparent var(--a, 0deg));
+  animation: sweep 0.6s linear 3;
 }
-.group:hover .spin-hover {
-  transform: rotate(90deg);
+@property --a {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes sweep {
+  from { --a: 0deg; }
+  to { --a: 360deg; }
+}
+.leader-n {
+  grid-area: 1 / 1;
+  opacity: 0;
+  animation: leader-n 0.6s linear forwards;
+}
+.leader-n3 { animation-delay: 0s; }
+.leader-n2 { animation-delay: 0.6s; }
+.leader-n1 { animation-delay: 1.2s; animation-duration: 2s; }
+@keyframes leader-n {
+  0%, 99.9% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.leader-n > *, .leader-n { line-height: 1; }
+
+/* ---------- page cut (letterbox bars) ---------- */
+.curtain-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 50.5vh;
+  background: #030506;
+  z-index: 85;
+  transform: scaleY(0);
+  transition: transform 0.6s var(--ease-in-out-cubic);
+}
+.curtain-top { top: 0; transform-origin: top; }
+.curtain-bottom { bottom: 0; transform-origin: bottom; }
+html.cut .curtain-bar { transform: scaleY(1); }
+
+/* Post-credits: a slow anamorphic flare, steel-teal with a warm core */
+.flare {
+  background: linear-gradient(90deg, transparent, rgb(127 169 181 / 0.35) 20%, var(--accent) 50%, rgb(127 169 181 / 0.35) 80%, transparent);
+  box-shadow: 0 0 24px 2px rgb(255 173 66 / 0.35), 0 0 120px 30px rgb(127 169 181 / 0.08);
+  animation: flare 9s var(--ease-in-out-cubic) infinite alternate;
+  transform-origin: 50% 50%;
+}
+@keyframes flare {
+  from { opacity: 0.35; transform: scaleX(0.6); }
+  to { opacity: 0.9; transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flare { animation: none; opacity: 0.6; }
 }
