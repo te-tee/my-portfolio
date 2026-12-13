@@ -110,8 +110,9 @@ export default function ModelCard() {
   const mono = 'font-mono text-[10px] tracking-[0.18em] uppercase';
   const face = 'relative col-start-1 row-start-1 overflow-hidden rounded-[22px] border border-line-2 bg-panel shadow-[0_30px_60px_-24px_rgb(0_0_0/0.5)] [backface-visibility:hidden]';
 
+  // data-descent-land: the page's traveller converges here, so the badge hangs from it
   return (
-    <div className="relative mx-auto w-[300px] select-none sm:w-[330px]" style={{ perspective: 1300 }}>
+    <div data-descent-land className="relative mx-auto w-[300px] select-none sm:w-[330px]" style={{ perspective: 1300 }}>
       <motion.div
         ref={pivot}
         initial={reduce ? false : { y: -140, opacity: 0 }}
@@ -121,7 +122,7 @@ export default function ModelCard() {
         style={{ rotate, transformOrigin: '50% 0%' }}
       >
         {/* strap + clip: rotate with the badge as one rigid piece */}
-        <div aria-hidden className="mx-auto h-28 w-6 [mask-image:linear-gradient(180deg,transparent,black_45%)] bg-[repeating-linear-gradient(180deg,var(--accent)_0_6px,color-mix(in_oklab,var(--accent)_82%,black)_6px_7px)] shadow-[inset_2px_0_0_rgb(255_255_255/0.18),inset_-2px_0_0_rgb(0_0_0/0.15)]" />
+        <div aria-hidden className="mx-auto h-28 w-6 [mask-image:linear-gradient(180deg,transparent,black_14%)] bg-[repeating-linear-gradient(180deg,var(--accent)_0_6px,color-mix(in_oklab,var(--accent)_82%,black)_6px_7px)] shadow-[inset_2px_0_0_rgb(255_255_255/0.18),inset_-2px_0_0_rgb(0_0_0/0.15)]" />
         <div aria-hidden className="relative z-10 mx-auto -mt-1 h-5 w-14 rounded-b-md rounded-t-sm border border-line-2 bg-[linear-gradient(180deg,#d8d6d2,#8e8a84)]">
           <span className="absolute inset-x-3 top-1.5 h-1.5 rounded-full bg-ink/60" />
         </div>

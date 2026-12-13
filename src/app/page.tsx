@@ -4,6 +4,7 @@ import Work from '@/components/sections/Work';
 import Journey from '@/components/sections/Journey';
 import Toolbox from '@/components/sections/Toolbox';
 import Contact from '@/components/sections/Contact';
+import Traveller from '@/components/descent/Traveller';
 
 export default function Home() {
   return (
@@ -14,6 +15,8 @@ export default function Home() {
       <Journey />
       <Toolbox />
       <Contact />
+      {/* the learner that descends through the whole page */}
+      <Traveller />
     </>
   );
 }
