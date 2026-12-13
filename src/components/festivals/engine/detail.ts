@@ -34,13 +34,11 @@ export type Person = {
 const SKIN = ['#f1d3b5', '#e0b48f', '#c98e66', '#9a6646', '#f5dcc4', '#d6a47c'];
 
 function personGeos(mats: THREE.Material) {
+  const g = (k: Kit) => (k.build({ solid: mats, win: mats, lamp: mats }).children[0] as THREE.Mesh).geometry;
   const body = new Kit(1);
   body.jitter = 0;
-  body.cyl(0.075, 0.09, 0.32, 6, -0.06, 0, 0, '#2c3038'); // legs
-  body.cyl(0.075, 0.09, 0.32, 6, 0.06, 0, 0, '#2c3038');
   body.cyl(0.15, 0.17, 0.42, 7, 0, 0.3, 0, '#ffffff'); // coat
-  body.cyl(0.045, 0.05, 0.34, 5, -0.19, 0.36, 0, '#ffffff', { rz: 0.12 }); // arms
-  body.cyl(0.045, 0.05, 0.34, 5, 0.19, 0.36, 0, '#ffffff', { rz: -0.12 });
+  body.cyl(0.11, 0.13, 0.06, 7, 0, 0.27, 0, '#ffffff'); // hips
   const head = new Kit(2);
   head.jitter = 0;
   head.sphere(0.115, 0, 0.86, 0, '#ffffff', 1);
@@ -48,35 +46,51 @@ function personGeos(mats: THREE.Material) {
   hat.jitter = 0;
   hat.add(new THREE.SphereGeometry(0.122, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#ffffff', { y: 0.88 });
   hat.sphere(0.045, 0, 1.02, 0, '#ffffff', 0);
-  const g = (k: Kit) => (k.build({ solid: mats, win: mats, lamp: mats }).children[0] as THREE.Mesh).geometry;
-  return { body: g(body), head: g(head), hat: g(hat) };
+  // limbs hang from their joint at y = 0, so they can swing
+  const leg = new Kit(4);
+  leg.jitter = 0;
+  leg.cyl(0.075, 0.085, 0.32, 6, 0, -0.32, 0, '#ffffff');
+  const arm = new Kit(5);
+  arm.jitter = 0;
+  arm.cyl(0.045, 0.05, 0.34, 5, 0, -0.34, 0, '#ffffff');
+  return { body: g(body), head: g(head), hat: g(hat), leg: g(leg), arm: g(arm) };
 }
 
 let GEOS: ReturnType<typeof personGeos> | null = null;
+const TROUSERS = ['#2c3038', '#3a3f4a', '#4a4036', '#23272e', '#5a5048'];
 
+/** a crowd in one go: torsos, heads, hats and swinging arms and legs, each an InstancedMesh */
 export class People {
+  /** every crowd that exists, so the quality setting can thin them all */
+  static all = new Set<People>();
   group = new THREE.Group();
   private list: Person[];
-  private body: THREE.InstancedMesh;
-  private head: THREE.InstancedMesh;
+  private parts: THREE.InstancedMesh[];
   private hat: THREE.InstancedMesh;
   private hatIdx: number[] = [];
-  private m = new THREE.Matrix4();
+  private base = new THREE.Matrix4();
+  private limb = new THREE.Matrix4();
+  private off = new THREE.Matrix4();
+  private rot = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private p = new THREE.Vector3();
   private s = new THREE.Vector3();
   private tan = new THREE.Vector3();
   private phase: number[];
+  private visible: number;
 
   constructor(list: Person[], mat: THREE.Material, rand: () => number) {
     GEOS ??= personGeos(mat);
+    People.all.add(this);
     this.list = list;
     const n = list.length;
-    this.body = new THREE.InstancedMesh(GEOS.body, mat, n);
-    this.head = new THREE.InstancedMesh(GEOS.head, mat, n);
+    this.visible = n;
+    const mk = (g: THREE.BufferGeometry, count = n) => new THREE.InstancedMesh(g, mat, Math.max(1, count));
+    // body, head, leg L, leg R, arm L, arm R
+    this.parts = [mk(GEOS.body), mk(GEOS.head), mk(GEOS.leg), mk(GEOS.leg), mk(GEOS.arm), mk(GEOS.arm)];
     const hats = list.filter((p) => p.hat).length;
-    this.hat = new THREE.InstancedMesh(GEOS.hat, mat, Math.max(1, hats));
+    this.hat = mk(GEOS.hat, hats);
     this.hat.count = hats;
     const c = new THREE.Color();
     this.phase = list.map(() => rand() * Math.PI * 2);
@@ -84,55 +98,84 @@ export class People {
       p.skin ??= SKIN[Math.floor(rand() * SKIN.length)];
       p.s ??= 0.9 + rand() * 0.2;
       p.u ??= rand();
-      this.body.setColorAt(i, c.set(p.cloth as THREE.ColorRepresentation));
-      this.head.setColorAt(i, c.set(p.skin as THREE.ColorRepresentation));
+      const trousers = TROUSERS[Math.floor(rand() * TROUSERS.length)];
+      c.set(p.cloth as THREE.ColorRepresentation);
+      this.parts[0].setColorAt(i, c);
+      this.parts[4].setColorAt(i, c);
+      this.parts[5].setColorAt(i, c);
+      this.parts[1].setColorAt(i, c.set(p.skin as THREE.ColorRepresentation));
+      c.set(trousers);
+      this.parts[2].setColorAt(i, c);
+      this.parts[3].setColorAt(i, c);
       if (p.hat) {
         this.hat.setColorAt(this.hatIdx.length, c.set(p.hat as THREE.ColorRepresentation));
         this.hatIdx.push(i);
       }
     });
-    for (const m of [this.body, this.head, this.hat]) {
+    for (const m of [...this.parts, this.hat]) {
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.group.add(m);
     }
     this.update(0);
   }
 
-  update(t: number) {
-    const { m, q, e, p, s, tan } = this;
+  /** show only the first n people (quality setting) */
+  setVisible(frac: number) {
+    this.visible = Math.max(0, Math.min(this.list.length, Math.round(this.list.length * frac)));
+    for (const m of this.parts) m.count = this.visible;
     let h = 0;
-    for (let i = 0; i < this.list.length; i++) {
+    while (h < this.hatIdx.length && this.hatIdx[h] < this.visible) h++;
+    this.hat.count = h;
+  }
+
+  update(t: number) {
+    const { base, limb, off, q, e, p, s, tan } = this;
+    let h = 0;
+    const [body, head, legL, legR, armL, armR] = this.parts;
+    for (let i = 0; i < this.visible; i++) {
       const it = this.list[i];
-      let x = it.x, z = it.z, ry = it.ry ?? 0, y = 0, fade = 1;
-      const base = it.y ?? 0;
+      let x = it.x, z = it.z, ry = it.ry ?? 0, y = 0, fade = 1, swing = 0;
       const ph = this.phase[i];
       if (it.path) {
-        const u = (((it.u! + t * (it.speed ?? 0.012)) % 1) + 1) % 1;
+        const sp = it.speed ?? 0.012;
+        const u = (((it.u! + t * sp) % 1) + 1) % 1;
         it.path.getPointAt(u, p);
         it.path.getTangentAt(u, tan);
         x = p.x + (it.off ? tan.z * it.off : 0);
         z = p.z - (it.off ? tan.x * it.off : 0);
-        ry = Math.atan2(tan.x, tan.z);
-        y = Math.abs(Math.sin(t * 7 + ph)) * 0.035;
+        ry = Math.atan2(tan.x, tan.z) + (sp < 0 ? Math.PI : 0);
+        const stride = Math.sin(t * 7.5 + ph);
+        y = Math.abs(stride) * 0.03;
+        swing = stride * 0.55;
         if (it.fade) fade = Math.max(0.001, Math.min(1, u / 0.05, (1 - u) / 0.05));
       } else {
         y = Math.max(0, Math.sin(t * 1.3 + ph)) * 0.012;
         ry += Math.sin(t * 0.4 + ph) * 0.25;
+        swing = Math.sin(t * 1.1 + ph) * 0.06;
       }
       const sc = it.s! * fade;
       e.set(0, ry, 0);
       q.setFromEuler(e);
-      s.set(sc, it.sit ? sc * 0.72 : sc, sc);
-      m.compose(p.set(x, y + base, z), q, s);
-      this.body.setMatrixAt(i, m);
-      this.head.setMatrixAt(i, m);
-      if (this.hatIdx[h] === i) this.hat.setMatrixAt(h++, m);
+      s.set(sc, sc, sc);
+      base.compose(p.set(x, y + (it.y ?? 0) - (it.sit ? 0.12 * sc : 0), z), q, s);
+      body.setMatrixAt(i, base);
+      head.setMatrixAt(i, base);
+      if (this.hatIdx[h] === i) this.hat.setMatrixAt(h++, base);
+      // legs from the hips, arms from the shoulders
+      const legA = it.sit ? -1.45 : swing, legB = it.sit ? -1.45 : -swing;
+      off.makeRotationX(legA).setPosition(-0.065, 0.32, 0);
+      legL.setMatrixAt(i, limb.multiplyMatrices(base, off));
+      off.makeRotationX(legB).setPosition(0.065, 0.32, 0);
+      legR.setMatrixAt(i, limb.multiplyMatrices(base, off));
+      off.makeRotationZ(-0.12).premultiply(this.rot.makeRotationX(-swing * 0.8)).setPosition(-0.19, 0.69, 0);
+      armL.setMatrixAt(i, limb.multiplyMatrices(base, off));
+      off.makeRotationZ(0.12).premultiply(this.rot.makeRotationX(swing * 0.8)).setPosition(0.19, 0.69, 0);
+      armR.setMatrixAt(i, limb.multiplyMatrices(base, off));
     }
-    this.body.instanceMatrix.needsUpdate = true;
-    this.head.instanceMatrix.needsUpdate = true;
-    this.hat.instanceMatrix.needsUpdate = true;
+    for (const m of [...this.parts, this.hat]) m.instanceMatrix.needsUpdate = true;
   }
 }
 

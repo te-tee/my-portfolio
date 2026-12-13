@@ -17,7 +17,6 @@ import type { Focus, World } from './engine/world';
 const COUNTRIES: Country[] = [germany, myanmar, singapore, thailand];
 const CountryCtx = createContext<Country>(germany);
 const useCountry = () => useContext(CountryCtx);
-const SwitchCtx = createContext<(c: Country) => void>(() => {});
 const EASE = [0.16, 1, 0.3, 1] as const;
 const TINT: Record<string, string> = {
   hildesheim: '#c0392b',
@@ -31,28 +30,41 @@ const TINT: Record<string, string> = {
   bangkok: '#e07b2a',
 };
 
-const keyOf = (f: Focus) => (f.kind === 'overview' ? 'overview' : `${f.kind}:${f.id}`);
-const cityOfFocus = (country: Country, f: Focus): City | null => {
-  if (f.kind === 'overview') return null;
+const GLOBE: Focus = { kind: 'globe' };
+const keyOf = (f: Focus) => (f.kind === 'globe' ? 'globe' : `${f.kind}:${f.id}`);
+/** the country a focus belongs to (none on the globe) */
+const countryOf = (f: Focus): Country | null => {
+  if (f.kind === 'globe') return null;
+  if (f.kind === 'country') return COUNTRIES.find((c) => c.id === f.id) ?? null;
+  return (
+    COUNTRIES.find((c) =>
+      f.kind === 'city' ? c.cities.some((x) => x.id === f.id) : (f.kind === 'festival' ? c.festivals : f.kind === 'place' ? c.places : c.foods).some((x: { id: string }) => x.id === f.id),
+    ) ?? null
+  );
+};
+const cityOfFocus = (f: Focus): City | null => {
+  const country = countryOf(f);
+  if (!country || f.kind === 'globe' || f.kind === 'country') return null;
   if (f.kind === 'city') return country.cities.find((c) => c.id === f.id) ?? null;
   const list: { id: string; city: string }[] = f.kind === 'festival' ? country.festivals : f.kind === 'place' ? country.places : country.foods;
   const cid = list.find((x) => x.id === f.id)?.city;
   return country.cities.find((c) => c.id === cid) ?? null;
 };
-const parent = (country: Country, f: Focus): Focus => {
-  if (f.kind === 'festival' || f.kind === 'food' || f.kind === 'place') return { kind: 'city', id: cityOfFocus(country, f)!.id };
-  return { kind: 'overview' };
+const parent = (f: Focus): Focus => {
+  if (f.kind === 'festival' || f.kind === 'food' || f.kind === 'place') return { kind: 'city', id: cityOfFocus(f)!.id };
+  if (f.kind === 'city') return { kind: 'country', id: countryOf(f)!.id };
+  return GLOBE;
 };
 /** ids are unique across countries, so the hash alone says where you are */
-function fromHash(h: string): { country: Country; focus: Focus } | null {
+function fromHash(h: string): Focus | null {
   const id = decodeURIComponent(h.replace(/^#/, ''));
   if (!id) return null;
   for (const country of COUNTRIES) {
-    if (country.id === id) return { country, focus: { kind: 'overview' } };
-    if (country.cities.some((c) => c.id === id)) return { country, focus: { kind: 'city', id: id as City['id'] } };
-    if (country.festivals.some((c) => c.id === id)) return { country, focus: { kind: 'festival', id } };
-    if (country.places.some((c) => c.id === id)) return { country, focus: { kind: 'place', id } };
-    if (country.foods.some((c) => c.id === id)) return { country, focus: { kind: 'food', id } };
+    if (country.id === id) return { kind: 'country', id };
+    if (country.cities.some((c) => c.id === id)) return { kind: 'city', id: id as City['id'] };
+    if (country.festivals.some((c) => c.id === id)) return { kind: 'festival', id };
+    if (country.places.some((c) => c.id === id)) return { kind: 'place', id };
+    if (country.foods.some((c) => c.id === id)) return { kind: 'food', id };
   }
   return null;
 }
@@ -77,10 +89,11 @@ function OnNow({ f }: { f: Festival }) {
 }
 
 function Crumbs({ focus, go }: { focus: Focus; go: (f: Focus) => void }) {
-  const country = useCountry();
-  const { lang } = useLang();
-  const city = cityOfFocus(country, focus);
-  const items: { label: string; f: Focus }[] = [{ label: country.name[lang], f: { kind: 'overview' } }];
+  const country = countryOf(focus) ?? germany;
+  const { t, lang } = useLang();
+  const city = cityOfFocus(focus);
+  const items: { label: string; f: Focus }[] = [{ label: t('Earth', 'Erde'), f: GLOBE }];
+  if (focus.kind !== 'globe') items.push({ label: country.name[lang], f: { kind: 'country', id: country.id } });
   if (city) items.push({ label: city.name[lang], f: { kind: 'city', id: city.id } });
   if (focus.kind === 'festival') items.push({ label: country.festivals.find((x) => x.id === focus.id)!.name[lang], f: focus });
   if (focus.kind === 'food') items.push({ label: country.foods.find((x) => x.id === focus.id)!.name[lang], f: focus });
@@ -141,7 +154,77 @@ function FoodCard({ f, go, i }: { f: Food; go: (x: Focus) => void; i: number }) 
 
 /* ---------------------------------------------------------------- panel views */
 
-function OverviewView({ go }: { go: (f: Focus) => void }) {
+/** the guided tour: every country, its cities and their festivals, in order */
+const TOUR: Focus[] = COUNTRIES.flatMap((c) => [
+  { kind: 'country', id: c.id } as Focus,
+  ...c.cities.flatMap((city) => [{ kind: 'city', id: city.id } as Focus, ...c.festivals.filter((f) => f.city === city.id).map((f) => ({ kind: 'festival', id: f.id }) as Focus)]),
+]);
+const TourCtx = createContext<() => void>(() => {});
+
+function GlobeView({ go }: { go: (f: Focus) => void }) {
+  const tour = useContext(TourCtx);
+  const { t, lang } = useLang();
+  const totals = COUNTRIES.reduce((a, c) => [a[0] + c.cities.length, a[1] + c.festivals.length, a[2] + c.foods.length], [0, 0, 0]);
+  return (
+    <div className="space-y-7">
+      <div>
+        <p className="slate text-accent">{t('Festivals & Food', 'Feste & Essen')}</p>
+        <h1 className="display mt-3 text-[clamp(36px,3.9vw,58px)] break-words text-paper uppercase">{t('Four countries', 'Vier Länder')}</h1>
+        <p className="mt-4 text-[15.5px] leading-relaxed text-muted text-pretty">
+          {t(
+            'Spin the Earth and zoom in anywhere. Fly down into a country, then a city, and take a walk through its streets during a festival.',
+            'Dreh die Erde und zoom hinein, wohin du willst. Flieg in ein Land, dann in eine Stadt, und geh während eines Fests durch ihre Straßen.',
+          )}
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+        {[
+          [totals[0], t('Cities', 'Städte')],
+          [totals[1], t('Festivals', 'Feste')],
+          [totals[2], t('Foods', 'Gerichte')],
+        ].map(([n, l]) => (
+          <div key={l as string} className="bg-ink-2 px-4 py-3">
+            <div className="display-md text-[26px] text-paper tabular-nums">{n}</div>
+            <div className="slate mt-1 text-[10px] text-faint">{l}</div>
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={tour}
+        className="slate flex w-full items-center justify-between rounded-full bg-paper px-5 py-3 text-ink transition-opacity hover:opacity-90"
+      >
+        <span>{t('Take the guided tour', 'Geführte Tour starten')}</span>
+        <span aria-hidden>→</span>
+      </button>
+      <ol className="space-y-2">
+        {COUNTRIES.map((c, i) => (
+          <li key={c.id}>
+            <button
+              type="button"
+              onClick={() => go({ kind: 'country', id: c.id })}
+              className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-ink-2/60 p-4 text-left transition-[border-color,background-color] hover:border-line-2 hover:bg-ink-2"
+            >
+              <span className="font-mono text-[12px] font-semibold text-faint tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="text-[17px] font-semibold text-paper">{c.name[lang]}</span>
+                  {c.festivals.some((f) => isOn(f)) && <span className="pulse-dot size-1.5 rounded-full bg-accent text-accent" />}
+                </span>
+                <span className="block truncate text-[13px] text-muted">{c.cities.map((x) => x.name[lang]).join(' · ')}</span>
+              </span>
+              <span aria-hidden className="text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-paper">
+                →
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function CountryView({ go }: { go: (f: Focus) => void }) {
   const country = useCountry();
   const { t, lang } = useLang();
   return (
@@ -194,15 +277,14 @@ function OverviewView({ go }: { go: (f: Focus) => void }) {
           );
         })}
       </ol>
-      <OtherCountries />
+      <OtherCountries go={go} />
     </div>
   );
 }
 
-function OtherCountries() {
+function OtherCountries({ go }: { go: (f: Focus) => void }) {
   const { t, lang } = useLang();
   const country = useCountry();
-  const pick = useContext(SwitchCtx);
   return (
     <section>
       <h3 className="slate mb-3 text-faint">{t('More countries', 'Weitere Länder')}</h3>
@@ -211,7 +293,7 @@ function OtherCountries() {
           <button
             key={c.id}
             type="button"
-            onClick={() => pick(c)}
+            onClick={() => go({ kind: 'country', id: c.id })}
             className="group rounded-2xl border border-line bg-ink-2/60 px-3 py-3 text-left transition-[border-color,background-color] hover:border-line-2 hover:bg-ink-2"
           >
             <span className="font-mono text-[11px] font-semibold text-faint">{String(COUNTRIES.indexOf(c) + 1).padStart(2, '0')}</span>
@@ -440,12 +522,18 @@ function FoodView({ f, go }: { f: Food; go: (x: Focus) => void }) {
 
 /* ---------------------------------------------------------------- labels in the scene */
 
-function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festival' | 'food' | 'place'; focus: Focus; go: (f: Focus) => void; reg: (id: string, el: HTMLElement | null) => void }) {
-  const country = useCountry();
+/** country labels on the globe: Myanmar, Thailand and Singapore sit close, so their stems differ */
+const STEM: Record<string, string> = { de: 'h-8', mm: 'h-16', th: 'h-3', sg: 'h-5' };
+type LabelKind = 'country' | 'city' | 'festival' | 'food' | 'place';
+function Label({ id, kind, country, focus, go, reg }: { id: string; kind: LabelKind; country: Country; focus: Focus; go: (f: Focus) => void; reg: (id: string, el: HTMLElement | null) => void }) {
   const { t, lang } = useLang();
   const ref = useCallback((el: HTMLDivElement | null) => reg(id, el), [id, reg]);
   let title = '', sub = '', num = '', on = false;
-  if (kind === 'city') {
+  if (kind === 'country') {
+    title = country.name[lang];
+    num = String(COUNTRIES.indexOf(country) + 1).padStart(2, '0');
+    on = country.festivals.some((f) => isOn(f));
+  } else if (kind === 'city') {
     const c = country.cities.find((x) => x.id === id)!;
     const i = country.cities.indexOf(c);
     const fs = country.festivals.filter((f) => f.city === id);
@@ -469,6 +557,9 @@ function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festi
     title = country.foods.find((x) => x.id === id)!.name[lang];
   }
   const target: Focus = kind === 'city' ? { kind: 'city', id: id as City['id'] } : { kind, id };
+  const big = kind === 'city' || kind === 'country';
+  // Singapore sits just under Thailand on the globe: its label hangs below the point instead
+  const below = kind === 'country' && id === 'sg';
   const active = keyOf(focus) === keyOf(target);
   return (
     <div ref={ref} data-show="0" className="group pointer-events-none absolute top-0 left-0 will-change-transform">
@@ -478,12 +569,21 @@ function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festi
         aria-hidden
         onClick={() => go(target)}
         className={cx(
-          'pointer-events-none absolute bottom-0 left-0 flex -translate-x-1/2 translate-y-2 scale-95 flex-col items-center opacity-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          'pointer-events-none absolute left-0 flex -translate-x-1/2 translate-y-2 scale-95 items-center opacity-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          below ? 'top-0 flex-col-reverse' : 'bottom-0 flex-col',
           'group-data-[show=1]:pointer-events-auto group-data-[show=1]:translate-y-0 group-data-[show=1]:scale-100 group-data-[show=1]:opacity-100',
           'group-data-[hover=1]:-translate-y-1',
         )}
       >
-        {kind === 'city' ? (
+        {kind === 'country' ? (
+          <span className="flex items-center gap-2 rounded-full border border-line-2 bg-ink/85 py-1 pr-4 pl-1 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)] backdrop-blur-md">
+            <span className="grid size-7 place-items-center rounded-full bg-paper font-mono text-[11px] font-bold text-ink">{num}</span>
+            <span className="flex items-center gap-2 text-[15px] leading-tight font-bold whitespace-nowrap text-paper">
+              {title}
+              {on && <span className="pulse-dot size-1.5 rounded-full bg-accent text-accent" />}
+            </span>
+          </span>
+        ) : big ? (
           <span className="flex items-center gap-3 rounded-full border border-line-2 bg-ink/85 py-2 pr-5 pl-2 max-sm:gap-2 max-sm:py-1 max-sm:pr-3 max-sm:pl-1 shadow-[0_10px_40px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md">
             <span className="grid size-9 place-items-center rounded-full bg-paper font-mono text-[12px] font-bold text-ink max-sm:size-6 max-sm:text-[10px]">{num}</span>
             <span className="text-left">
@@ -523,10 +623,55 @@ function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festi
             <span className="text-[13px] font-bold whitespace-nowrap">{title}</span>
           </span>
         )}
-        <span aria-hidden className={cx('mt-1 w-px bg-gradient-to-b from-paper/70 to-transparent', kind === 'city' ? 'h-9' : 'h-5')} />
+        <span aria-hidden className={cx('w-px from-paper/70 to-transparent', below ? 'mb-1 bg-gradient-to-t' : 'mt-1 bg-gradient-to-b', kind === 'country' ? STEM[id] ?? 'h-6' : big ? 'h-9' : 'h-5')} />
       </button>
     </div>
   );
+}
+
+/* ---------------------------------------------------------------- walking */
+
+/** a thumb stick for phones: drag inside the ring, it reports -1..1 on both axes (up is forward) */
+function Stick({ onMove }: { onMove: (x: number, y: number) => void }) {
+  const knob = useRef<HTMLSpanElement>(null);
+  const st = useRef<{ id: number; cx: number; cy: number } | null>(null);
+  const R = 48;
+  const set = (dx: number, dy: number) => {
+    const d = Math.hypot(dx, dy);
+    const k = d > R ? R / d : 1;
+    dx *= k;
+    dy *= k;
+    if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`;
+    onMove(dx / R, -dy / R);
+  };
+  return (
+    <div
+      className="pointer-events-auto relative grid size-[132px] touch-none place-items-center rounded-full border border-line-2 bg-ink/70 backdrop-blur-md select-none"
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        st.current = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        set(e.clientX - st.current.cx, e.clientY - st.current.cy);
+      }}
+      onPointerMove={(e) => {
+        if (st.current?.id === e.pointerId) set(e.clientX - st.current.cx, e.clientY - st.current.cy);
+      }}
+      onPointerUp={() => {
+        st.current = null;
+        set(0, 0);
+      }}
+      onPointerCancel={() => {
+        st.current = null;
+        set(0, 0);
+      }}
+    >
+      <span ref={knob} className="size-14 rounded-full border border-line-2 bg-paper/90 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.6)] transition-transform duration-75" />
+    </div>
+  );
+}
+
+function Key({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-grid min-w-6 place-items-center rounded-md border border-line-2 bg-ink-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-paper">{children}</kbd>;
 }
 
 /* ---------------------------------------------------------------- the page */
@@ -538,28 +683,20 @@ export default function FestivalWorld() {
   const panel = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
   const pendingLabels = useRef(new Map<string, HTMLElement | null>());
-  const [focus, setFocus] = useState<Focus>({ kind: 'overview' });
+  const [focus, setFocus] = useState<Focus>(GLOBE);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [hint, setHint] = useState(true);
-  const [country, setCountry] = useState<Country>(germany);
-  // the hash can name a place in another country: read it before the first build
-  const hashRead = useRef(false);
+  const [walking, setWalking] = useState(false);
+  const [touch, setTouch] = useState(false);
+  /** where the tour is (null: no tour); any touch of the controls ends it */
+  const [tour, setTour] = useState<number | null>(null);
 
-  const switchCountry = useCallback(
-    (c: Country) => {
-      if (c.id === country.id) return;
-      setPhase('loading');
-      setFocus({ kind: 'overview' });
-      setHint(false);
-      history.replaceState(null, '', location.pathname + location.search + (c.id === germany.id ? '' : `#${c.id}`));
-      setCountry(c);
-    },
-    [country.id],
-  );
-
+  /** a click on a button or label: the camera flies there */
   const go = useCallback((f: Focus) => {
     setFocus(f);
     setHint(false);
+    setTour(null);
+    world.current?.setFocus(f);
   }, []);
 
   const reg = useCallback((id: string, el: HTMLElement | null) => {
@@ -567,7 +704,7 @@ export default function FestivalWorld() {
     world.current?.registerLabel(id, el);
   }, []);
 
-  // boot the engine
+  // boot the engine, once: every country lives on the one globe
   useEffect(() => {
     let disposed = false;
     let w: World | null = null;
@@ -577,25 +714,31 @@ export default function FestivalWorld() {
         // shop signs are painted with the site font, so wait for it
         await document.fonts?.ready;
         if (disposed || !canvas.current) return;
-        if (!hashRead.current) {
-          hashRead.current = true;
-          const h = fromHash(location.hash);
-          if (h && h.country.id !== country.id) return setCountry(h.country);
-        }
-        w = new World(canvas.current, country, DEFS[country.id], {
+        w = new World(canvas.current, COUNTRIES, DEFS, {
           night: document.documentElement.dataset.theme !== 'light',
           reduced,
           onPick: (f) => {
             setFocus(f);
             setHint(false);
+            w?.setFocus(f);
           },
+          // the camera got somewhere by itself (zoom, drag): the card follows, the camera stays
+          onArrive: (f) => setFocus(f),
+          onInteract: () => {
+            setHint(false);
+            setTour(null);
+          },
+          onWalk: (on) => setWalking(on),
         });
         world.current = w;
         pendingLabels.current.forEach((el, id) => w!.registerLabel(id, el));
         await w.ready;
         if (disposed) return;
         const initial = fromHash(location.hash);
-        if (initial && initial.country.id === country.id) setFocus(initial.focus);
+        if (initial) {
+          setFocus(initial);
+          w.setFocus(initial, true);
+        }
         setPhase('ready');
         w.start();
       })
@@ -608,20 +751,64 @@ export default function FestivalWorld() {
       w?.dispose();
       world.current = null;
     };
-  }, [country]);
+  }, []);
 
-  // focus → camera, URL
+  // the tour moves on by itself: longer stops for festivals, which have more to read
+  const startTour = useCallback(() => {
+    setTour(0);
+    setHint(false);
+    world.current?.setFocus(TOUR[0]);
+    setFocus(TOUR[0]);
+  }, []);
+  useEffect(() => {
+    if (tour === null) return;
+    const f = TOUR[tour];
+    const id = setTimeout(
+      () => {
+        const n = tour + 1;
+        if (n >= TOUR.length) return setTour(null);
+        setTour(n);
+        setFocus(TOUR[n]);
+        world.current?.setFocus(TOUR[n]);
+      },
+      f.kind === 'festival' ? 9000 : f.kind === 'country' ? 6500 : 5500,
+    );
+    return () => clearTimeout(id);
+  }, [tour]);
+
+  // focus → URL
   useEffect(() => {
     if (phase !== 'ready') return;
-    world.current?.setFocus(focus);
-    const id = focus.kind !== 'overview' ? `#${focus.id}` : country.id === germany.id ? '' : `#${country.id}`;
+    const id = focus.kind === 'globe' ? '' : `#${focus.id}`;
     history.replaceState(null, '', location.pathname + location.search + id);
-  }, [focus, phase, country.id]);
+  }, [focus, phase]);
 
   // theme → day / night
   useEffect(() => {
     world.current?.setNight(theme !== 'light');
   }, [theme, phase]);
+
+  // the wheel over a label still zooms the world
+  const labelLayer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = labelLayer.current;
+    if (!el) return;
+    const fwd = (e: WheelEvent) => {
+      e.preventDefault();
+      canvas.current?.dispatchEvent(new WheelEvent('wheel', { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, cancelable: true }));
+    };
+    el.addEventListener('wheel', fwd, { passive: false });
+    return () => el.removeEventListener('wheel', fwd);
+  }, []);
+
+  // a phone or tablet gets the thumb stick
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)');
+    const on = () => setTouch(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
 
   // the panel covers part of the canvas: tell the camera so the subject stays in view
   useEffect(() => {
@@ -630,13 +817,14 @@ export default function FestivalWorld() {
     const ro = new ResizeObserver(() => {
       const wide = window.innerWidth >= 1024;
       const r = el.getBoundingClientRect();
-      if (wide) world.current?.setInset(window.innerWidth - r.left, 0);
+      if (!r.width) world.current?.setInset(0, 0);
+      else if (wide) world.current?.setInset(window.innerWidth - r.left, 0);
       else world.current?.setInset(0, Math.max(0, window.innerHeight - r.top) * 0.9);
     });
     ro.observe(el);
     ro.observe(document.documentElement);
     return () => ro.disconnect();
-  }, [phase]);
+  }, [phase, walking]);
 
   // no page scroll here: the wheel zooms the world
   useEffect(() => {
@@ -650,55 +838,79 @@ export default function FestivalWorld() {
     };
   }, []);
 
-  // keyboard: Esc goes up a level, arrows step through what is on this level
+  const walk = useCallback(() => {
+    setTour(null);
+    if (world.current?.startWalk()) setHint(false);
+  }, []);
+  const stopWalk = useCallback(() => {
+    const w = world.current;
+    if (!w?.walking) return;
+    const id = w.cityHere();
+    w.stopWalk();
+    if (id) setFocus({ kind: 'city', id });
+  }, []);
+
+  // keyboard: Esc goes up a level (or stops walking), arrows step through what is on this level
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.getElementById('menu-sheet')) return;
-      if (e.key === 'Escape') {
-        if (focus.kind !== 'overview') {
+      if (walking) {
+        if (e.key === 'Escape') {
           e.preventDefault();
-          go(parent(country, focus));
+          stopWalk();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (focus.kind !== 'globe') {
+          e.preventDefault();
+          go(parent(focus));
         }
         return;
       }
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       const dir = e.key === 'ArrowRight' ? 1 : -1;
       e.preventDefault();
-      if (focus.kind === 'overview' || focus.kind === 'city') {
-        const i = focus.kind === 'city' ? country.cities.findIndex((c) => c.id === focus.id) : dir > 0 ? -1 : 0;
-        const n = country.cities.length;
-        go({ kind: 'city', id: country.cities[(i + dir + n) % n].id });
-        return;
-      }
-      const city = cityOfFocus(country, focus)!;
-      const items: Focus[] = [
+      const step = (items: Focus[]) => {
+        const i = items.findIndex((x) => keyOf(x) === keyOf(focus));
+        const n = items.length;
+        go(items[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n]);
+      };
+      if (focus.kind === 'globe') return step(COUNTRIES.map((c) => ({ kind: 'country', id: c.id })));
+      const country = countryOf(focus)!;
+      if (focus.kind === 'country' || focus.kind === 'city') return step(country.cities.map((c) => ({ kind: 'city', id: c.id })));
+      const city = cityOfFocus(focus)!;
+      step([
         ...country.festivals.filter((f) => f.city === city.id).map((f) => ({ kind: 'festival', id: f.id }) as Focus),
         ...country.places.filter((f) => f.city === city.id).map((f) => ({ kind: 'place', id: f.id }) as Focus),
         ...country.foods.filter((f) => f.city === city.id).map((f) => ({ kind: 'food', id: f.id }) as Focus),
-      ];
-      const i = items.findIndex((x) => keyOf(x) === keyOf(focus));
-      go(items[(i + dir + items.length) % items.length]);
+      ]);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focus, go, country]);
+  }, [focus, go, walking, stopWalk]);
 
-  const city = cityOfFocus(country, focus);
+  const country = countryOf(focus);
+  const city = cityOfFocus(focus);
   const labels = useMemo(
-    () => [
-      ...country.cities.map((c) => ({ id: c.id as string, kind: 'city' as const })),
-      ...country.festivals.map((f) => ({ id: f.id, kind: 'festival' as const })),
-      ...country.places.map((f) => ({ id: f.id, kind: 'place' as const })),
-      ...country.foods.map((f) => ({ id: f.id, kind: 'food' as const })),
-    ],
-    [country],
+    () =>
+      COUNTRIES.flatMap((c) => [
+        { id: c.id, kind: 'country' as const, c },
+        ...c.cities.map((x) => ({ id: x.id as string, kind: 'city' as const, c })),
+        ...c.festivals.map((x) => ({ id: x.id, kind: 'festival' as const, c })),
+        ...c.places.map((x) => ({ id: x.id, kind: 'place' as const, c })),
+        ...c.foods.map((x) => ({ id: x.id, kind: 'food' as const, c })),
+      ]),
+    [],
   );
 
   const view =
-    focus.kind === 'overview' ? (
-      <OverviewView go={go} />
+    focus.kind === 'globe' || !country ? (
+      <GlobeView go={go} />
+    ) : focus.kind === 'country' ? (
+      <CountryView go={go} />
     ) : focus.kind === 'city' ? (
       <CityView city={city!} go={go} />
     ) : focus.kind === 'festival' ? (
@@ -709,152 +921,268 @@ export default function FestivalWorld() {
       <FoodView f={country.foods.find((x) => x.id === focus.id)!} go={go} />
     );
 
+  // the stepper: the four countries on the globe, the cities once you are in a country
+  const steps: { f: Focus; label: string; on: boolean }[] = country
+    ? country.cities.map((c) => ({ f: { kind: 'city', id: c.id }, label: c.name[lang], on: city?.id === c.id }))
+    : COUNTRIES.map((c) => ({ f: { kind: 'country', id: c.id }, label: c.name[lang], on: false }));
+  const stepHome: { f: Focus; label: string; on: boolean } = country
+    ? { f: { kind: 'country', id: country.id }, label: country.name[lang], on: focus.kind === 'country' }
+    : { f: GLOBE, label: t('Earth', 'Erde'), on: true };
+
+  const walkButton = (
+    <AnimatePresence>
+      {city && phase === 'ready' && (
+        <motion.button
+          key="walk"
+          type="button"
+          onClick={walk}
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.9 }}
+          transition={{ duration: 0.35, ease: EASE }}
+          className="slate flex items-center gap-2.5 rounded-full bg-accent py-2.5 pr-5 pl-3 text-on-accent shadow-[0_16px_40px_-14px_rgb(0_0_0/0.6)] transition-transform hover:-translate-y-0.5"
+        >
+          <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="13" cy="4" r="2" />
+            <path d="m9 20 3-6 3 2v5m-6-9 3-3 3 2 3 1M9 11l-2 4" />
+          </svg>
+          {t(`Walk in ${city.name.en}`, `Durch ${city.name.de} gehen`)}
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+
   return (
-    <CountryCtx.Provider value={country}>
-    <SwitchCtx.Provider value={switchCountry}>
-    <section aria-label={t(`Festivals and food of ${country.name.en}, a 3D map`, `Feste und Essen: ${country.name.de}, eine 3D-Karte`)} className="fixed inset-0 overflow-hidden bg-ink" data-lenis-prevent>
-      <canvas key={country.id} ref={canvas} aria-hidden className={cx('absolute inset-0 block h-full w-full touch-none transition-opacity duration-[1400ms]', phase === 'ready' ? 'opacity-100' : 'opacity-0')} style={{ cursor: 'grab' }} />
+    <CountryCtx.Provider value={country ?? germany}>
+    <TourCtx.Provider value={startTour}>
+      <section aria-label={t('Festivals and food of four countries, on a 3D globe', 'Feste und Essen aus vier Ländern, auf einem 3D-Globus')} className="fixed inset-0 overflow-hidden bg-ink" data-lenis-prevent>
+        <canvas ref={canvas} aria-hidden className={cx('absolute inset-0 block h-full w-full touch-none transition-opacity duration-[1400ms]', phase === 'ready' ? 'opacity-100' : 'opacity-0')} style={{ cursor: 'grab' }} />
 
-      {/* labels pinned to the scene */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {labels.map((l) => (
-          <Label key={`${country.id}:${l.id}`} id={l.id} kind={l.kind} focus={focus} go={go} reg={reg} />
-        ))}
-      </div>
+        {/* labels pinned to the scene */}
+        <div ref={labelLayer} aria-hidden className={cx('pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-500', walking && 'opacity-0')}>
+          {labels.map((l) => (
+            <CountryCtx.Provider key={l.kind + ':' + l.id} value={l.c}>
+              <Label id={l.id} kind={l.kind} country={l.c} focus={focus} go={go} reg={reg} />
+            </CountryCtx.Provider>
+          ))}
+        </div>
 
-      {/* the panel: right column on desktop, bottom sheet on phones */}
-      <motion.aside
-        ref={panel}
-        initial={{ opacity: 0, x: 40 }}
-        animate={phase === 'ready' ? { opacity: 1, x: 0 } : { opacity: 0, x: 40 }}
-        transition={{ duration: 1.1, ease: EASE, delay: 0.9 }}
-        className={cx(
-          'absolute z-10 flex flex-col overflow-hidden border border-line-2 bg-ink/88 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.55)] backdrop-blur-xl',
-          'inset-x-3 bottom-3 max-h-[46svh] rounded-[26px]',
-          'lg:inset-x-auto lg:top-24 lg:right-6 lg:bottom-6 lg:max-h-none lg:w-[420px]',
-        )}
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
-          <Crumbs focus={focus} go={go} />
-          {focus.kind !== 'overview' && (
-            <button type="button" onClick={() => go(parent(country, focus))} aria-label={t('Back', 'Zurück')} className="grid size-8 shrink-0 place-items-center rounded-full border border-line-2 text-paper transition-colors hover:border-paper">
-              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 12H5m6-6-6 6 6 6" />
-              </svg>
-            </button>
+        {/* the panel: right column on desktop, bottom sheet on phones (out of the way while walking on a phone) */}
+        <motion.aside
+          ref={panel}
+          initial={{ opacity: 0, x: 40 }}
+          animate={phase === 'ready' ? { opacity: 1, x: 0 } : { opacity: 0, x: 40 }}
+          transition={{ duration: 1.1, ease: EASE, delay: 0.9 }}
+          className={cx(
+            'absolute z-10 flex flex-col overflow-hidden border border-line-2 bg-ink/88 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.55)] backdrop-blur-xl',
+            'inset-x-3 bottom-3 max-h-[46svh] rounded-[26px]',
+            'lg:inset-x-auto lg:top-24 lg:right-6 lg:bottom-6 lg:max-h-none lg:w-[420px]',
+            walking && 'max-lg:hidden',
           )}
-        </div>
-        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 [scrollbar-width:thin]" data-lenis-prevent>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={country.id + keyOf(focus) + lang} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: EASE }}>
-              {view}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </motion.aside>
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
+            <Crumbs focus={focus} go={go} />
+            {focus.kind !== 'globe' && (
+              <button type="button" onClick={() => go(parent(focus))} aria-label={t('Back', 'Zurück')} className="grid size-8 shrink-0 place-items-center rounded-full border border-line-2 text-paper transition-colors hover:border-paper">
+                <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 12H5m6-6-6 6 6 6" />
+                </svg>
+              </button>
+            )}
+          </div>
+          <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 [scrollbar-width:thin]" data-lenis-prevent>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={keyOf(focus) + lang} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: EASE }}>
+                {view}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </motion.aside>
 
-      {/* route stepper */}
-      <motion.nav
-        aria-label={t('Cities', 'Städte')}
-        initial={{ opacity: 0, y: 20 }}
-        animate={phase === 'ready' ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-        transition={{ duration: 1, ease: EASE, delay: 1.2 }}
-        className="absolute top-20 left-1/2 z-10 -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-[calc((100vw-450px)/2)]"
-      >
-        <ol className="flex max-w-[calc(100vw-24px)] items-center gap-1 overflow-x-auto rounded-full border border-line-2 bg-ink/85 p-1 [scrollbar-width:none] shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
-          <li>
-            <button
-              type="button"
-              onClick={() => go({ kind: 'overview' })}
-              aria-current={focus.kind === 'overview' ? 'page' : undefined}
-              className={cx('slate rounded-full px-3.5 py-2 transition-colors', focus.kind === 'overview' ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+        {/* route stepper, with the walk button once you are in a city */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={phase === 'ready' && !walking ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
+          transition={{ duration: phase === 'ready' && !walking ? 1 : 0.3, ease: EASE, delay: phase === 'ready' && !walking ? 0.3 : 0 }}
+          className={cx('absolute top-20 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2 lg:top-auto lg:bottom-6 lg:left-[calc((100vw-450px)/2)] lg:flex-col-reverse', walking && 'pointer-events-none')}
+        >
+          <nav aria-label={country ? t('Cities', 'Städte') : t('Countries', 'Länder')}>
+            <ol className="flex max-w-[calc(100vw-24px)] items-center gap-1 overflow-x-auto rounded-full border border-line-2 bg-ink/85 p-1 [scrollbar-width:none] shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => go(stepHome.f)}
+                  aria-current={stepHome.on ? 'page' : undefined}
+                  className={cx('slate rounded-full px-3.5 py-2 whitespace-nowrap transition-colors', stepHome.on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+                >
+                  {stepHome.label}
+                </button>
+              </li>
+              {steps.map((s, i) => (
+                <li key={keyOf(s.f)} className="flex items-center">
+                  <span aria-hidden className="mx-0.5 h-px w-3 bg-line-2 max-sm:hidden" />
+                  <button
+                    type="button"
+                    onClick={() => go(s.f)}
+                    aria-current={s.on ? 'page' : undefined}
+                    className={cx('flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors', s.on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+                  >
+                    <span className={cx('font-mono text-[11px] max-sm:hidden', s.on ? 'text-ink/60' : 'text-faint')}>{String(i + 1).padStart(2, '0')}</span>
+                    {s.label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <div className="max-lg:hidden">{walkButton}</div>
+        </motion.div>
+
+        {/* on phones the walk button sits just above the sheet */}
+        {!walking && <div className="absolute right-4 bottom-[calc(46svh+24px)] z-10 lg:hidden">{walkButton}</div>}
+
+        {/* countries (desktop; on phones they are listed on the globe card) */}
+        <motion.nav
+          aria-label={t('Countries', 'Länder')}
+          initial={{ opacity: 0, y: -10 }}
+          animate={phase === 'ready' && !walking ? { opacity: 1, y: 0 } : { opacity: 0, y: 0 }}
+          transition={{ duration: 0.8, ease: EASE, delay: walking ? 0 : 0.4 }}
+          className={cx('absolute top-24 left-6 z-10 hidden lg:block', walking && 'pointer-events-none')}
+        >
+          <ol className="flex flex-col gap-1 rounded-[22px] border border-line-2 bg-ink/85 p-1 shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
+            <li>
+              <button
+                type="button"
+                onClick={() => go(GLOBE)}
+                aria-current={focus.kind === 'globe' ? 'page' : undefined}
+                className={cx('flex w-full items-center gap-3 rounded-full py-2 pr-5 pl-3 text-left text-[13px] font-semibold transition-colors', focus.kind === 'globe' ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+              >
+                <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+                </svg>
+                {t('Earth', 'Erde')}
+              </button>
+            </li>
+            {COUNTRIES.map((c, i) => {
+              const on = c.id === country?.id;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => go({ kind: 'country', id: c.id })}
+                    aria-current={on ? 'page' : undefined}
+                    className={cx('flex w-full items-center gap-3 rounded-full py-2 pr-5 pl-3 text-left text-[13px] font-semibold transition-colors', on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+                  >
+                    <span className={cx('font-mono text-[11px]', on ? 'text-ink/60' : 'text-faint')}>{String(i + 1).padStart(2, '0')}</span>
+                    {c.name[lang]}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </motion.nav>
+
+        {/* controls hint */}
+        <AnimatePresence>
+          {phase === 'ready' && hint && !walking && (
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { delay: 2.6, duration: 0.8 } }}
+              exit={{ opacity: 0 }}
+              className="slate pointer-events-none absolute top-[352px] left-7 z-10 hidden max-w-[210px] text-faint lg:block"
             >
-              {country.name[lang]}
-            </button>
-          </li>
-          {country.cities.map((c, i) => {
-            const on = city?.id === c.id;
-            return (
-              <li key={c.id} className="flex items-center">
-                <span aria-hidden className="mx-0.5 h-px w-3 bg-line-2 max-sm:hidden" />
-                <button
-                  type="button"
-                  onClick={() => go({ kind: 'city', id: c.id })}
-                  aria-current={on ? 'page' : undefined}
-                  className={cx('flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors', on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
-                >
-                  <span className={cx('font-mono text-[11px] max-sm:hidden', on ? 'text-ink/60' : 'text-faint')}>{String(i + 1).padStart(2, '0')}</span>
-                  {c.name[lang]}
+              {t('Drag to spin · Scroll to zoom in anywhere · Esc to go back', 'Ziehen zum Drehen · Scrollen zum Zoomen · Esc für zurück')}
+            </motion.p>
+          )}
+        </AnimatePresence>
+
+        {/* walking: what the keys do, a way out, and a thumb stick on phones */}
+        <AnimatePresence>
+          {walking && (
+            <motion.div key="walk-ui" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }} className="pointer-events-none absolute inset-0 z-10">
+              <div className="pointer-events-auto absolute top-20 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full border border-line-2 bg-ink/85 py-1.5 pr-1.5 pl-5 shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl lg:top-24 lg:left-[calc((100vw-450px)/2)]">
+                <span className="slate whitespace-nowrap text-paper">
+                  {t('Walking in', 'Unterwegs in')} {city?.name[lang]}
+                </span>
+                <button type="button" onClick={stopWalk} className="slate rounded-full bg-paper px-4 py-2 whitespace-nowrap text-ink transition-opacity hover:opacity-85">
+                  {t('Back to map', 'Zur Karte')}
                 </button>
-              </li>
-            );
-          })}
-        </ol>
-      </motion.nav>
-
-      {/* countries (desktop; on phones they are listed in the overview) */}
-      <motion.nav
-        aria-label={t('Countries', 'Länder')}
-        initial={{ opacity: 0, y: -10 }}
-        animate={phase === 'ready' ? { opacity: 1, y: 0 } : { opacity: 0.6, y: 0 }}
-        transition={{ duration: 0.8, ease: EASE, delay: 0.4 }}
-        className="absolute top-24 left-6 z-10 hidden lg:block"
-      >
-        <ol className="flex flex-col gap-1 rounded-[22px] border border-line-2 bg-ink/85 p-1 shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
-          {COUNTRIES.map((c, i) => {
-            const on = c.id === country.id;
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => switchCountry(c)}
-                  aria-current={on ? 'page' : undefined}
-                  className={cx('flex w-full items-center gap-3 rounded-full py-2 pr-5 pl-3 text-left text-[13px] font-semibold transition-colors', on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
-                >
-                  <span className={cx('font-mono text-[11px]', on ? 'text-ink/60' : 'text-faint')}>{String(i + 1).padStart(2, '0')}</span>
-                  {c.name[lang]}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </motion.nav>
-
-      {/* controls hint */}
-      <AnimatePresence>
-        {phase === 'ready' && hint && (
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { delay: 2.6, duration: 0.8 } }}
-            exit={{ opacity: 0 }}
-            className="slate pointer-events-none absolute top-[288px] left-7 z-10 hidden max-w-[200px] text-faint lg:block"
-          >
-            {t('Drag to turn · Scroll to zoom · Esc to go back', 'Ziehen zum Drehen · Scrollen zum Zoomen · Esc für zurück')}
-          </motion.p>
-        )}
-      </AnimatePresence>
-
-      {/* loading */}
-      <AnimatePresence>
-        {phase !== 'ready' && (
-          <motion.div exit={{ opacity: 0, transition: { duration: 0.8 } }} className="absolute inset-0 z-20 grid place-items-center">
-            <div className="text-center">
-              {phase === 'loading' ? (
-                <>
-                  <p className="slate text-faint">{t(`Building ${country.name.en}`, `${country.name.de} wird gebaut`)}</p>
-                  <div className="mx-auto mt-4 h-px w-40 overflow-hidden bg-line-2">
-                    <div className="h-full w-1/3 animate-[festival-load_1.2s_ease-in-out_infinite] bg-accent" />
-                  </div>
-                </>
+              </div>
+              {touch ? (
+                <div className="absolute bottom-8 left-6">
+                  <Stick onMove={(x, y) => world.current?.setStick(x, y)} />
+                  <p className="slate mt-3 w-[132px] text-center text-[10px] text-faint">{t('Move', 'Gehen')}</p>
+                </div>
               ) : (
-                <p className="max-w-sm text-muted">{t('This page needs WebGL, which this browser has turned off.', 'Diese Seite braucht WebGL, das in diesem Browser ausgeschaltet ist.')}</p>
+                <div className="absolute bottom-6 left-6 flex flex-col gap-2 rounded-2xl border border-line-2 bg-ink/85 px-4 py-3 text-[12.5px] text-muted backdrop-blur-xl">
+                  <span className="flex items-center gap-2">
+                    <Key>W</Key>
+                    <Key>A</Key>
+                    <Key>S</Key>
+                    <Key>D</Key>
+                    <span className="ml-1">{t('or arrows to walk', 'oder Pfeile zum Gehen')}</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Key>Shift</Key>
+                    <span>{t('to run', 'zum Laufen')}</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Key>Drag</Key>
+                    <span>{t('to look around, scroll to zoom', 'zum Umsehen, Scrollen zum Zoomen')}</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Key>Esc</Key>
+                    <span>{t('back to the map', 'zurück zur Karte')}</span>
+                  </span>
+                </div>
               )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
-    </SwitchCtx.Provider>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* loading */}
+        <AnimatePresence>
+          {phase !== 'ready' && (
+            <motion.div exit={{ opacity: 0, transition: { duration: 0.8 } }} className="absolute inset-0 z-20 grid place-items-center">
+              <div className="text-center">
+                {phase === 'loading' ? (
+                  <>
+                    <p className="slate text-faint">{t('Building the world', 'Die Welt wird gebaut')}</p>
+                    <div className="mx-auto mt-4 h-px w-40 overflow-hidden bg-line-2">
+                      <div className="h-full w-1/3 animate-[festival-load_1.2s_ease-in-out_infinite] bg-accent" />
+                    </div>
+                  </>
+                ) : (
+                  <p className="max-w-sm text-muted">{t('This page needs WebGL, which this browser has turned off.', 'Diese Seite braucht WebGL, das in diesem Browser ausgeschaltet ist.')}</p>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {/* tour in progress */}
+        <AnimatePresence>
+          {tour !== null && (
+            <motion.div
+              key="tour"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="absolute top-36 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-line-2 bg-ink/85 py-1.5 pr-1.5 pl-5 backdrop-blur-xl lg:top-24 lg:left-[calc((100vw-450px)/2)]"
+            >
+              <span className="slate whitespace-nowrap text-paper">
+                {t('Tour', 'Tour')} · {tour + 1} / {TOUR.length}
+              </span>
+              <span className="h-0.5 w-16 overflow-hidden rounded-full bg-line-2">
+                <motion.span key={tour} className="block h-full bg-accent" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: TOUR[tour].kind === 'festival' ? 9 : TOUR[tour].kind === 'country' ? 6.5 : 5.5, ease: 'linear' }} />
+              </span>
+              <button type="button" onClick={() => setTour(null)} className="slate rounded-full bg-paper px-4 py-2 whitespace-nowrap text-ink transition-opacity hover:opacity-85">
+                {t('Stop', 'Stopp')}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+    </TourCtx.Provider>
     </CountryCtx.Provider>
   );
 }

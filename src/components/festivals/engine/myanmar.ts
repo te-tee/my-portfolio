@@ -11,7 +11,7 @@ import { group, type CityBuild, type Ctx } from './cities';
 import { inside, projection, ribbon, slab, type Avoid, type CountryDef, type MapBuild } from './map';
 import { Traffic, beam, block, brickTemple, lathe, palm, path, pyathat, road, rod, shadeTree, stupa, toddy, vehicle } from './asia';
 
-const toXZ = projection(96.0, 19.5, 12);
+const toXZ = projection(96.0, 19.5, 30);
 
 const BORDER: [number, number][] = [
   [97.4, 28.3], [98.0, 27.6], [98.7, 27.5], [98.7, 26.0], [97.7, 24.8], [97.6, 23.9], [98.9, 24.1], [98.9, 23.2], [99.5, 22.9], [99.2, 22.1],
@@ -45,28 +45,28 @@ function buildMyanmar(avoid: Avoid): MapBuild {
   ];
   for (const [lo, la, rx, rz] of ranges) {
     const [hx, hz] = toXZ(lo, la);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 200; i++) {
       const a = kit.r(0, Math.PI * 2), r = Math.sqrt(kit.rand());
-      const x = hx + Math.cos(a) * r * rx, z = hz + Math.sin(a) * r * rz;
+      const x = hx + Math.cos(a) * r * rx * 2.5, z = hz + Math.sin(a) * r * rz * 2.5;
       if (!free(x, z, 3)) continue;
-      const h = kit.r(2.5, 6) * (1.2 - r * 0.6);
+      const h = kit.r(3, 8) * (1.2 - r * 0.6);
       kit.cone(h * 0.9, h, 6, x, -0.3, z, kit.pick(['#7f9468', '#8aa070', '#748a5e']), { ry: kit.r(0, 3) });
     }
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 110; i++) {
       const a = kit.r(0, Math.PI * 2), r = Math.sqrt(kit.rand());
-      const x = hx + Math.cos(a) * r * rx, z = hz + Math.sin(a) * r * rz;
+      const x = hx + Math.cos(a) * r * rx * 2.5, z = hz + Math.sin(a) * r * rz * 2.5;
       if (!free(x, z, 3)) continue;
       kit.cone(0.8, 2.2, 5, x, 0, z, kit.pick(['#3f6b4d', '#4b7a52']));
     }
   }
   // paddy fields in the delta and the dry zone, as pale green and gold patches
-  for (let i = 0; i < 160; i++) {
-    const [cx, cz] = i < 90 ? toXZ(kit.r(94.8, 96.8), kit.r(16.0, 18.4)) : toXZ(kit.r(94.6, 96.4), kit.r(19.4, 22.6));
+  for (let i = 0; i < 420; i++) {
+    const [cx, cz] = i < 240 ? toXZ(kit.r(94.8, 96.8), kit.r(16.0, 18.4)) : toXZ(kit.r(94.6, 96.4), kit.r(19.4, 22.6));
     if (!free(cx, cz, 1)) continue;
-    kit.box(kit.r(2, 4.5), 0.06, kit.r(1.6, 3.5), cx, 0, cz, kit.pick(i < 90 ? ['#a6c46a', '#b6cf76', '#9cbc60'] : ['#d2c27a', '#c8b86e', '#bcc77a']), { ry: kit.r(-0.2, 0.2) });
+    kit.box(kit.r(2, 4.5), 0.06, kit.r(1.6, 3.5), cx, 0, cz, kit.pick(i < 240 ? ['#a6c46a', '#b6cf76', '#9cbc60'] : ['#d2c27a', '#c8b86e', '#bcc77a']), { ry: kit.r(-0.2, 0.2) });
   }
   // palms and golden stupas across the plains
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 260; i++) {
     const [x, z] = toXZ(kit.r(94.4, 97.5), kit.r(15.9, 23.5));
     if (!free(x, z, 2)) continue;
     if (i % 6 === 0) stupa(kit, x, z, 0.5, '#e3b23c', { terraces: 1, hti: false, seg: 8 });
@@ -79,7 +79,7 @@ function buildMyanmar(avoid: Avoid): MapBuild {
     kit.cyl(1.6, 1.8, 0.3, 12, x, 0, z, '#e9e0cc');
     stupa(kit, x, z, 0.8, '#e8b730', { terraces: 1, y: 0.3, seg: 10 });
   }
-  return { land, rivers, kit };
+  return { land, rivers, kit, outline };
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -406,6 +406,7 @@ function yangon(ctx: Ctx): CityBuild {
       { kind: 'lanterns', n: 70, r: 6.5, h: 16, x: LX, z: LZ, palette: ['#ffcf5a', '#ff9a3a', '#ffe9a8'] },
     ],
     yaw: 0.1,
+    obstacles: [{ x: -4, z: -10, hw: 8.6, hd: 6.6, ry: 0 }],
   };
 }
 
@@ -662,7 +663,9 @@ function bagan(ctx: Ctx): CityBuild {
 
 export const MYANMAR: CountryDef = {
   toXZ,
+  origin: { lon: 96.0, lat: 19.5, cos: Math.cos((19.5 * Math.PI) / 180), k: 30 },
+  mode: 'sphere',
   map: buildMyanmar,
   cities: { yangon, bagan },
-  view: { x: 2, z: 6, dist: 360 },
+  view: { x: 5, z: 10, dist: 860 },
 };

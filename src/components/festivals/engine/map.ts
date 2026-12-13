@@ -72,6 +72,8 @@ export type MapBuild = {
   land: THREE.BufferGeometry;
   rivers: THREE.BufferGeometry[];
   kit: Kit;
+  /** the border in local units */
+  outline: [number, number][];
 };
 
 export type Avoid = { x: number; z: number; r: number }[];
@@ -79,6 +81,10 @@ export type Avoid = { x: number; z: number; r: number }[];
 /** Everything the world needs to stage one country. */
 export type CountryDef = {
   toXZ: (lon: number, lat: number) => [number, number];
+  /** where the local map is centred, and its scale (units per degree of latitude) */
+  origin: { lon: number; lat: number; cos: number; k: number };
+  /** 'sphere': the tile follows the globe; 'flat': a magnified tile floating at its spot (Singapore) */
+  mode: 'sphere' | 'flat';
   /** move a city off its true spot where the dioramas would overlap */
   nudge?: Partial<Record<CityId, [number, number]>>;
   /** or put it exactly here (Singapore's districts are a few hundred metres apart) */

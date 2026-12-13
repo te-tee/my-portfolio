@@ -50,10 +50,13 @@ export function prismGeometry(w: number, d: number, h: number, overhang = 0) {
 }
 
 export type Halo = { x: number; y: number; z: number; color: C; size: number };
+/** what stands on the ground and blocks a walker: a turned rectangle or a circle */
+export type Block = { x: number; z: number; hw: number; hd: number; ry: number } | { x: number; z: number; r: number };
 
 export class Kit {
   parts: Record<Bucket, THREE.BufferGeometry[]> = { solid: [], win: [], lamp: [] };
   halos: Halo[] = [];
+  blocks: Block[] = [];
   rand: () => number;
   jitter = 0.035;
 
@@ -98,18 +101,25 @@ export class Kit {
     return this;
   }
 
+  private grounded(y: number, h: number, o: Xf) {
+    return y > -0.05 && y < 0.6 && h >= 0.3 && !o.rx && !o.rz;
+  }
+
   /** Box standing on y. */
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: C, o: Xf = {}, bucket: Bucket = 'solid') {
     const ry = o.ry ?? 0;
+    if (bucket === 'solid' && this.grounded(y, h, o) && Math.max(w, d) >= 0.3) this.blocks.push({ x, z, hw: w / 2, hd: d / 2, ry });
     // the box's own centre is lifted by h/2 along the (possibly rotated) up axis
     return this.add(UNIT.box, color, { ...o, x, y: y + h / 2, z, sx: w, sy: h, sz: d, ry }, bucket);
   }
 
   cyl(rt: number, rb: number, h: number, seg: number, x: number, y: number, z: number, color: C, o: Xf = {}, bucket: Bucket = 'solid') {
+    if (bucket === 'solid' && this.grounded(y, h, o) && Math.max(rt, rb) >= 0.05 && !o.sx) this.blocks.push({ x, z, r: Math.max(rt, rb) });
     return this.add(new THREE.CylinderGeometry(rt, rb, h, seg, 1), color, { ...o, x, y: y + h / 2, z }, bucket);
   }
 
   cone(r: number, h: number, seg: number, x: number, y: number, z: number, color: C, o: Xf = {}, bucket: Bucket = 'solid') {
+    if (bucket === 'solid' && this.grounded(y, h, o) && r >= 0.3) this.blocks.push({ x, z, r: r * 0.6 });
     return this.add(new THREE.ConeGeometry(r, h, seg, 1), color, { ...o, x, y: y + h / 2, z }, bucket);
   }
 

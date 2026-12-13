@@ -62,7 +62,7 @@ function buildSingapore(avoid: Avoid): MapBuild {
   kit.cyl(0.4, 0.5, 5, 8, cx + 5, 0, cz + 2, '#e9e6de');
   kit.cyl(1.0, 0.7, 0.9, 8, cx + 5, 5, cz + 2, '#bcd2e0');
   kit.lamp(0.2, cx + 5, 6.1, cz + 2, '#ff5a4a', 2);
-  return { land, rivers, kit };
+  return { land, rivers, kit, outline };
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -609,6 +609,8 @@ function marinabay(ctx: Ctx): CityBuild {
 
 export const SINGAPORE: CountryDef = {
   toXZ,
+  origin: { lon: 103.82, lat: 1.35, cos: Math.cos((1.35 * Math.PI) / 180), k: 500 },
+  mode: 'flat',
   at: { chinatown: [-28, 24], marinabay: [22, 32], geylang: [66, 6] },
   map: buildSingapore,
   cities: { chinatown, geylang, marinabay },

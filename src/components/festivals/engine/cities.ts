@@ -4,7 +4,7 @@
  * (Ferris wheel, carousel, floats, the train) are their own small groups with an update().
  */
 import * as THREE from 'three';
-import { Kit, haloPoints, type Bucket, type C } from './kit';
+import { Kit, haloPoints, type Block, type Bucket, type C } from './kit';
 import { fir, gableHouse, hipHouse, hut, lampPost, leafTree, place, plinth, R, timberHouse } from './parts';
 import { People, Signs, beerTable, bench, loop, pyramid, shopfront, snowman, stall, standTable, type Person } from './detail';
 import type { ParticleKind } from './materials';
@@ -29,6 +29,8 @@ export type CityBuild = {
   particles: { kind: ParticleKind; n: number; r: number; h: number; x: number; z: number; palette: string[] }[];
   /** preferred camera heading when you arrive */
   yaw: number;
+  /** extra things you cannot walk through (hills, plinths) */
+  obstacles?: Block[];
 };
 
 /** build a small kit into a group, halos included */

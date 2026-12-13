@@ -222,21 +222,23 @@ export function waterMat(sh: Shared) {
  */
 export function landMat(wells: THREE.Vector3[], sh: Shared) {
   const m = toon();
-  const uWells = { value: wells };
+  // always four wells (unused ones weigh nothing), so every country shares one program
+  const four = [...wells, ...Array.from({ length: Math.max(0, 4 - wells.length) }, () => new THREE.Vector3(0, 0, 0))].slice(0, 4);
+  const uWells = { value: four };
   const uLine = { value: new THREE.Color('#3c5248') };
   m.onBeforeCompile = (s) => {
     s.uniforms.uWells = uWells;
     s.uniforms.uLine = uLine;
     s.uniforms.uNight = sh.night;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 aLocal;\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = aLocal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         varying vec3 vWPos;
-        uniform vec3 uWells[${wells.length}];
+        uniform vec3 uWells[4];
         uniform vec3 uLine;
         uniform float uNight;`,
       )
@@ -245,7 +247,7 @@ export function landMat(wells: THREE.Vector3[], sh: Shared) {
         `#include <color_fragment>
         {
           float h = 0.0;
-          for (int i = 0; i < ${wells.length}; i++) {
+          for (int i = 0; i < 4; i++) {
             vec2 d = vWPos.xz - uWells[i].xy;
             h -= uWells[i].z * exp(-dot(d, d) / 3800.0);
           }

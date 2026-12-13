@@ -10,7 +10,7 @@ import { group, type CityBuild, type Ctx } from './cities';
 import { inside, projection, ribbon, slab, type Avoid, type CountryDef, type MapBuild } from './map';
 import { Traffic, block, lanterns, palm, path, prang, road, rod, shadeTree, shophouse, stupa, thaiRoof, vehicle } from './asia';
 
-const toXZ = projection(101.0, 13.0, 12);
+const toXZ = projection(101.0, 13.0, 30);
 
 const BORDER: [number, number][] = [
   [99.9, 20.45], [100.1, 20.4], [100.55, 20.15], [100.4, 19.5], [101.2, 19.5], [101.1, 18.4], [102.1, 18.2], [103.0, 18.0], [103.4, 18.4],
@@ -41,24 +41,24 @@ function buildThailand(avoid: Avoid): MapBuild {
   // the northern hills and the western ranges along the Myanmar border
   for (const [lo, la, rx, rz] of [[99.6, 18.9, 20, 18], [98.9, 15.6, 7, 22], [99.2, 9.5, 6, 14], [101.7, 16.6, 8, 8]] as [number, number, number, number][]) {
     const [hx, hz] = toXZ(lo, la);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 190; i++) {
       const a = kit.r(0, Math.PI * 2), r = Math.sqrt(kit.rand());
-      const x = hx + Math.cos(a) * r * rx, z = hz + Math.sin(a) * r * rz;
+      const x = hx + Math.cos(a) * r * rx * 2.5, z = hz + Math.sin(a) * r * rz * 2.5;
       if (!free(x, z, 3)) continue;
-      const h = kit.r(2, 4.6) * (1.2 - r * 0.6);
+      const h = kit.r(3, 7) * (1.2 - r * 0.6);
       kit.cone(h * 0.9, h, 6, x, -0.3, z, kit.pick(['#7f9468', '#8aa070', '#6f8a5e']), { ry: kit.r(0, 3) });
       if (i % 3 === 0) kit.cone(0.7, 1.9, 5, x + 1, 0, z + 1, kit.pick(['#3f6b4d', '#4b7a52']));
     }
   }
   // rice fields across the central plain and the northeast
-  for (let i = 0; i < 220; i++) {
-    const [cx, cz] = i < 120 ? toXZ(kit.r(99.6, 101.2), kit.r(13.9, 16.4)) : toXZ(kit.r(101.8, 105), kit.r(14.6, 17.4));
+  for (let i = 0; i < 560; i++) {
+    const [cx, cz] = i < 300 ? toXZ(kit.r(99.6, 101.2), kit.r(13.9, 16.4)) : toXZ(kit.r(101.8, 105), kit.r(14.6, 17.4));
     if (!free(cx, cz, 1)) continue;
     kit.box(kit.r(2, 4.5), 0.06, kit.r(1.6, 3.4), cx, 0, cz, kit.pick(['#a6c46a', '#b6cf76', '#9cbc60', '#c9cf7a']), { ry: kit.r(-0.25, 0.25) });
   }
   // palms down the peninsula, and golden chedis here and there
-  for (let i = 0; i < 120; i++) {
-    const [x, z] = i < 70 ? toXZ(kit.r(98.4, 101.6), kit.r(6.2, 12.2)) : toXZ(kit.r(99, 104.5), kit.r(13.5, 18.5));
+  for (let i = 0; i < 300; i++) {
+    const [x, z] = i < 170 ? toXZ(kit.r(98.4, 101.6), kit.r(6.2, 12.2)) : toXZ(kit.r(99, 104.5), kit.r(13.5, 18.5));
     if (!free(x, z, 2)) continue;
     if (i % 7 === 0) stupa(kit, x, z, 0.45, '#e8b730', { terraces: 1, hti: false, seg: 8 });
     else palm(kit, x, z, kit.r(1.6, 2.4), 0.35);
@@ -70,7 +70,7 @@ function buildThailand(avoid: Avoid): MapBuild {
     kit.cyl(1.5, 1.7, 0.3, 12, x, 0, z, '#e9e0cc');
     prang(kit, x, z, 0.35);
   }
-  return { land, rivers, kit };
+  return { land, rivers, kit, outline };
 }
 
 const OUTFIT = ['#f4f1ea', '#3a7bd5', '#e8a0b0', '#f0b429', '#2f9e5b', '#e3342f', '#7a5a9a', '#2c3038', '#6ad0f0'];
@@ -342,7 +342,9 @@ function bangkok(ctx: Ctx): CityBuild {
 
 export const THAILAND: CountryDef = {
   toXZ,
+  origin: { lon: 101.0, lat: 13.0, cos: Math.cos((13 * Math.PI) / 180), k: 30 },
+  mode: 'sphere',
   map: buildThailand,
   cities: { bangkok },
-  view: { x: 4, z: 0, dist: 290 },
+  view: { x: 10, z: 0, dist: 720 },
 };

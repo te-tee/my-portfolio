@@ -110,13 +110,15 @@ export function buildGermany(avoid: Avoid): MapBuild {
     for (let j = 0; j < 5; j++) kit.box(kit.r(0.4, 0.8), kit.r(0.6, 1.8), kit.r(0.4, 0.8), x + kit.r(-0.8, 0.8), 0.4, z + kit.r(-0.8, 0.8), '#e9e3d6');
     kit.lamp(0.18, x, 2.6, z, '#ffd27a', 3.5);
   }
-  return { land, rivers, kit };
+  return { land, rivers, kit, outline };
 }
 
 export const GERMANY: CountryDef = {
   toXZ,
+  origin: { lon: LON0, lat: LAT0, cos: COS, k: K },
+  mode: 'sphere',
   nudge: { koeln: [5, 0], muenchen: [0, -5] },
   map: buildGermany,
   cities: CITY_BUILDERS,
-  view: { x: 0, z: 4, dist: 430 },
+  view: { x: 0, z: 4, dist: 520 },
 };
