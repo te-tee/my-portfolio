@@ -5,7 +5,8 @@
  */
 import * as THREE from 'three';
 import { Kit, haloPoints, type Bucket, type C } from './kit';
-import { fir, gableHouse, hipHouse, hut, lampPost, leafTree, pedestal, place, plinth, R, timberHouse } from './parts';
+import { fir, gableHouse, hipHouse, hut, lampPost, leafTree, place, plinth, R, timberHouse } from './parts';
+import { People, Signs, beerTable, bench, loop, pyramid, shopfront, snowman, stall, standTable, type Person } from './detail';
 import type { ParticleKind } from './materials';
 import type { CityId } from '@/content/festivals';
 
@@ -17,9 +18,11 @@ export type Ctx = {
 export type CityBuild = {
   kit: Kit;
   dynamic: THREE.Object3D[];
-  update: (t: number, dt: number) => void;
+  /** near: the camera is close enough for the small things (people) to matter */
+  update: (t: number, dt: number, near: boolean) => void;
   festival: Record<string, THREE.Vector3>;
-  food: Record<string, THREE.Vector3>;
+  food: Record<string, { pos: THREE.Vector3; ry: number }>;
+  signs: Signs;
   water?: THREE.BufferGeometry;
   particles: { kind: ParticleKind; n: number; r: number; h: number; x: number; z: number; palette: string[] }[];
   /** preferred camera heading when you arrive */
@@ -46,8 +49,9 @@ function scatter(k: Kit, n: number, minR: number, maxR: number, ok: (x: number, 
   return out;
 }
 
+/** the camera looks at a food from a little to the right of straight in front of its stall */
+export const FOOD_CAM = 0.16;
 /** keep a clear line of sight from where the camera sits when it looks at a food */
-export const FOOD_YAW = -0.35;
 function corridor(p: THREE.Vector3, yaw: number) {
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
   return (x: number, z: number) => {
@@ -61,7 +65,7 @@ function corridor(p: THREE.Vector3, yaw: number) {
 const inRect = (x: number, z: number, x0: number, z0: number, x1: number, z1: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
 
 /* ============================================================== Hildesheim · winter */
-function hildesheim(): CityBuild {
+function hildesheim(_ctx: Ctx): CityBuild {
   const k = new Kit(11);
   plinth(k, '#e9eef1', '#8e948f', '#f4f6f7');
   // Marktplatz paving
@@ -117,7 +121,7 @@ function hildesheim(): CityBuild {
   // west: St. Michael's on its hill
   {
     const cx = -12.4, cz = -1.6;
-    k.cyl(7.2, 8.6, 1.1, 28, cx, 0, cz, '#e6ecef');
+    k.cyl(6.4, 7.4, 1.1, 28, cx, 0, cz, '#e6ecef');
     const y = 1.1;
     const wall = '#ddd0b5', roof = '#e0e7ec', dark = '#58606a';
     k.box(9.6, 5.2, 3.4, cx, y, cz, wall); // nave
@@ -144,6 +148,12 @@ function hildesheim(): CityBuild {
   const tree = new THREE.Vector3(1.4, 0, 0.6);
   const top = new THREE.Vector3(tree.x, 7.6, tree.z);
   const huts: THREE.Vector3[] = [];
+  const hutFront: { x: number; z: number; ry: number; text: string }[] = [];
+  const signs = new Signs();
+  const people: Person[] = [];
+  const coats = ['#2b3a55', '#7a2e2e', '#3f5a3c', '#5b4636', '#1f2328', '#8a6a4a', '#c9b79a', '#34495e', '#6d2f4f', '#a33b2f'];
+  const knit = ['#c0392b', '#f4f1ea', '#2f6b4f', '#f0b429', '#3d78c4', null, null];
+  const hutText = ['Glühwein', 'Gebrannte Mandeln', 'Lebkuchen', 'Kunsthandwerk', 'Kerzen', 'Crêpes', 'Kartoffelpuffer', 'Holzspielzeug', 'Glühwein', 'Schmuck', 'Honig'];
   const N = 11;
   for (let i = 0; i < N; i++) {
     const a = -Math.PI / 2 + Math.PI * 0.18 + (i / (N - 1)) * Math.PI * 1.64 - Math.PI * 0.0;
@@ -152,8 +162,9 @@ function hildesheim(): CityBuild {
     const hz = tree.z - Math.sin(ang + Math.PI / 2) * 4.6 - 0.2;
     if (hz > 6.2) continue;
     const ry = Math.atan2(tree.x - hx, tree.z - hz);
-    const { top: t } = hut(k, hx, hz, ry, { sign: ['#9b2f2b', '#2f6b4f', '#8a5a2b'][i % 3] });
+    const { top: t } = hut(k, hx, hz, ry, { sign: ['#9b2f2b', '#2f6b4f', '#8a5a2b'][i % 3], text: hutText[i], signs });
     huts.push(t);
+    hutFront.push({ x: hx, z: hz, ry, text: hutText[i] });
   }
   const bulbs: C[] = ['#ffd27a', '#ffe3a8', '#ffb85c'];
   huts.forEach((h) => k.lights(top, h, 12, 0.9, bulbs, 0.8, 0.06));
@@ -184,13 +195,62 @@ function hildesheim(): CityBuild {
   }
   // lamp posts around the square
   for (const [x, z] of [[-7, -4], [-7, 7.5], [9.2, -4.2], [9.2, 7.5], [-4.6, 11], [6.6, 11]]) lampPost(k, x, z);
-  // food pedestals in front of the market
-  const food = { bratwurst: new THREE.Vector3(-2.8, 0.7, 7.3), stollen: new THREE.Vector3(4.8, 0.7, 7.3) };
-  pedestal(k, food.bratwurst.x, food.bratwurst.z, '#9b2f2b');
-  pedestal(k, food.stollen.x, food.stollen.z, '#2f6b4f');
+  // the two food stalls at the front of the market
+  const brat = stall(k, signs, -3.4, 7.7, 0, { sign: 'Bratwurst', awning: ['#9b2f2b', '#f4f1ea'], snow: true, goods: ['#8e4a2a', '#d9a25a', '#e5b21c', '#f4efe2'] });
+  const stol = stall(k, signs, 4.6, 7.7, 0, { sign: 'Christstollen', awning: ['#2f6b4f', '#f4f1ea'], snow: true, goods: ['#f6f2ea', '#e3b56a', '#c46a35', '#fbf9f4'] });
+  // the grill on the Bratwurst counter
+  {
+    const [gx, gz] = place(-3.4, 7.7, 0, 0.85, 0.63);
+    k.box(0.8, 0.12, 0.4, gx, 1.0, gz, '#26292d');
+    k.box(0.7, 0.03, 0.3, gx, 1.12, gz, '#ff7a3a', {}, 'lamp');
+    for (let i = 0; i < 4; i++) k.add(new THREE.CapsuleGeometry(0.035, 0.24, 3, 6), '#8e4a2a', { x: gx - 0.24 + i * 0.16, y: 1.18, z: gz, rx: Math.PI / 2 }, 'solid', true);
+    k.halo(gx, 1.2, gz, '#ff8a4a', 1.4);
+  }
+  const food = { bratwurst: { pos: brat.food, ry: 0 }, stollen: { pos: stol.food, ry: 0 } };
+  people.push({ ...brat.vendor, cloth: '#f4f1ea', hat: '#f4f1ea' }, { ...stol.vendor, cloth: '#9b2f2b', hat: '#f4f1ea' });
+  for (const st of [brat, stol])
+    for (let i = 0; i < 3; i++) {
+      const [px, pz] = st.customer(i);
+      people.push({ x: px, z: pz, ry: Math.PI, cloth: k.pick(coats), hat: k.pick(knit) });
+    }
+  // the Christmas pyramid, turning slowly
+  const pyr = pyramid(k, 8.4, 3.4);
+  // customers at the huts, people round the tree, high tables
+  hutFront.forEach((h) => {
+    const n = h.text === 'Glühwein' ? 4 : k.rand() < 0.7 ? 2 : 1;
+    for (let j = 0; j < n; j++) {
+      const [px, pz] = place(h.x, h.z, h.ry, -0.6 + j * (1.2 / Math.max(1, n - 1)) + k.r(-0.1, 0.1), 1.25 + k.r(0, 0.35));
+      people.push({ x: px, z: pz, ry: h.ry + Math.PI, cloth: k.pick(coats), hat: k.pick(knit) });
+    }
+  });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.3;
+    const px = tree.x + Math.cos(a) * 4.0, pz = tree.z + Math.sin(a) * 3.3;
+    if (pz > 4.2 && Math.abs(px - tree.x) < 1.5) continue;
+    people.push({ x: px, z: pz, ry: Math.atan2(tree.x - px, tree.z - pz), cloth: k.pick(coats), hat: k.pick(knit) });
+  }
+  for (const [tx, tz] of [[-6.2, 3.6], [-5.4, 5.8], [3.4, 12.5]]) {
+    standTable(k, tx, tz, k.pick(['#9b2f2b', '#2f6b4f']));
+    for (let j = 0; j < 3; j++) {
+      const a = (j / 3) * Math.PI * 2 + k.r(0, 1);
+      people.push({ x: tx + Math.cos(a) * 0.55, z: tz + Math.sin(a) * 0.55, ry: Math.atan2(-Math.cos(a), -Math.sin(a)), cloth: k.pick(coats), hat: k.pick(knit) });
+    }
+  }
+  // strollers on the street in front of the stalls and past the Rathaus
+  const walkA = loop([[-8.4, 10.3], [6.0, 10.3], [6.0, 11.1], [-8.4, 11.1]]);
+  for (let i = 0; i < 18; i++) people.push({ x: 0, z: 0, path: walkA, speed: 0.01 + k.r(0, 0.004), cloth: k.pick(coats), hat: k.pick(knit) });
+  // a snowman with two children, benches, a café and a bookshop on the square
+  snowman(k, -6.9, 9.4);
+  people.push({ x: -6.2, z: 9.0, ry: -1.2, cloth: '#f0b429', hat: '#c0392b', s: 0.62 }, { x: -7.5, z: 8.8, ry: 1.0, cloth: '#3d78c4', hat: '#f4f1ea', s: 0.58 });
+  bench(k, -1.4, 12.6, Math.PI);
+  people.push({ x: -1.7, z: 12.55, ry: Math.PI, cloth: '#5b4636', hat: '#f4f1ea', sit: true }, { x: -1.0, z: 12.55, ry: Math.PI, cloth: '#7a2e2e', sit: true });
+  shopfront(k, signs, 8.4, 9.4, Math.PI, 2.6, 'Café', '#2f6b4f');
+  shopfront(k, signs, 7.6, -6.05, 0, 2.6, 'Buchhandlung', '#7a2e2e');
+  shopfront(k, signs, 3.6, -6.15, 0, 3.4, 'Bäckeramtshaus', '#2f4a5a');
+  const crowd = new People(people, _ctx.mats.solid, k.rand);
   // filler: houses on the east and south edges, firs on the rim
   const hYaw = 0.12;
-  const clearH = [corridor(food.bratwurst, hYaw + FOOD_YAW), corridor(food.stollen, hYaw + FOOD_YAW)];
+  const clearH = [corridor(brat.food, FOOD_CAM), corridor(stol.food, FOOD_CAM)];
   const reserved = (x: number, z: number) =>
     clearH.some((c) => c(x, z)) ||
     inRect(x, z, -8.5, -11, 10.5, 13.5) || inRect(x, z, -21, -10, -4.5, 7) || inRect(x, z, 8, -5.5, 15.5, 11) || Math.hypot(x, z) > R - 1.4;
@@ -203,17 +263,22 @@ function hildesheim(): CityBuild {
   });
   scatter(k, 26, R - 4, R - 1.2, (x, z) => !clearH.some((c) => c(x, z)) && !inRect(x, z, -8.5, -11, 15.5, 13.5) && !inRect(x, z, -21, -10, -4.5, 7), 1.9, spots).forEach(([x, z]) => fir(k, x, z, k.r(0.7, 1.15), true));
 
-  // a puff of smoke from the grill hut
-  const grill = huts[Math.min(1, huts.length - 1)];
+  const grill = place(-3.4, 7.7, 0, 0.85, 0.63);
+  const pyrG = group(pyr, _ctx);
+  pyrG.position.set(8.4, 0, 3.4);
   return {
     kit: k,
-    dynamic: [],
-    update: () => {},
+    signs,
+    dynamic: [crowd.group, pyrG],
+    update: (t, _dt, near) => {
+      pyrG.rotation.y = t * 0.35;
+      if (near) crowd.update(t);
+    },
     festival: { weihnachtsmarkt: new THREE.Vector3(tree.x, 3.2, tree.z) },
     food,
     particles: [
       { kind: 'snow', n: 900, r: R + 2, h: 26, x: 0, z: 0, palette: ['#ffffff', '#f1f6fb', '#e8f0f7'] },
-      { kind: 'smoke', n: 26, r: 0.4, h: 4, x: grill.x, z: grill.z, palette: ['#d7dde0', '#c8cfd3'] },
+      { kind: 'smoke', n: 30, r: 0.3, h: 3.4, x: grill[0], z: grill[1], palette: ['#d7dde0', '#c8cfd3'] },
     ],
     yaw: hYaw,
   };
@@ -372,9 +437,11 @@ function koeln(ctx: Ctx): CityBuild {
     k.box(2.8, 0.05, len, (a.x + b.x) / 2, 0.01, (a.z + b.z) / 2, '#b4aa9a', { ry: Math.atan2(b.x - a.x, b.z - a.z) });
   }
   const nearRoute = (x: number, z: number, d: number) => rp.some((p) => Math.hypot(p.x - x, p.z - z) < d);
-  // the crowd along both sides: red and white, the colours of Cologne, plus costumes
-  const crowdCols = ['#d42f3a', '#f4f1ea', '#d42f3a', '#f4f1ea', '#f0b429', '#3a7bd5', '#2fa36b', '#8e44ad'];
-  const people: { x: number; z: number; c: string; p: number }[] = [];
+  // the crowd along both sides: red and white, the colours of Cologne, plus costumes and jester caps
+  const signs = new Signs();
+  const crowdCols = ['#d42f3a', '#f4f1ea', '#d42f3a', '#f4f1ea', '#f0b429', '#3a7bd5', '#2fa36b', '#8e44ad', '#2b3a55', '#5b4636'];
+  const caps = ['#d42f3a', '#f4f1ea', '#f0b429', '#2fa36b', null, null, null];
+  const people: Person[] = [];
   for (let i = 2; i < rp.length - 2; i++) {
     const a = rp[i - 1], b = rp[i + 1];
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
@@ -383,27 +450,13 @@ function koeln(ctx: Ctx): CityBuild {
       for (let row = 0; row < 2; row++) {
         if (k.rand() < 0.25) continue;
         const off = 1.75 + row * 0.42 + k.r(-0.08, 0.08);
-        people.push({ x: rp[i].x + nx * off * s + k.r(-0.15, 0.15), z: rp[i].z + nz * off * s + k.r(-0.15, 0.15), c: k.pick(crowdCols), p: k.r(0, 6.28) });
+        const px = rp[i].x + nx * off * s + k.r(-0.15, 0.15), pz = rp[i].z + nz * off * s + k.r(-0.15, 0.15);
+        people.push({ x: px, z: pz, ry: Math.atan2(rp[i].x - px, rp[i].z - pz), cloth: k.pick(crowdCols), hat: k.pick(caps), s: k.rand() < 0.12 ? 0.62 : undefined });
       }
   }
-  const crowd = (() => {
-    const pk = new Kit(1);
-    pk.jitter = 0;
-    pk.cyl(0.11, 0.14, 0.5, 6, 0, 0, 0, '#ffffff');
-    pk.sphere(0.12, 0, 0.62, 0, '#f1d3b5', 0);
-    const geo = pk.build(ctx.mats).children[0] as THREE.Mesh;
-    const mesh = new THREE.InstancedMesh(geo.geometry, ctx.mats.solid, people.length);
-    const c = new THREE.Color();
-    const m = new THREE.Matrix4();
-    people.forEach((p, i) => {
-      m.makeTranslation(p.x, 0, p.z);
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, c.set(p.c));
-    });
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  })();
+  // the Funken: a marching band in red and white, right behind the first float
+  for (let row = 0; row < 4; row++)
+    for (let col = -1; col <= 1; col++) people.push({ x: 0, z: 0, path: route, speed: 0.018, u: 0.968 - row * 0.011, off: col * 0.55, fade: true, cloth: '#c0392b', hat: '#f4f1ea', s: 1 });
   // floats: four wagons that roll along the route
   const floatKinds = (i: number) => {
     const fk = new Kit(40 + i);
@@ -446,19 +499,63 @@ function koeln(ctx: Ctx): CityBuild {
 
   // filler: city blocks west and south of the cathedral, away from the route
   const kYaw = -0.18;
-  const food = { berliner: new THREE.Vector3(-9.2, 0.7, 10.2) };
-  const clearK = corridor(food.berliner, kYaw + FOOD_YAW);
+  const bak = stall(k, signs, -9.2, 10.4, 0, { sign: 'Bäckerei', awning: ['#d42f3a', '#f4f1ea'], wood: '#8a6a4a', roof: '#5d4a40', goods: ['#c9853c', '#e0b33a', '#f6f2ea', '#b3243a'] });
+  const food = { berliner: { pos: bak.food, ry: 0 } };
+  const clearK = corridor(bak.food, FOOD_CAM);
+  const koel = stall(k, signs, -13.4, 8.9, Math.PI, { sign: 'Kölsch', awning: ['#f4f1ea', '#3a7bd5'], goods: ['#f2e2a0', '#f2e2a0', '#3a7bd5'] });
+  const kiosk = stall(k, signs, 3.6, 12.6, -Math.PI / 2, { sign: 'Büdchen', w: 2.0, d: 1.4, awning: ['#2fa36b', '#f4f1ea'], goods: ['#d42f3a', '#f0b429', '#3a7bd5', '#f4f1ea'] });
+  people.push({ ...bak.vendor, cloth: '#f4f1ea', hat: '#f4f1ea' }, { ...koel.vendor, cloth: '#3a7bd5' }, { ...kiosk.vendor, cloth: '#5b4636' });
+  for (const [st, n] of [[bak, 3], [koel, 4], [kiosk, 2]] as const)
+    for (let i = 0; i < n; i++) {
+      const [px, pz] = st.customer(i);
+      people.push({ x: px, z: pz, ry: st.ry + Math.PI, cloth: k.pick(crowdCols), hat: k.pick(caps) });
+    }
+  for (const [tx, tz] of [[-12.2, 6.6], [-14.8, 6.8]]) {
+    standTable(k, tx, tz, '#3a7bd5');
+    for (let j = 0; j < 3; j++) {
+      const a = (j / 3) * Math.PI * 2 + k.r(0, 1);
+      people.push({ x: tx + Math.cos(a) * 0.55, z: tz + Math.sin(a) * 0.55, ry: Math.atan2(-Math.cos(a), -Math.sin(a)), cloth: k.pick(crowdCols), hat: k.pick(caps) });
+    }
+  }
+  // strollers in front of the cathedral
+  const plaza = loop([[-9, -1.1], [5.5, -1.1], [5.5, -0.5], [-9, -0.5]]);
+  for (let i = 0; i < 14; i++) people.push({ x: 0, z: 0, path: plaza, speed: 0.009 + k.r(0, 0.004), cloth: k.pick(crowdCols), hat: k.pick(caps) });
+  const shopNames = ['Café', 'Brauhaus', 'Kostüme', 'Apotheke', 'Blumen', 'Kamelle', 'Eis', 'Brauhaus'];
   const reserved = (x: number, z: number) =>
     clearK(x, z) ||
+    Math.hypot(x + 13.4, z - 8.9) < 2.6 ||
+    Math.hypot(x - 3.6, z - 12.6) < 2.2 ||
+    inRect(x, z, -16, 5.8, -11, 7.8) ||
+    inRect(x, z, -10, -1.8, 7, 0.2) ||
     inRect(x, z, -10, -12, 7, -1.2) || inRect(x, z, -1, -18, 7, -9.5) || inRect(x, z, 0.5, 1.5, 9, 15) || x > rx0 - 1.2 || nearRoute(x, z, 3.0) || Math.hypot(x, z) > R - 1.5 || Math.hypot(x + 9.2, z - 10.2) < 2.4;
   const blocks = scatter(k, 26, 2, R - 2, (x, z) => !reserved(x, z), 3.1);
+  let shop = 0;
   blocks.forEach(([x, z]) => {
     const ry = Math.round(Math.atan2(-x, -z) / (Math.PI / 2)) * (Math.PI / 2);
-    if (k.rand() < 0.2) leafTree(k, x, z, k.r(0.8, 1.1), '#7d9a5a');
-    else gableHouse(k, x, z, ry, k.r(2.0, 2.8), k.r(2.6, 3.4), k.r(3.0, 5.0), k.pick(['#e9e3d6', '#d9d2c4', ...pastel.slice(0, 4)]), k.pick(['#4f5559', '#5d4a40', '#b5543c']), { roofH: 1.6 });
+    if (k.rand() < 0.2) return leafTree(k, x, z, k.r(0.8, 1.1), '#7d9a5a');
+    const w = k.r(2.2, 2.8), d = k.r(2.6, 3.4);
+    gableHouse(k, x, z, ry, w, d, k.r(3.0, 5.0), k.pick(['#e9e3d6', '#d9d2c4', ...pastel.slice(0, 4)]), k.pick(['#4f5559', '#5d4a40', '#b5543c']), { roofH: 1.6 });
+    if (nearRoute(x, z, 6.5) || k.rand() < 0.35) {
+      const [sx, sz] = place(x, z, ry, 0, d / 2);
+      shopfront(k, signs, sx, sz, ry, w, shopNames[shop++ % shopNames.length], k.pick(['#d42f3a', '#2fa36b', '#3a7bd5', '#f0b429']));
+    }
   });
   for (const [x, z] of [[-6, 2.2], [-0.8, 4.6], [1.4, 9.4], [-4, 10.6], [-12, 1.6], [-12, 5.8]]) lampPost(k, x, z);
-  pedestal(k, food.berliner.x, food.berliner.z, '#d42f3a');
+  const crowd = new People(people, ctx.mats.solid, k.rand);
+  // a Rhine cruiser going up and down the river
+  const boat = (() => {
+    const bk = new Kit(61);
+    bk.box(0.95, 0.35, 3.8, 0, 0, 0, '#f4f4f0');
+    bk.cone(0.48, 0.7, 4, 0, 0.0, 2.2, '#f4f4f0', { rx: Math.PI / 2, ry: Math.PI / 4, sy: 1 });
+    bk.box(0.75, 0.42, 2.4, 0, 0.35, -0.2, '#f4f4f0');
+    bk.box(0.6, 0.3, 1.0, 0, 0.77, 0.2, '#e9e3d6');
+    bk.box(0.97, 0.06, 3.82, 0, 0.3, 0, '#2b5f8a');
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) bk.win(0.22, 0.16, s * 0.385, 0.48, -1.2 + i * 0.4, s * Math.PI / 2, '#ffe2a6', true);
+    bk.cyl(0.03, 0.03, 0.6, 4, 0, 0.77, -1.2, '#333');
+    bk.box(0.02, 0.18, 0.3, 0, 1.2, -1.05, '#d42f3a');
+    return group(bk, ctx);
+  })();
+  boat.position.set(11.6, 0.08, 0);
   // bunting over the route
   for (let i = 8; i < rp.length - 8; i += 8) {
     const a = rp[i], b = rp[i + 1];
@@ -470,11 +567,18 @@ function koeln(ctx: Ctx): CityBuild {
   }
 
   const tmp = new THREE.Vector3(), tan = new THREE.Vector3();
-  const m4 = new THREE.Matrix4();
   return {
     kit: k,
-    dynamic: [train, crowd, ...floats],
-    update: (t) => {
+    signs,
+    dynamic: [train, crowd.group, boat, ...floats],
+    update: (t, _dt, near) => {
+      // the boat cruises upstream on one side and back on the other
+      const bu = (t * 0.02) % 1;
+      const up = bu < 0.5;
+      const v = up ? bu / 0.5 : (bu - 0.5) / 0.5;
+      const ez = -13 + 26 * (v * v * (3 - 2 * v));
+      boat.position.set(up ? 10.6 : 12.6, 0.08, up ? -ez : ez);
+      boat.rotation.y = up ? Math.PI : 0;
       // floats: evenly spaced, looping; they grow in at the start and shrink out at the end
       floats.forEach((f, i) => {
         const u = (t * 0.018 + i / floats.length) % 1;
@@ -499,13 +603,7 @@ function koeln(ctx: Ctx): CityBuild {
       train.rotation.y = cyc >= 0.5 && cyc < 0.85 ? Math.PI : 0;
       const vis = Math.min(1, (R - 0.5 - Math.hypot(x, bz)) / 1.2);
       train.scale.setScalar(Math.max(0.001, Math.min(1, vis + 0.0)));
-      // the crowd bounces a little
-      for (let i = 0; i < people.length; i++) {
-        const p = people[i];
-        m4.makeTranslation(p.x, Math.max(0, Math.sin(t * 5 + p.p)) * 0.07, p.z);
-        crowd.setMatrixAt(i, m4);
-      }
-      crowd.instanceMatrix.needsUpdate = true;
+      if (near) crowd.update(t);
     },
     festival: { karneval: new THREE.Vector3(-4.2, 2.2, 7.8) },
     food,
@@ -524,8 +622,29 @@ function muenchen(ctx: Ctx): CityBuild {
   k.add(new THREE.CylinderGeometry(1, 1, 0.05, 48), '#dccfac', { x: 0.5, y: 0.03, z: 8.4, sx: 15.5, sz: 9.6 });
 
   const mYaw = 0.2;
-  const food = { brezel: new THREE.Vector3(2.8, 0.7, 8.4) };
-  const clearM = corridor(food.brezel, mYaw + FOOD_YAW);
+  const signs = new Signs();
+  const people: Person[] = [];
+  const tracht = ['#2f5d3f', '#9b2f2b', '#3d78c4', '#6b4a30', '#f4f1ea', '#e7c58b', '#5b4636', '#c46a8a', '#2b3a55'];
+  const hats = ['#2f4a3a', null, null, null, '#6b4a30'];
+  const brez = stall(k, signs, 2.8, 8.2, 0.2, { sign: 'Brezn', awning: ['#3d78c4', '#f4f1ea'], goods: ['#7b3f1b', '#8e4a22', '#f4f1ea', '#d9a866'] });
+  const hendl = stall(k, signs, -1.6, 8.2, -0.1, { sign: 'Hendl', awning: ['#c8402f', '#f4f1ea'], goods: ['#c9853c', '#e0b33a', '#f4f1ea'] });
+  const food = { brezel: { pos: brez.food, ry: 0.2 } };
+  const clearM = corridor(brez.food, 0.2 + FOOD_CAM);
+  people.push({ ...brez.vendor, cloth: '#f4f1ea', hat: '#3d78c4' }, { ...hendl.vendor, cloth: '#f4f1ea' });
+  for (const st of [brez, hendl])
+    for (let i = 0; i < 3; i++) {
+      const [px, pz] = st.customer(i);
+      people.push({ x: px, z: pz, ry: st.ry + Math.PI, cloth: k.pick(tracht), hat: k.pick(hats) });
+    }
+  // pretzels hanging on a stand beside the stall
+  {
+    const [sx, sz] = brez.front(1.75, -0.6);
+    k.cyl(0.04, 0.04, 2.0, 5, sx, 0, sz, '#5e3f28');
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      k.add(new THREE.TorusGeometry(0.16, 0.05, 5, 10), '#7b3f1b', { x: sx + Math.cos(a) * 0.24, y: 1.2 + (i % 2) * 0.35, z: sz + Math.sin(a) * 0.24, ry: -a });
+    }
+  }
   // Frauenkirche: brick nave under a huge roof, two towers with green domes
   {
     const cz = -10.2, brick = '#a4553c', brick2 = '#99503a';
@@ -564,15 +683,20 @@ function muenchen(ctx: Ctx): CityBuild {
   }
   // town houses in the north
   const plaster = ['#efd9a4', '#e9b9a0', '#cfe0cf', '#f4ead6', '#e7c58b', '#d6c6e0'];
-  const north = (x: number, z: number) => z < -2.4 && !inRect(x, z, -11.5, -14.5, 8, -5.8) && Math.hypot(x - 4.2, z + 3) > 1.8 && Math.hypot(x, z) < R - 2;
+  const north = (x: number, z: number) => z < -2.4 && Math.abs(z + 5.65) > 1.1 && !inRect(x, z, -11.5, -14.5, 8, -5.8) && Math.hypot(x - 4.2, z + 3) > 1.8 && Math.hypot(x, z) < R - 2;
   scatter(k, 16, 4, R - 2, north, 3.2).forEach(([x, z]) => {
     const ry = Math.round(Math.atan2(-x, -z) / (Math.PI / 2)) * (Math.PI / 2);
-    if (k.rand() < 0.25) leafTree(k, x, z, k.r(0.8, 1.1), k.pick(['#d9822b', '#c4512f', '#e0b33a']));
-    else hipHouse(k, x, z, ry, k.r(2.4, 3.2), k.r(2.4, 3.2), k.r(3, 4.6), k.pick(plaster), '#b5543c');
+    if (k.rand() < 0.25) return leafTree(k, x, z, k.r(0.8, 1.1), k.pick(['#d9822b', '#c4512f', '#e0b33a']));
+    const w = k.r(2.4, 3.2), d = k.r(2.4, 3.2);
+    hipHouse(k, x, z, ry, w, d, k.r(3, 4.6), k.pick(plaster), '#b5543c');
+    if (k.rand() < 0.6) {
+      const [sx, sz] = place(x, z, ry, 0, d / 2);
+      shopfront(k, signs, sx, sz, ry, w, k.pick(['Café', 'Trachten', 'Metzgerei', 'Bäckerei', 'Wirtshaus', 'Apotheke']), k.pick(['#3d78c4', '#2f5d3f', '#9b2f2b']));
+    }
   });
 
   // the Wiesn: three beer tents
-  const tent = (x: number, z: number, ry: number, w: number, d: number, stripe: C) => {
+  const tent = (x: number, z: number, ry: number, w: number, d: number, stripe: C, name: string) => {
     k.box(w, 1.9, d, x, 0, z, '#f3efe6', { ry });
     let [px, pz] = place(x, z, ry, 0, 0);
     k.box(w + 0.05, 0.5, d + 0.05, px, 0, pz, '#7a4a2a', { ry });
@@ -585,6 +709,8 @@ function muenchen(ctx: Ctx): CityBuild {
     [px, pz] = place(x, z, ry, 0, d / 2 + 0.25);
     k.box(1.6, 2.6, 0.5, px, 0, pz, '#8a5a32', { ry });
     k.box(2.2, 0.5, 0.1, px, 2.6, pz, stripe, { ry });
+    [px, pz] = place(x, z, ry, 0, d / 2 + 0.56);
+    signs.add(name, 2.1, 0.44, px, 2.85, pz, ry, stripe as string, '#ffffff');
     // flags on the ridge
     for (let i = 0; i < 4; i++) {
       [px, pz] = place(x, z, ry, -w / 2 + 0.6 + (i * (w - 1.2)) / 3, 0);
@@ -602,9 +728,62 @@ function muenchen(ctx: Ctx): CityBuild {
     const a = place(x, z, ry, -w / 2, d / 2 + 0.2), b = place(x, z, ry, w / 2, d / 2 + 0.2);
     k.lights({ x: a[0], y: 1.95, z: a[1] }, { x: b[0], y: 1.95, z: b[1] }, Math.round(w * 1.6), 0.08, ['#ffd27a', '#ffe9b8'], 0.7, 0.05);
   };
-  tent(-6.4, 4.4, 0, 7.4, 3.8, '#3d78c4');
-  tent(4.8, 3.2, 0.06, 6.6, 3.6, '#c8402f');
-  tent(-2.6, 12.6, Math.PI + 0.05, 6.4, 3.4, '#3d78c4');
+  tent(-6.4, 4.4, 0, 7.4, 3.8, '#3d78c4', 'Festzelt');
+  tent(4.8, 3.2, 0.06, 6.6, 3.6, '#c8402f', 'Festhalle');
+  tent(-2.6, 12.6, Math.PI + 0.05, 6.4, 3.4, '#3d78c4', 'Bierzelt');
+  // the beer garden: long tables, everyone seated, a brass band on a little stage
+  for (const [tx, tz] of [[-8.6, 7.3], [-5.4, 7.3], [6.2, 6.1]]) {
+    for (const seat of beerTable(k, tx, tz, 0)) if (k.rand() < 0.8) people.push({ ...seat, cloth: k.pick(tracht), hat: k.pick(hats), sit: true });
+  }
+  {
+    const bx = -12.2, bz = 1.4;
+    k.cyl(1.4, 1.5, 0.4, 12, bx, 0, bz, '#a87a50');
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      k.cyl(0.05, 0.05, 2.2, 5, bx + Math.cos(a) * 1.3, 0.4, bz + Math.sin(a) * 1.3, '#f4f1ea');
+    }
+    k.cone(1.7, 0.9, 12, bx, 2.6, bz, '#3d78c4');
+    k.cone(0.3, 0.4, 8, bx, 3.4, bz, '#f4f1ea');
+    for (let i = 0; i < 5; i++) {
+      const a = -1.2 + i * 0.6;
+      const px = bx + Math.sin(a) * 0.8, pz = bz + Math.cos(a) * 0.8;
+      people.push({ x: px, z: pz, ry: a, cloth: i % 2 ? '#6b4a30' : '#2f5d3f', hat: '#2f4a3a' });
+      k.cyl(0.07, 0.11, 0.3, 6, px + Math.sin(a) * 0.2, 0.75, pz + Math.cos(a) * 0.2, '#e0b33a', { rx: 0.6 });
+    }
+  }
+  // brewery dray: two horses and a wagon of barrels
+  {
+    const wx = 11.6, wz = 2.4, ry = Math.PI / 2 + 0.2;
+    const at = (lx: number, lz: number) => place(wx, wz, ry, lx, lz);
+    let [px, pz] = at(0, 0);
+    k.box(1.2, 0.35, 2.2, px, 0.45, pz, '#7b5234', { ry });
+    for (const [lx, lz] of [[-0.62, -0.7], [0.62, -0.7], [-0.62, 0.7], [0.62, 0.7]]) {
+      [px, pz] = at(lx, lz);
+      k.cyl(0.32, 0.32, 0.08, 10, px, 0.32, pz, '#3b2a20', { rz: Math.PI / 2, ry });
+    }
+    for (let i = 0; i < 4; i++) {
+      [px, pz] = at(i % 2 ? 0.28 : -0.28, i < 2 ? -0.5 : 0.5);
+      k.cyl(0.26, 0.26, 0.55, 10, px, 0.8, pz, '#a0682f', { rx: Math.PI / 2, ry });
+    }
+    for (const s of [-1, 1]) {
+      [px, pz] = at(s * 0.35, 2.0);
+      k.box(0.36, 0.45, 1.05, px, 0.6, pz, '#4a3224', { ry });
+      for (const [lx, lz] of [[-0.12, -0.4], [0.12, -0.4], [-0.12, 0.4], [0.12, 0.4]]) {
+        const [qx, qz] = at(s * 0.35 + lx, 2.0 + lz);
+        k.box(0.08, 0.6, 0.08, qx, 0, qz, '#3b2a20', { ry });
+      }
+      [px, pz] = at(s * 0.35, 2.6);
+      k.box(0.24, 0.5, 0.3, px, 0.85, pz, '#4a3224', { ry, rx: -0.5 });
+      k.box(0.2, 0.06, 0.05, px, 1.05, pz, '#f4f1ea', { ry });
+    }
+    [px, pz] = at(0, 0.9);
+    people.push({ x: px, z: pz, ry: ry, cloth: '#2b3a55', hat: '#2f4a3a', sit: true });
+  }
+  // strollers: along the front of the tents and through the old town
+  const wiesn = loop([[-9.6, 0.5], [9.0, 0.5], [9.0, 1.0], [-9.6, 1.0]]);
+  const town = loop([[-12, -5.9], [7, -5.9], [7, -5.4], [-12, -5.4]]);
+  for (let i = 0; i < 18; i++) people.push({ x: 0, z: 0, path: wiesn, speed: 0.008 + k.r(0, 0.004), cloth: k.pick(tracht), hat: k.pick(hats) });
+  for (let i = 0; i < 12; i++) people.push({ x: 0, z: 0, path: town, speed: 0.008 + k.r(0, 0.004), cloth: k.pick(tracht), hat: k.pick(hats) });
   // Ruhmeshalle colonnade and the Bavaria
   {
     const x = -15.6, z = 7.6;
@@ -619,7 +798,7 @@ function muenchen(ctx: Ctx): CityBuild {
   }
   // Lebkuchenherz stall
   {
-    const { top } = hut(k, 6.4, 13.2, Math.PI + 0.3, { roof: '#c8402f', wood: '#8a5a32', sign: '#f0b429', w: 2.4 });
+    const { top } = hut(k, 6.4, 13.2, Math.PI + 0.3, { roof: '#c8402f', wood: '#8a5a32', sign: '#a8582c', w: 2.4, text: 'Lebkuchenherzen', signs });
     const h = new THREE.Shape();
     h.moveTo(0, -0.3);
     h.bezierCurveTo(0.45, 0, 0.3, 0.38, 0, 0.18);
@@ -634,7 +813,7 @@ function muenchen(ctx: Ctx): CityBuild {
   // autumn trees around the meadow and the rim
   const autumn = ['#d9822b', '#c4512f', '#e0b33a', '#b8692f', '#9aa04a'];
   const busy = (x: number, z: number) =>
-    inRect(x, z, -10.5, 2, 8.8, 6.8) || inRect(x, z, -6.4, 10.4, 1.4, 15.2) || inRect(x, z, -17, 3.4, -11.8, 11.8) || inRect(x, z, 4.2, 8.6, 14.2, 12.6) || inRect(x, z, -11, 8.4, -5, 14) || inRect(x, z, 4.6, 11.6, 8.4, 14.8) || Math.hypot(x - food.brezel.x, z - food.brezel.z) < 2.6 || clearM(x, z) || z < -2.4;
+    inRect(x, z, -10.5, 2, 8.8, 6.8) || inRect(x, z, -6.4, 10.4, 1.4, 15.2) || inRect(x, z, -17, 3.4, -11.8, 11.8) || inRect(x, z, 4.2, 8.6, 14.2, 12.6) || inRect(x, z, -11, 8.4, -5, 14) || inRect(x, z, 4.6, 11.6, 8.4, 14.8) || Math.hypot(x - food.brezel.pos.x, z - food.brezel.pos.z) < 2.6 || Math.hypot(x + 1.6, z - 8.6) < 2.4 || Math.hypot(x + 12.2, z - 1.4) < 2.4 || Math.hypot(x - 11.6, z - 2.8) < 3 || (z > -0.2 && z < 1.8) || inRect(x, z, -10.5, 6.4, -3.8, 8.4) || inRect(x, z, 4.6, 5.2, 7.8, 7.0) || clearM(x, z) || z < -2.4;
   scatter(k, 34, 5, R - 1.3, (x, z) => !busy(x, z) && Math.hypot(x, z) < R - 1.2 && (Math.hypot(x - 0.5, z - 8.4) > 9 || Math.hypot(x, z) > R - 3.5), 2.0).forEach(([x, z]) => leafTree(k, x, z, k.r(0.8, 1.2), k.pick(autumn)));
   for (const [x, z] of [[-1.6, 2.2], [0.4, 6.2], [-4.2, 8.4], [5.4, 7.2], [9.2, 6.6]]) lampPost(k, x, z, 1.9);
 
@@ -713,13 +892,14 @@ function muenchen(ctx: Ctx): CityBuild {
     return g;
   })();
 
-  pedestal(k, food.brezel.x, food.brezel.z, '#3d78c4');
-
+  const crowd = new People(people, ctx.mats.solid, k.rand);
   const m4 = new THREE.Matrix4();
   return {
     kit: k,
-    dynamic: [wheel, gondolas, carousel],
-    update: (t) => {
+    signs,
+    dynamic: [wheel, gondolas, carousel, crowd.group],
+    update: (t, _dt, near) => {
+      if (near) crowd.update(t);
       const a = t * 0.12;
       wheel.rotation.z = a;
       for (let i = 0; i < 12; i++) {

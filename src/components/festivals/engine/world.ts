@@ -11,14 +11,14 @@ import type { CityId, Country } from '@/content/festivals';
 import { haloPoints, type Bucket } from './kit';
 import { glowMats, haloMat, landMat, makeShared, particles, routeMat, toon, voidMat, waterMat, type Shared } from './materials';
 import { buildGermany, toXZ } from './germany';
-import { CITY_BUILDERS, FOOD_YAW, type CityBuild } from './cities';
+import { CITY_BUILDERS, FOOD_CAM, type CityBuild } from './cities';
+import { setSignFont } from './detail';
 import { PL, R } from './parts';
 import { foodKit } from './foods';
-import { Robot } from './robot';
 
 export type Focus = { kind: 'overview' } | { kind: 'city'; id: CityId } | { kind: 'festival'; id: string } | { kind: 'food'; id: string };
 
-type Anchor = { id: string; kind: 'city' | 'festival' | 'food'; city: CityId; pos: THREE.Vector3; hit: THREE.Vector3; r: number };
+type Anchor = { id: string; kind: 'city' | 'festival' | 'food'; city: CityId; pos: THREE.Vector3; hit: THREE.Vector3; r: number; ry?: number };
 type Cam = { tx: number; ty: number; tz: number; dist: number; yaw: number; pitch: number };
 
 const DAY = {
@@ -66,17 +66,16 @@ export class World {
   private hemi = new THREE.HemisphereLight();
   private sun = new THREE.DirectionalLight();
   private mats: Record<Bucket, THREE.Material>;
+  private foodMat: THREE.Material;
   private haloM: THREE.ShaderMaterial;
   private voidM: THREE.ShaderMaterial;
   private waterM: THREE.ShaderMaterial;
   private routeM: THREE.ShaderMaterial;
   private landLine: { value: THREE.Color };
   private cities = new Map<CityId, { build: CityBuild; origin: THREE.Vector3 }>();
-  private foods = new Map<string, { obj: THREE.Group; base: THREE.Vector3; spin: number }>();
   private anchors: Anchor[] = [];
   private labels = new Map<string, HTMLElement>();
   private labelState = new Map<string, string>();
-  private robot: Robot;
 
   private cur: Cam = { tx: 0, ty: 0, tz: 0, dist: 400, yaw: 0, pitch: 1.0 };
   private from: Cam = { ...this.cur };
@@ -123,6 +122,7 @@ export class World {
     this.canvas = canvas;
     this.country = country;
     this.opts = opts;
+    setSignFont(getComputedStyle(document.body).fontFamily || 'sans-serif');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -148,6 +148,8 @@ export class World {
     // materials
     const glow = glowMats();
     this.mats = { solid: toon(), win: glow.win, lamp: glow.lamp };
+    // food is lit a touch from within so it reads under the stall roofs
+    this.foodMat = toon({ emissive: new THREE.Color('#3a2616') });
     this.haloM = haloMat(this.sh);
     this.voidM = voidMat(this.sh);
     this.waterM = waterMat(this.sh);
@@ -198,7 +200,7 @@ export class World {
       }
       for (const p of build.particles) {
         const pts = particles(p.kind, p.n, p.r, p.h, this.sh, p.palette);
-        pts.position.set(p.x, p.kind === 'smoke' ? 2 : 0, p.z);
+        pts.position.set(p.x, p.kind === 'smoke' ? 1.25 : 0, p.z);
         g.add(pts);
       }
       g.position.copy(origin);
@@ -211,15 +213,22 @@ export class World {
         const pos = p.clone().add(origin);
         this.anchors.push({ id: fid, kind: 'festival', city: meta.id, pos: pos.clone().setY(pos.y + 3.2), hit: pos, r: 4.2 });
       }
-      for (const [fid, p] of Object.entries(build.food)) {
-        const base = p.clone().add(origin);
-        const fk = foodKit(fid);
-        const obj = fk.build(this.mats);
-        obj.position.copy(base).setY(base.y + 0.55);
-        obj.scale.setScalar(1.05);
+      // each food is served on its stall's counter, turned a little towards the customer
+      for (const [fid, f] of Object.entries(build.food)) {
+        const base = f.pos.clone().add(origin);
+        const obj = foodKit(fid).build({ ...this.mats, solid: this.foodMat });
+        obj.position.copy(base);
+        obj.rotation.y = f.ry + 0.4;
+        obj.scale.setScalar(0.42);
+        obj.updateMatrixWorld(true);
         this.scene.add(obj);
-        this.foods.set(fid, { obj, base, spin: Math.random() * 6 });
-        this.anchors.push({ id: fid, kind: 'food', city: meta.id, pos: base.clone().setY(base.y + 3.4), hit: base.clone().setY(base.y + 1.2), r: 2.0 });
+        this.anchors.push({ id: fid, kind: 'food', city: meta.id, pos: base.clone().setY(base.y + 2.1), hit: base.clone().setY(base.y + 0.25), r: 1.1, ry: f.ry });
+      }
+      const sign = build.signs.build((tex) => new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      if (sign) {
+        sign.position.set(0, 0, 0);
+        g.add(sign);
+        sign.updateMatrixWorld(true);
       }
     }
 
@@ -243,10 +252,6 @@ export class World {
       }
     }
 
-    // the robot
-    const robotMat = toon({ vertexColors: false });
-    this.robot = new Robot(robotMat, this.haloM);
-    this.scene.add(this.robot.group);
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
@@ -256,8 +261,6 @@ export class World {
     this.cur = { ...ov, dist: ov.dist * 2.4, pitch: 1.42, yaw: ov.yaw - 0.5 };
     this.from = { ...this.cur };
     this.to = { ...this.cur };
-    const first = this.cities.get(country.cities[0].id)!;
-    this.robot.place(first.origin.clone().setY(PL + 30), 6);
 
     // events
     canvas.addEventListener('pointerdown', this.onDown);
@@ -377,7 +380,7 @@ export class World {
     const a = this.anchors.find((x) => x.id === f.id)!;
     const city = this.cities.get(a.city)!;
     if (f.kind === 'festival') return { tx: a.hit.x, ty: a.hit.y, tz: a.hit.z + 1, dist: narrow ? 44 : 32, yaw: city.build.yaw + 0.25, pitch: 0.7 };
-    return { tx: a.hit.x, ty: a.hit.y + 0.2, tz: a.hit.z, dist: narrow ? 16 : 11.5, yaw: city.build.yaw + FOOD_YAW, pitch: 0.56 };
+    return { tx: a.hit.x, ty: a.hit.y, tz: a.hit.z, dist: narrow ? 6.4 : 4.4, yaw: (a.ry ?? city.build.yaw) + FOOD_CAM, pitch: 0.34 };
   }
 
   /** current camera with the user's orbit applied */
@@ -478,18 +481,10 @@ export class World {
       this.applyNight();
     }
     const cam = this.step(dt);
-    for (const c of this.cities.values()) c.build.update(this.time, dt);
-    // food: slow turn and bob; the focused one turns a little faster and grows
-    for (const [id, f] of this.foods) {
-      const on = this.focus.kind === 'food' && this.focus.id === id;
-      f.spin += dt * (on ? 0.55 : 0.3);
-      f.obj.rotation.y = f.spin;
-      f.obj.position.y = f.base.y + 0.55 + Math.sin(this.time * 1.4 + f.spin) * 0.08;
-      const s = f.obj.scale.x + ((on ? 1.25 : 1.05) - f.obj.scale.x) * (1 - Math.exp(-dt * 4));
-      f.obj.scale.setScalar(s);
+    for (const c of this.cities.values()) {
+      const near = cam.dist < 170 && Math.hypot(cam.tx - c.origin.x, cam.tz - c.origin.z) < 45;
+      c.build.update(this.time, dt, near);
     }
-    this.updateRobot(cam);
-    this.robot.update(this.time, dt, cam.yaw, this.opts.reduced);
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
     if (this.ptr.moved) {
@@ -497,34 +492,6 @@ export class World {
       this.updateHover();
     }
   };
-
-  private updateRobot(cam: Cam) {
-    const f = this.focus;
-    // beside the subject, on the right of the screen
-    const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
-    if (f.kind === 'overview') {
-      const first = this.cities.get(this.country.cities[0].id)!;
-      this.robot.goal.set(first.origin.x + rx * 34, PL + 22, first.origin.z + rz * 34);
-      this.robot.scaleGoal = 8;
-      return;
-    }
-    if (f.kind === 'city') {
-      const c = this.cities.get(f.id)!;
-      const fid = Object.keys(c.build.festival)[0];
-      const a = this.anchors.find((x) => x.id === fid)!;
-      this.robot.goal.set(a.hit.x + rx * 6, a.hit.y + 7, a.hit.z + rz * 6);
-      this.robot.scaleGoal = 2.2;
-      return;
-    }
-    const a = this.anchors.find((x) => x.id === f.id)!;
-    if (f.kind === 'festival') {
-      this.robot.goal.set(a.hit.x + rx * 4.2, a.hit.y + 3.2, a.hit.z + rz * 4.2 + 1.5);
-      this.robot.scaleGoal = 1.1;
-    } else {
-      this.robot.goal.set(a.hit.x + rx * 2.6, a.hit.y + 1.6, a.hit.z + rz * 2.6 + 0.6);
-      this.robot.scaleGoal = 0.62;
-    }
-  }
 
   /** step the pixel ratio down when frames run long, back up when there is headroom */
   private adapt(raw: number) {

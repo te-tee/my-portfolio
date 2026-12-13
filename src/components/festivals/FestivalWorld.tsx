@@ -243,7 +243,7 @@ function FestivalView({ f, go }: { f: Festival; go: (x: Focus) => void }) {
           <p className="slate text-faint">{f.when[lang]}</p>
           <OnNow f={f} />
         </div>
-        <h2 className="display mt-3 text-[clamp(36px,4vw,54px)] text-paper uppercase">{f.name[lang]}</h2>
+        <h2 className="display mt-3 text-[clamp(30px,3.1vw,46px)] break-words text-paper uppercase">{f.name[lang]}</h2>
         {f.local !== f.name[lang] && <p className="slate mt-3 text-accent">“{f.local}”</p>}
         <p className="mt-5 text-[18px] font-semibold leading-snug text-paper text-pretty">{f.tagline[lang]}</p>
       </div>
@@ -276,7 +276,7 @@ function FoodView({ f, go }: { f: Food; go: (x: Focus) => void }) {
     <div className="space-y-7">
       <div>
         <p className="slate text-faint">{t('Signature food', 'Spezialität')}</p>
-        <h2 className="display mt-3 text-[clamp(36px,4vw,54px)] text-paper uppercase">{f.name[lang]}</h2>
+        <h2 className="display mt-3 text-[clamp(30px,3.1vw,46px)] break-words text-paper uppercase">{f.name[lang]}</h2>
         {f.local !== f.name[lang] && <p className="slate mt-3 text-accent">“{f.local}”</p>}
         <p className="mt-5 text-[18px] font-semibold leading-snug text-paper text-pretty">{f.tagline[lang]}</p>
       </div>
@@ -415,6 +415,8 @@ export default function FestivalWorld() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     import('./engine/world')
       .then(async ({ World }) => {
+        // shop signs are painted with the site font, so wait for it
+        await document.fonts?.ready;
         if (disposed || !canvas.current) return;
         w = new World(canvas.current, country, {
           night: document.documentElement.dataset.theme !== 'light',

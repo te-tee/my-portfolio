@@ -149,7 +149,9 @@ export function lampPost(k: Kit, x: number, z: number, h = 1.7, light: C = '#ffd
 }
 
 /** Wooden market hut, counter facing local +z. */
-export function hut(k: Kit, x: number, z: number, ry: number, o: { roof?: C; wood?: C; sign?: C; w?: number } = {}) {
+type SignSink = { add: (text: string, w: number, h: number, x: number, y: number, z: number, ry: number, bg?: string, fg?: string) => void };
+
+export function hut(k: Kit, x: number, z: number, ry: number, o: { roof?: C; wood?: C; sign?: C; w?: number; text?: string; signs?: SignSink } = {}) {
   const w = o.w ?? 2.0, d = 1.4, h = 1.45;
   k.box(w, h, d, x, 0, z, o.wood ?? '#7b5234', { ry });
   let [px, pz] = place(x, z, ry, 0, d / 2 + 0.02);
@@ -158,7 +160,11 @@ export function hut(k: Kit, x: number, z: number, ry: number, o: { roof?: C; woo
   k.box(w, 0.08, 0.35, px, 0.6, pz, '#a87a50', { ry });
   // sign board
   [px, pz] = place(x, z, ry, 0, d / 2 + 0.1);
-  k.box(w * 0.7, 0.22, 0.04, px, h - 0.05, pz, o.sign ?? '#9b2f2b', { ry });
+  k.box(w * 0.86, 0.3, 0.04, px, h - 0.1, pz, o.sign ?? '#9b2f2b', { ry });
+  if (o.text && o.signs) {
+    [px, pz] = place(x, z, ry, 0, d / 2 + 0.13);
+    o.signs.add(o.text, w * 0.82, 0.26, px, h + 0.05, pz, ry, (o.sign as string) ?? '#9b2f2b', '#fbf3df');
+  }
   k.gable(w + 0.35, d + 0.5, 0.75, x, h, z, o.roof ?? '#f1f5f7', ry, 0.05);
   return { top: new THREE.Vector3(x, h + 0.75, z) };
 }
