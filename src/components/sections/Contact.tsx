@@ -8,6 +8,7 @@ import { Button, MaskText, Reveal, SwapIcon } from '@/components/ui';
 import { useUI } from '@/components/UIProvider';
 
 import Icon from '@/components/Icon';
+import ModelCard from '@/components/ModelCard';
 
 function LocalTime() {
   const [now, setNow] = useState<string | null>(null);
@@ -28,7 +29,8 @@ export default function Contact() {
   const { t, lang } = useLang();
   return (
     <section id="contact" className="flip relative mt-40 rounded-t-[2rem] md:mt-56 md:rounded-t-[3rem]">
-      <div className="mx-auto max-w-[1400px] px-5 pt-28 pb-20 md:px-10 md:pt-40">
+      <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-16 px-5 pt-28 pb-20 md:px-10 md:pt-40 lg:grid-cols-[1fr_auto] lg:gap-20">
+      <div>
       <MaskText
         key={lang}
         text={t('Let’s build something that proves itself.', 'Bauen wir etwas, das sich selbst beweist.')}
@@ -78,6 +80,11 @@ export default function Contact() {
           </div>
         </dl>
       </Reveal>
+      </div>
+      {/* the model card hangs beside the copy on desktop, below it on phones */}
+      <div className="lg:pt-6">
+        <ModelCard />
+      </div>
       </div>
     </section>
   );

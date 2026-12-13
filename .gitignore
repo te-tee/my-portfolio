@@ -35,3 +35,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# raw photos: kept locally, never pushed (only edited results go in public/)
+/private-images/
