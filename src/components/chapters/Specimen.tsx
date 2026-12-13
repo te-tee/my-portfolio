@@ -166,7 +166,7 @@ const umbra: Draw = (c) => {
 const electsg: Draw = (c) => {
   const { g, w, h, t, acc } = c;
   const cx = w * 0.5, cy = h * 0.52, R = Math.min(w, h) * 0.3;
-  const n = 11;
+  const n = 8;
   const pts = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + t * 0.06;
     return [cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.82] as const;
@@ -208,7 +208,7 @@ const electsg: Draw = (c) => {
   g.fillText('key image', cx + 22, cy + 4);
   if (c.mx >= 0) {
     g.fillStyle = rgba(acc, 0.9);
-    g.fillText('still one of 11', c.mx + 14, c.my - 12);
+    g.fillText('still one of 8', c.mx + 14, c.my - 12);
   }
 };
 

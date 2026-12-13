@@ -57,7 +57,7 @@ export default function Chapter({ c, p, index, total }: { c: ChapterT; p: Projec
       {/* the case in brief */}
       <div className="relative px-5 pb-16 md:px-10 md:pb-20">
         <div className="mx-auto grid max-w-[1400px] gap-12 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <Reveal>
               <p className="font-serif text-[clamp(1.7rem,2.6vw,2.4rem)] leading-[1.15] text-balance">“{p.hook}”</p>
               <p className="mt-6 leading-relaxed text-muted">{p.summary}</p>
@@ -94,7 +94,7 @@ export default function Chapter({ c, p, index, total }: { c: ChapterT; p: Projec
             </Reveal>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <Reveal from="scale" className="lg:sticky lg:top-24">
               {p.demoHint && <p className="mb-4 font-mono text-[11.5px] text-muted">{p.demoHint}</p>}
               {p.demo && <Demo name={p.demo} />}

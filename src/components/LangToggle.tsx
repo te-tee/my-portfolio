@@ -44,7 +44,7 @@ export default function LangToggle() {
             lang={o.id}
             onClick={() => setLang(o.id)}
             aria-pressed={active}
-            aria-label={o.name}
+            aria-label={`${o.label} · ${o.name}`}
             className={cx(
               'press relative grid h-full place-items-center overflow-hidden rounded-full font-mono text-[11px] font-medium tracking-wide',
               active ? 'text-ink' : 'text-muted hover:text-paper',

@@ -6,13 +6,11 @@
  */
 import { cx } from '@/lib/utils';
 
-export default function Ink({ children, className, as: Tag = 'span' }: { children: React.ReactNode; className?: string; as?: 'span' | 'p' | 'div' }) {
+export default function Ink({ children, className, as: Tag = 'span' }: { children: string; className?: string; as?: 'span' | 'p' | 'div' }) {
+  // the lit copy is a ::after with content: attr(data-text), so assistive tech and contrast checkers see the text once
   return (
-    <Tag data-ink className={cx('ink', className)}>
+    <Tag data-ink data-text={children} className={cx('ink ink-text', className)}>
       <span className="ink-base">{children}</span>
-      <span aria-hidden className="ink-lit">
-        {children}
-      </span>
     </Tag>
   );
 }

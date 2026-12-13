@@ -1,14 +1,11 @@
 # Ideas
 
-- **"Train it yourself" mode in the hero**: a small toggle that switches the learner between plain gradient descent, momentum and Adam on the same landscape, with their trails side by side.
-  Why: turns the signature visual into a 5-second ML lesson that interviewers remember. Effort: S
-- **Demo videos inline on case studies** (once the unlisted YouTube links exist): poster frame plus click-to-play, already supported via `video:` in `src/content/projects.ts`.
-  Why: judges and recruiters who won't install anything still see each product working. Effort: S
-- **German CV (Lebenslauf) PDF behind the DE toggle**: when the site is in German, the CV buttons serve a German, tabular Lebenslauf instead of the English PDF.
-  Why: German HR expects a German Lebenslauf. It matches the toggle end to end, and recruiters notice that kind of detail. Effort: M
-- **Auto-suggest German for German browsers**: if `navigator.language` starts with `de` and no choice is stored, show a small one-time "Auf Deutsch ansehen?" chip (English stays the default).
-  Why: German recruiters find the translation without hunting for the toggle, and nothing switches without their consent. Effort: S
-- **Soft landing note when a learner lands**: when sound is on, play a quiet piano note on each landing and a lower one when a learner converges, pitched by its final loss.
-  Why: ties the Satie soundtrack to the visual, so the hero feels like one composed piece. Effort: S
-- **Terrain made from real project data**: shape the landscape from an actual loss curve or an HPO search surface from one of the projects (e.g. the HPO demo), labelled "this is real".
-  Why: the hero stops being decoration and becomes evidence, which is the site's whole thesis. Effort: M
+- **Your own lantern count, shared**: a tiny counter of lanterns released by all visitors (needs a backend, so only if a free static-friendly option fits).
+  Why: makes the lake feel inhabited. Effort: M
+- **German CV (Lebenslauf) PDF behind the DE toggle**: when the site is in German, the CV buttons serve a German, tabular Lebenslauf.
+  Why: German HR expects one. Effort: M
+- **Auto-suggest German for German browsers**: a one-time "Auf Deutsch ansehen?" chip if `navigator.language` starts with `de`.
+  Why: German recruiters find the translation without hunting for the toggle. Effort: S
+- **Specimens from real data**: draw Telltale's specimen from a real comma2k19 trace and HPO's from the reimplemented experiment, labelled "this is real".
+  Why: the illustrations become evidence, which is the site's thesis. Effort: M
+- **Demo videos inline on case studies** once the unlisted YouTube links exist (`video:` in `src/content/projects.ts`). Effort: S

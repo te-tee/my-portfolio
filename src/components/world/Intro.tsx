@@ -9,7 +9,7 @@
 import { useEffect } from 'react';
 import { useLang } from '@/lib/i18n';
 
-export const INTRO_MS = 2900;
+export const INTRO_MS = 2500;
 
 export default function Intro() {
   const { t } = useLang();

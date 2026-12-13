@@ -62,7 +62,7 @@
   --line-2: rgb(60 30 20 / 0.2);
   --paper: #22140f;
   --muted: #6a5247;
-  --faint: #846a5d;
+  --faint: #6c5244;
   --accent: #b4430f;
   --on-accent: #fff6ec;
   --ember: #c2410c;
@@ -375,7 +375,11 @@ span.ink {
 .ink-base {
   opacity: 0.62;
 }
-.ink-lit {
+.ink-text::after {
+  content: attr(data-text);
+}
+.ink-lit,
+.ink-text::after {
   position: absolute;
   inset: 0;
   color: var(--accent);
@@ -387,7 +391,8 @@ span.ink {
 [data-lights='on'] .ink-base {
   opacity: 0;
 }
-[data-lights='on'] .ink-lit {
+[data-lights='on'] .ink-lit,
+[data-lights='on'] .ink-text::after {
   -webkit-mask-image: none;
   mask-image: none;
   text-shadow: none;
@@ -446,7 +451,7 @@ html.intro body {
 }
 @keyframes line-in {
   from {
-    opacity: 0;
+    opacity: 0.02; /* not 0: still counts as painted, so the line is the first contentful thing */
     filter: blur(10px);
     letter-spacing: 0.06em;
   }
@@ -462,7 +467,7 @@ html.intro body {
   --d: 0s;
 }
 html.intro {
-  --d: 2.5s;
+  --d: 2.1s;
 }
 .rise {
   animation: rise 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -470,7 +475,7 @@ html.intro {
 }
 @keyframes rise {
   from {
-    opacity: 0;
+    opacity: 0.02;
     transform: translateY(0.6em);
     filter: blur(8px);
   }

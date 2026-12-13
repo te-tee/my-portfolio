@@ -24,8 +24,10 @@ export default function Prologue() {
         <div className="grid gap-14 md:grid-cols-12 md:gap-10">
           <Reveal className="md:col-span-4">
             <figure data-ink className="ink portrait relative mx-auto aspect-square w-[min(78vw,360px)] md:mx-0">
-              <img src={asset(profile.photo)} alt={t('Portrait of Phyo Wai Lin', 'Porträt von Phyo Wai Lin')} className="ink-base portrait-dim h-full w-full rounded-full object-cover" />
-              <img src={asset(profile.photo)} alt="" aria-hidden className="ink-lit portrait-lit h-full w-full rounded-full object-cover" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export, 720px source */}
+              <img loading="lazy" src={asset(profile.photo)} alt={t('Portrait of Phyo Wai Lin', 'Porträt von Phyo Wai Lin')} className="ink-base portrait-dim h-full w-full rounded-full object-cover" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img loading="lazy" src={asset(profile.photo)} alt="" aria-hidden className="ink-lit portrait-lit h-full w-full rounded-full object-cover" />
               <span aria-hidden className="pointer-events-none absolute -inset-6 rounded-full border border-line" />
               <span aria-hidden className="pointer-events-none absolute -inset-14 rounded-full border border-line/60" />
               <figcaption className="absolute -bottom-12 left-0 font-mono text-[11px] text-faint md:left-auto md:right-0">

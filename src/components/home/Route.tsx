@@ -163,7 +163,10 @@ export default function Route() {
         g.beginPath();
         g.arc(q[0], q[1], 3, 0, 6.283);
         g.fill();
-        g.fillText(pl.name[lang].toUpperCase(), q[0] + 9, q[1] + 4);
+        const label = pl.name[lang].toUpperCase();
+        const tw = g.measureText(label).width;
+        // flip the label to the left of the dot when it would run off the canvas
+        g.fillText(label, q[0] + 9 + tw > w - 6 ? q[0] - 9 - tw : q[0] + 9, q[1] + 4);
       });
       // the lantern, lifted during flight
       const flying = s.from !== s.to ? Math.sin(Math.PI * ease(s.k)) : 0;
@@ -261,7 +264,7 @@ export default function Route() {
       </ol>
 
       <div ref={wrap} aria-hidden className="relative h-[420vh]">
-        <div className="sticky top-0 grid h-[100svh] grid-rows-[48%_52%] overflow-hidden md:grid-cols-[1.1fr_1fr] md:grid-rows-1">
+        <div className="sticky top-0 grid h-[100svh] grid-rows-[40%_60%] overflow-hidden md:grid-cols-[1.1fr_1fr] md:grid-rows-1">
           <div className="relative">
             <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
           </div>
@@ -277,7 +280,7 @@ export default function Route() {
                 <p className="font-mono text-[11px] tracking-[0.18em] text-faint uppercase">
                   {flying ? t('in flight', 'im Flug') : `${t('stop', 'Station')} ${here + 1} / 3`} · {pl.lat.toFixed(2)}°N {pl.lon.toFixed(2)}°E
                 </p>
-                <h3 className="mt-3 font-serif text-[clamp(2.8rem,6vw,5.6rem)] leading-none">
+                <h3 className="mt-3 font-serif text-[clamp(2.4rem,6vw,5.6rem)] leading-none">
                   {flying ? (
                     <>
                       {places[stage.from].name[lang]} <span className="text-accent">→</span> <em>{places[stage.to].name[lang]}</em>
@@ -292,14 +295,14 @@ export default function Route() {
                   </p>
                 )}
                 {!flying && local.length > 0 && (
-                  <ol className="mt-8 space-y-5">
+                  <ol className="mt-5 space-y-3 md:mt-8 md:space-y-5">
                     {local.map((it, k) => (
                       <li key={it.i} className={cx('border-l pl-5 transition-all duration-700', k <= activeIdx ? 'border-accent opacity-100' : 'border-line opacity-35')}>
                         <p className="font-mono text-[11px] text-faint">
                           {it.when} · <span className={it.kind === 'award' ? 'text-care' : it.kind === 'research' ? 'text-violet' : 'text-accent'}>{t({ edu: 'Education', award: 'Award', research: 'Research' }[it.kind], { edu: 'Studium', award: 'Auszeichnung', research: 'Forschung' }[it.kind])}</span>
                         </p>
-                        <p className="mt-1 text-lg leading-snug font-medium">{it.title}</p>
-                        <p className="text-sm text-muted">
+                        <p className="mt-1 text-[15px] leading-snug font-medium md:text-lg">{it.title}</p>
+                        <p className="text-[13px] text-muted md:text-sm">
                           {it.org}
                           {it.highlight && <span className="ml-2 font-mono text-[12px] text-accent">{it.highlight}</span>}
                         </p>

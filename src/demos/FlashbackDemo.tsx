@@ -56,7 +56,7 @@ export default function FlashbackDemo() {
   const { t } = useLang();
   return (
     <div>
-      <div className="mb-2.5 flex gap-2" role="tablist" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
+      <div className="mb-2.5 flex gap-2" role="group" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
         <DemoButton active={tab === 'time'} onClick={() => setTab('time')}>
           <Icon name="rewind" size={13} /> {t('Time machine', 'Zeitmaschine')}
         </DemoButton>

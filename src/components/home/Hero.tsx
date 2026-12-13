@@ -144,7 +144,7 @@ export default function Hero() {
             type="button"
             onClick={toggleMusic}
             aria-pressed={music}
-            aria-label={music ? t('Pause music', 'Musik pausieren') : t('Play soft piano: Satie, Gymnopédie No. 1', 'Leise Klaviermusik: Satie, Gymnopédie Nr. 1')}
+            aria-label={music ? t('Sound: pause the music', 'Ton: Musik pausieren') : t('Sound: play soft piano, Satie, Gymnopédie No. 1', 'Ton: leise Klaviermusik, Satie, Gymnopédie Nr. 1')}
             className="press flex h-9 items-center gap-2 rounded-full border border-line-2 bg-ink/40 px-3.5 text-xs text-muted backdrop-blur-md hover:border-accent/50 hover:text-paper"
           >
             {music ? <Bars className="text-accent" /> : <span aria-hidden>♪</span>}

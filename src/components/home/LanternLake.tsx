@@ -240,6 +240,12 @@ const LanternLake = forwardRef<LakeHandle, { fade?: React.RefObject<number>; onR
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const small = window.innerWidth < 768;
+    // Without a GPU (software rasteriser) or on low-end devices: fewer pixels, fewer frames.
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+    const software = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+    const lowEnd = software || (navigator.hardwareConcurrency || 8) <= 4;
+    const frameGap = software ? 66 : lowEnd || small ? 33 : 0;
 
     // geometry
     const tri = gl.createBuffer();
@@ -309,7 +315,7 @@ const LanternLake = forwardRef<LakeHandle, { fade?: React.RefObject<number>; onR
 
     const resize = () => {
       const r = c.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5);
+      dpr = software ? 0.5 : Math.min(window.devicePixelRatio || 1, lowEnd ? 1 : small ? 1.25 : 1.5);
       W = r.width;
       H = r.height;
       S = Math.max(0.7, Math.min(1.4, Math.min(W, H * 1.6) / 1100));
@@ -442,22 +448,39 @@ const LanternLake = forwardRef<LakeHandle, { fade?: React.RefObject<number>; onR
 
     // run only while visible
     let raf = 0, visible = true;
+    let started = false;
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
-      if (visible && !raf && !reduced) raf = requestAnimationFrame(loop);
+      if (visible && !raf && !reduced && started) raf = requestAnimationFrame(loop);
+      started = true;
     });
     io.observe(c);
+    let lastDraw = 0;
     function loop(now: number) {
       raf = 0;
       if (!visible) return;
-      if (!document.hidden) frame(now);
+      if (!document.hidden && now - lastDraw >= frameGap) {
+        lastDraw = now;
+        frame(now);
+      }
       raf = requestAnimationFrame(loop);
     }
-    if (reduced) frame(performance.now());
-    else raf = requestAnimationFrame(loop);
+    // first frame right away (it is the hero's backdrop), the animation once the page has settled
+    frame(performance.now());
+    let idle = 0;
+    if (!reduced) {
+      const start = () => {
+        if (!raf && visible) raf = requestAnimationFrame(loop);
+      };
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      idle = ric ? ric(start, { timeout: 1200 }) : window.setTimeout(start, 300);
+    }
 
     return () => {
       cancelAnimationFrame(raf);
+      const cic = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+      if (cic) cic(idle);
+      else window.clearTimeout(idle);
       io.disconnect();
       ro.disconnect();
       host.removeEventListener('pointermove', onMove);

@@ -158,7 +158,7 @@ export default function ElectDemo() {
             </div>
             <div className="rounded-lg border border-line bg-ink/40 p-3">
               <div className="text-faint">{t('verifier: who signed?', 'Prüfstelle: Wer hat signiert?')}</div>
-              <div className="mt-2 flex h-6 items-end gap-0.5" aria-label={t('Every ring member is equally likely: 12.5%', 'Jedes Ringmitglied ist gleich wahrscheinlich: 12,5 %')}>
+              <div className="mt-2 flex h-6 items-end gap-0.5" role="img" aria-label={t('Every ring member is equally likely: 12.5%', 'Jedes Ringmitglied ist gleich wahrscheinlich: 12,5 %')}>
                 {keys.map((k) => (
                   <span key={k.pub} className="w-full rounded-sm bg-violet/60" style={{ height: '50%' }} />
                 ))}

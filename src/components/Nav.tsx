@@ -144,7 +144,7 @@ export default function Nav() {
         <div className="flex items-center gap-1.5 sm:gap-2">
           <LangToggle />
           <Magnetic>
-          <button type="button" onClick={openRecruiter} aria-label={t('30-second version', '30-Sekunden-Version')} className="press group flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-xs text-paper hover:border-accent/60 hover:bg-accent-soft md:h-[30px]">
+          <button type="button" onClick={openRecruiter} aria-label={`30\u202fs · ${t('30-second version', '30-Sekunden-Version')}`} className="press group flex h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-xs text-paper hover:border-accent/60 hover:bg-accent-soft md:h-[30px]">
             <Icon name="bolt" size={13} className="flicker text-accent" /> {'30\u202fs' /* narrow no-break space: same in EN and DE */}
           </button>
           </Magnetic>
