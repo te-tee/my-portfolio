@@ -17,7 +17,7 @@ export default function SmoothScroll() {
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return;
-    const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.95, smoothWheel: true, syncTouch: false });
+    const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.95, smoothWheel: true, syncTouch: false, allowNestedScroll: true });
     window.__lenis = lenis;
     let raf = 0;
     const loop = (t: number) => {

@@ -16,7 +16,6 @@ import { cx } from '@/lib/utils';
 
 const SCENES = [
   { id: 'work', en: 'Projects', de: 'Projekte' },
-  { id: 'recognition', en: 'Recognition', de: 'Anerkennung' },
   { id: 'journey', en: 'Journey', de: 'Werdegang' },
   { id: 'skills', en: 'Skills', de: 'Skills' },
   { id: 'contact', en: 'Contact', de: 'Kontakt' },

@@ -447,3 +447,17 @@ html.cut .curtain-bar { transform: scaleY(1); }
   letter-spacing: 0.14em;
   color: var(--accent);
 }
+
+/* journey: achievements pulse on the map */
+.jr-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jr-pulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+@keyframes jr-pulse {
+  0% { transform: scale(0.4); opacity: 0.9; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jr-pulse { animation: none; opacity: 0.5; }
+}

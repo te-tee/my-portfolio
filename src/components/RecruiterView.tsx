@@ -13,7 +13,7 @@ import Icon from './Icon';
 const HIGHLIGHTS = {
   en: [
     { k: 'Education', v: 'MSc Data Analytics (Hildesheim, ongoing) · BSc Cyber Security, Distinction, WAM 84.88' },
-    { k: 'Recognition', v: 'Lower Saxony State Scholarship · 3rd place Smart City Hackathon 2026 · Dean’s Merit Award' },
+    { k: 'Achievements', v: 'Lower Saxony State Scholarship · 3rd place Smart City Hackathon 2026 · Dean’s Merit Award' },
     { k: 'Strengths', v: 'Explainable ML, anomaly detection, applied cryptography, shipping full products end to end' },
   ],
   de: [
@@ -46,7 +46,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[75] overflow-y-auto bg-ink/80 backdrop-blur-md"
+          data-lenis-prevent className="fixed inset-0 z-[75] overflow-y-auto bg-ink/80 backdrop-blur-md"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

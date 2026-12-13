@@ -6,25 +6,7 @@ export type Bi = { en: string; de: string };
 /** Season One running order (slugs from projects.ts). */
 export const season = ['telltale', 'flashback', 'umbra', 'electsg', 'procurement', 'hpo'] as const;
 
-/** Festival-style laurels, real awards only. */
-export const laurels: { title: Bi; by: Bi; year: string }[] = [
-  { title: { en: '3rd Place', de: '3. Platz' }, by: { en: 'Smart City Future Hackathon', de: 'Smart City Future Hackathon' }, year: '2026' },
-  { title: { en: 'State Scholarship', de: 'Landesstipendium' }, by: { en: 'Lower Saxony · MWK', de: 'Niedersachsen · MWK' }, year: '2026' },
-  { title: { en: 'Dean’s Merit Award', de: 'Dean’s Merit Award' }, by: { en: 'University of Wollongong', de: 'University of Wollongong' }, year: '2024' },
-  { title: { en: 'Distinction', de: 'Mit Auszeichnung' }, by: { en: 'BSc Cyber Security · WAM 84.88', de: 'BSc Cyber Security · WAM 84,88' }, year: '2024' },
-  { title: { en: 'Distinction', de: 'Mit Auszeichnung' }, by: { en: 'Capstone · ElectSG · 80/100', de: 'Abschlussprojekt · ElectSG · 80/100' }, year: '2024' },
-  { title: { en: 'Commendation', de: 'Belobigung' }, by: { en: 'Singapore Institute of Management', de: 'Singapore Institute of Management' }, year: '2022' },
-];
-
-/** Pull quotes: each is a metric from projects.ts with its source. */
-export const quotes: { slug: string; metric: number }[] = [
-  { slug: 'telltale', metric: 1 },
-  { slug: 'flashback', metric: 0 },
-  { slug: 'umbra', metric: 0 },
-  { slug: 'hpo', metric: 0 },
-];
-
-/** Previously on: clips on an editor timeline. Dates as decimal years. */
+/** Journey milestones. Dates as decimal years. */
 export type Clip = {
   track: 'edu' | 'work' | 'award';
   start: number;
