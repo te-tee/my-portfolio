@@ -56,7 +56,7 @@ export default function FlashbackDemo() {
   const { t } = useLang();
   return (
     <div>
-      <div className="mb-2.5 flex gap-2" role="tablist" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
+      <div className="mb-2.5 flex gap-2" role="group" aria-label={t('Flashback demo mode', 'Flashback-Demomodus')}>
         <DemoButton active={tab === 'time'} onClick={() => setTab('time')}>
           <Icon name="rewind" size={13} /> {t('Time machine', 'Zeitmaschine')}
         </DemoButton>
@@ -84,7 +84,7 @@ const FindingsList = memo(function FindingsList({ open }: { open: Finding[] }) {
   const de = lang === 'de';
   return (
     // Fixed height, newest first: the card never grows as findings pile up (needed for the stacked cards).
-    <ul className="h-[164px] min-w-0 space-y-1.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]" aria-label={t('Open findings', 'Offene Befunde')}>
+    <ul data-lenis-prevent className="h-[164px] min-w-0 space-y-1.5 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]" aria-label={t('Open findings', 'Offene Befunde')}>
       <AnimatePresence initial={false}>
         {open.length === 0 && (
           <motion.li key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm text-faint">

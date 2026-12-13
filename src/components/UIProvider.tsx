@@ -2,16 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import CommandPalette from './CommandPalette';
 import RecruiterView from './RecruiterView';
-import SoundDock from './SoundDock';
 import { profile } from '@/content/site';
-import Icon from './Icon';
 import { useLang } from '@/lib/i18n';
 import { installSmoothAnchors } from '@/lib/scroll';
 
 type UI = {
-  openPalette: () => void;
   openRecruiter: () => void;
   copyEmail: () => void;
   toast: (msg: string) => void;
@@ -25,7 +21,6 @@ export const useUI = () => {
 };
 
 export default function UIProvider({ children }: { children: React.ReactNode }) {
-  const [palette, setPalette] = useState(false);
   const [recruiter, setRecruiter] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const { t } = useLang();
@@ -44,59 +39,39 @@ export default function UIProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setRecruiter(false);
-        setPalette((p) => !p);
-      }
-      if (e.key === 'Escape') {
-        setPalette(false);
-        setRecruiter(false);
-      }
+      if (e.key === 'Escape') setRecruiter(false);
     };
     window.addEventListener('keydown', onKey);
-    const uninstallAnchors = installSmoothAnchors();
-    // A note for the engineers who open devtools.
-    console.log(
-      '%cHi, fellow engineer.%c\nEvery number on this site links to its evidence. Source: https://github.com/te-tee/my-portfolio',
-      'font: 600 14px ui-monospace; color: #7d8bff',
-      'font: 12px ui-monospace; color: #9a978f',
-    );
+    const off = installSmoothAnchors();
+    console.log('%cPhyo Wai Lin · portfolio%c\nEvery number on this site links to its evidence. Source: https://github.com/te-tee/my-portfolio', 'font: 700 13px ui-monospace; color: #ffad42', 'font: 12px ui-monospace; color: #86918f');
     return () => {
       window.removeEventListener('keydown', onKey);
-      uninstallAnchors();
+      off();
     };
   }, []);
 
-  const value = useMemo<UI>(
-    () => ({
-      openPalette: () => setPalette(true),
-      openRecruiter: () => {
-        setPalette(false);
-        setRecruiter(true);
-      },
-      copyEmail,
-      toast,
-    }),
-    [copyEmail, toast],
-  );
+  useEffect(() => {
+    // pause smooth scrolling while the overlay is open
+    if (recruiter) window.__lenis?.stop();
+    else window.__lenis?.start();
+  }, [recruiter]);
+
+  const value = useMemo<UI>(() => ({ openRecruiter: () => setRecruiter(true), copyEmail, toast }), [copyEmail, toast]);
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <RecruiterView open={recruiter} onClose={() => setRecruiter(false)} />
-      <SoundDock />
       <AnimatePresence>
         {msg && (
           <motion.div
             role="status"
-            initial={{ opacity: 0, y: 20, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="fixed bottom-6 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 rounded-full border border-proof/30 bg-panel px-4 py-2 font-mono text-xs text-proof shadow-2xl"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            className="slate fixed bottom-6 left-1/2 z-[80] -translate-x-1/2 rounded-full bg-paper px-4 py-2 text-ink"
           >
-            <Icon name="check" size={14} /> {msg}
+            {msg}
           </motion.div>
         )}
       </AnimatePresence>

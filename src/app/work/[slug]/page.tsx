@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { featured, getProject } from '@/content/projects';
-import CaseStudy from '@/components/CaseStudy';
+import Episode from '@/components/film/Episode';
 
 export const dynamicParams = false;
 
@@ -19,5 +19,5 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const p = getProject((await params).slug);
   if (!p || !p.featured) notFound();
-  return <CaseStudy slug={p.slug} />;
+  return <Episode slug={p.slug} />;
 }
