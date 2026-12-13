@@ -178,8 +178,9 @@ void main(){
   }
   al*=1.-uBotHide;
 
-  vCol=vec4(col,uLight>.5 ? clamp(al*.8,0.,1.) : clamp(al,0.,1.6));
-  gl_PointSize=max(size,1.);
+  // light: no glow to lean on, so points are a little larger and fully opaque ink
+  vCol=vec4(col,uLight>.5 ? clamp(al*1.35,0.,1.) : clamp(al,0.,1.6));
+  gl_PointSize=max(size*(1.+uLight*.18*(1.-r)),1.);
   gl_Position=vec4((p/uRes*2.-1.)*vec2(1.,-1.),0.,1.);
 }`;
 

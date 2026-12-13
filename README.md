@@ -25,6 +25,7 @@ A portfolio for a machine-learning and security engineer, designed to feel cinem
 ## Look and motion
 - **Living background:** a slow, domain-warped fog with drifting dust and a soft light that follows the pointer; its colour and light move with each section. One low-resolution WebGL2 pass at ~30 fps.
 - **Grade:** two themes, switched from the icon at the top right (the new theme floods out from it). Dark: cold steel-teal blacks with one warm amber accent. Light: warm paper, near-black ink and a deeper amber that keeps AA contrast. Every canvas and shader (intro points, background fog, robot, map, contact portrait) has its own light colours; the intro's points glow additively on dark and read like ink on light.
+- **Music:** an equalizer button at the top right plays Satie's Gymnopédie No. 1 (Robin Alciatore, public domain via Musopen). It never autoplays, fades in and out, and pauses while the tab is hidden.
 - **Type:** Mona Sans, heavy and expanded for display, never thin, no italics. Geist Mono for labels.
 - **Motion:** Lenis smooth scroll; headings rise word by word; numbers roll; skills stagger in; project art has scroll parallax; the cursor opens into a ring over anything clickable and a labelled disc over cards and the name.
 - **Transitions:** every link that leaves a page closes a two-bar shutter and opens it on the next page, including nav links from a project page back to a home section. Switching language closes the same shutter while the language name rolls from *English* to *Deutsch*.

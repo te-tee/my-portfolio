@@ -2,7 +2,7 @@
 
 /**
  * Header: the name, the current section with a reading-progress line, the section links, EN/DE and
- * the light/dark switch. Mobile: a full-screen sheet. Links to another page go through the shutter cut (Curtain).
+ * the music and light/dark switches. Mobile: a full-screen sheet. Links to another page go through the shutter cut (Curtain).
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -14,6 +14,7 @@ import { usePageProgress } from '@/lib/clock';
 import { smoothScrollTo } from '@/lib/scroll';
 import { cx } from '@/lib/utils';
 import { toggleTheme, useTheme } from '@/lib/theme';
+import { toggleMusic, useMusic } from '@/lib/sound';
 import Icon from '@/components/Icon';
 
 const SCENES = [
@@ -38,6 +39,28 @@ function LangSwitch() {
         </span>
       ))}
     </div>
+  );
+}
+
+/** Background piano on/off: four bars that dance while it plays. Never autoplays. */
+function MusicToggle() {
+  const { t } = useLang();
+  const on = useMusic();
+  return (
+    <button
+      type="button"
+      onClick={toggleMusic}
+      aria-pressed={on}
+      aria-label={on ? t('Pause music: Satie, Gymnopédie No. 1', 'Musik pausieren: Satie, Gymnopédie Nr. 1') : t('Play music: Satie, Gymnopédie No. 1', 'Musik abspielen: Satie, Gymnopédie Nr. 1')}
+      title={on ? t('Pause music', 'Musik pausieren') : t('Play music', 'Musik abspielen')}
+      className={cx('grid size-9 place-items-center rounded-full border transition-[border-color,color,transform] hover:scale-[1.06]', on ? 'border-accent text-accent' : 'border-line-2 text-paper hover:border-paper')}
+    >
+      <span aria-hidden data-on={on ? '1' : '0'} className="eq flex h-3.5 items-end gap-[2.5px]">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className="eq-bar w-[2.5px] rounded-full bg-current" style={{ animationDelay: `${i * -0.27}s` }} />
+        ))}
+      </span>
+    </button>
   );
 }
 
@@ -160,11 +183,17 @@ export default function Nav() {
             ))}
           </ul>
           <LangSwitch />
-          <ThemeToggle />
+          <div className="flex items-center gap-2.5">
+            <MusicToggle />
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="flex items-center gap-4 justify-self-end md:hidden">
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <MusicToggle />
+          <ThemeToggle />
+        </div>
         <button
           type="button"
           onClick={() => setMenu((m) => !m)}

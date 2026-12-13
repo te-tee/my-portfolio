@@ -36,8 +36,8 @@ type Stop = {
 const STOPS: Stop[] = [
   { id: 'mm', name: { en: 'Yangon', de: 'Yangon' }, country: { en: 'Myanmar', de: 'Myanmar' }, years: '', line: { en: 'Where it starts. Burmese is my first language.', de: 'Hier beginnt alles. Birmanisch ist meine Muttersprache.' }, p: at(96.16, 16.84), a: 0, b: 0.12 },
   { id: 'sg', name: { en: 'Singapore', de: 'Singapur' }, country: null, years: '2021 – 2024', line: { en: 'A diploma, a Cyber Security degree with Distinction, and the first team projects.', de: 'Ein Diplom, ein Cyber-Security-Abschluss mit Auszeichnung und die ersten Teamprojekte.' }, p: at(103.82, 1.35), a: 0.16, b: 0.47 },
-  { id: 'th', name: { en: 'Bangkok', de: 'Bangkok' }, country: { en: 'Thailand', de: 'Thailand' }, years: '2025', line: { en: 'A year in Bangkok, preparing the move to a master’s in Germany.', de: 'Ein Jahr in Bangkok, als Vorbereitung auf den Master in Deutschland.' }, p: at(100.5, 13.75), a: 0.52, b: 0.59 },
-  { id: 'de', name: { en: 'Hildesheim', de: 'Hildesheim' }, country: { en: 'Germany', de: 'Deutschland' }, years: '2026 – ', line: { en: 'MSc Data Analytics, research, hackathons and shipped products.', de: 'M.Sc. Data Analytics, Forschung, Hackathons und fertige Produkte.' }, p: at(9.95, 52.15), a: 0.68, b: 1 },
+  { id: 'th', name: { en: 'Bangkok', de: 'Bangkok' }, country: { en: 'Thailand', de: 'Thailand' }, years: '2025', line: { en: 'A year in Bangkok, preparing the move to a master’s in Germany.', de: 'Ein Jahr in Bangkok, als Vorbereitung auf den Master in Deutschland.' }, p: at(100.5, 13.75), a: 0.53, b: 0.6 },
+  { id: 'de', name: { en: 'Hildesheim', de: 'Hildesheim' }, country: { en: 'Germany', de: 'Deutschland' }, years: '2026 – ', line: { en: 'MSc Data Analytics, research, hackathons and shipped products.', de: 'M.Sc. Data Analytics, Forschung, Hackathons und fertige Produkte.' }, p: at(9.95, 52.15), a: 0.74, b: 1 },
 ];
 /** each country gets its own colour on the map and in the rail (per theme, in globals.css) */
 const TINT: Record<Stop['id'], string> = { mm: 'var(--t-mm)', sg: 'var(--t-sg)', th: 'var(--t-th)', de: 'var(--t-de)' };
@@ -54,10 +54,10 @@ const CAM: [number, number, number, number][] = [
   [0.08, MM.x, MM.y, 1.8],
   [0.16, SG.x, SG.y, 1.8],
   [0.47, SG.x, SG.y, 1.95],
-  [0.52, TH.x, TH.y, 1.8],
-  [0.59, TH.x, TH.y, 1.9],
-  [0.635, mid.x, mid.y, 0.95],
-  [0.68, DE.x, DE.y, 1.8],
+  [0.53, TH.x, TH.y, 1.8],
+  [0.6, TH.x, TH.y, 1.9],
+  [0.67, mid.x, mid.y, 0.95],
+  [0.74, DE.x, DE.y, 1.8],
   [1, DE.x, DE.y, 2.0],
 ];
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -82,8 +82,8 @@ const arc = (p: { x: number; y: number }, q: { x: number; y: number }, bow: numb
 };
 const ROUTES = [
   { d: arc(MM, SG, -3), a: 0.09, b: 0.16 },
-  { d: arc(SG, TH, 2), a: 0.475, b: 0.52 },
-  { d: arc(TH, DE, -14), a: 0.595, b: 0.68 },
+  { d: arc(SG, TH, 2), a: 0.475, b: 0.53 },
+  { d: arc(TH, DE, -14), a: 0.605, b: 0.74 },
 ];
 
 const KIND: Record<Clip['track'], { en: string; de: string }> = {
@@ -221,7 +221,7 @@ export default function Journey() {
       rail.current.style.transform = `translateY(${(out * 28).toFixed(1)}px)`;
       rail.current.dataset.on = out < 0.5 ? '1' : '0';
     }
-    const si = k < 0.13 ? 0 : k < 0.5 ? 1 : k < 0.635 ? 2 : 3;
+    const si = k < 0.13 ? 0 : k < 0.5 ? 1 : k < 0.67 ? 2 : 3;
     const s = STOPS[si];
     const list = byStop(s.id);
     let n = 0;
@@ -260,7 +260,7 @@ export default function Journey() {
         ref.current = el;
         sectionRef.current = el;
       }}
-      id="journey" aria-labelledby="journey-h" className="relative h-[520vh] border-t border-line">
+      id="journey" aria-labelledby="journey-h" className="relative h-[600vh] border-t border-line">
       {/* the full record for screen readers and search */}
       <p className="sr-only">{STOPS.map((s) => `${s.name[lang]}${s.country ? `, ${s.country[lang]}` : ''}${s.years ? ` ${s.years}` : ''}: ${s.line[lang]}`).join(' ')}</p>
       <ol className="sr-only">
