@@ -46,14 +46,13 @@ export default function Logline() {
   });
 
   return (
-    <section ref={ref} id="logline" aria-labelledby="logline-h" className="relative h-[260vh]">
+    <section ref={ref} id="about" aria-labelledby="about-h" className="relative h-[260vh]">
       <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden">
         <div className="mx-auto w-full max-w-[1600px] px-[5vw]">
           <p className="slate mb-10 flex items-center gap-3 text-faint">
-            <span className="rounded-[3px] border border-line-2 px-1.5 py-0.5 text-paper">CC</span>
-            {t('Logline', 'Logline')}
+            {t('About', 'Über mich')}
           </p>
-          <h2 id="logline-h" className="display-md max-w-[22ch] text-[clamp(2.1rem,5.4vw,5.6rem)] text-paper">
+          <h2 id="about-h" className="display-md max-w-[22ch] text-[clamp(2.1rem,5.4vw,5.6rem)] text-paper">
             <span className="sr-only">{line.join(' ')}</span>
             <span aria-hidden>
               {line.map((w, i) => (
@@ -80,7 +79,7 @@ export default function Logline() {
                 }}
                 className="border-t border-line-2 pt-4 opacity-0"
               >
-                <p className="slate text-accent tabular-nums">{t('Cue', 'Cue')} {String(i + 1).padStart(2, '0')}</p>
+                <p className="slate text-accent tabular-nums">{String(i + 1).padStart(2, '0')}</p>
                 <p className="mt-2 text-[clamp(1rem,1.25vw,1.15rem)] leading-snug text-paper/90">{t(c.en, c.de)}</p>
               </li>
             ))}

@@ -100,12 +100,12 @@ export default function Previously() {
   const fmt = (y: number) => `${months[Math.min(11, Math.floor((y - Math.floor(y)) * 12 + 0.001))]} ${Math.floor(y)}`;
 
   return (
-    <section ref={ref} id="previously" aria-labelledby="prev-h" className="relative h-[360vh] border-t border-line">
+    <section ref={ref} id="journey" aria-labelledby="journey-h" className="relative h-[360vh] border-t border-line">
       <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden pt-24 pb-8">
         <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-[5vw]">
           <div className="flex items-baseline justify-between gap-6">
-            <h2 id="prev-h" className="slate text-faint">
-              {t('Previously on', 'Bisher bei')} <span className="text-paper">Phyo Wai Lin</span>
+            <h2 id="journey-h" className="slate text-faint">
+              {t('Journey', 'Werdegang')} <span className="text-paper">2021 – {t('today', 'heute')}</span>
             </h2>
             <p className="slate text-accent tabular-nums" aria-hidden>
               ● <span ref={stamp}>Oct 2021</span>
@@ -126,7 +126,7 @@ export default function Previously() {
                 {cur ? (
                   <>
                     <p className="slate flex flex-wrap gap-x-4 gap-y-1 text-faint">
-                      <span className="text-accent">{TRACKS.find((x) => x.id === cur.track)!.code} · {t(TRACKS.find((x) => x.id === cur.track)!.en, TRACKS.find((x) => x.id === cur.track)!.de)}</span>
+                      <span className="text-accent">{t(TRACKS.find((x) => x.id === cur.track)!.en, TRACKS.find((x) => x.id === cur.track)!.de)}</span>
                       <span>{cur.end - cur.start > 0.02 ? `${fmt(cur.start)} – ${fmt(cur.end)}` : fmt(cur.start)}</span>
                       <span>{placeName[cur.place][lang]}</span>
                     </p>
@@ -135,18 +135,18 @@ export default function Previously() {
                     {cur.note && <p className="mt-1 text-muted">{cur.note[lang]}</p>}
                     {cur.slug && (
                       <CutLink href={`/work/${cur.slug}`} data-cursor="play" className="slate mt-6 inline-flex items-center gap-2 text-paper hover:text-accent">
-                        ▸ {t('Play this episode', 'Diese Episode abspielen')}
+                        ▸ {t('View project', 'Projekt ansehen')}
                       </CutLink>
                     )}
                   </>
                 ) : (
                   <>
-                    <p className="slate text-faint">{t('Cold open', 'Cold Open')}</p>
+                    <p className="slate text-faint">{t('Origin', 'Herkunft')}</p>
                     <p className="display mt-4 text-[clamp(2.2rem,6vw,6.4rem)]">{t('Myanmar', 'Myanmar')}</p>
                     <p className="mt-5 text-[clamp(1rem,1.4vw,1.3rem)] text-paper/85">
-                      {t('Where the story starts. Burmese is my first language.', 'Hier beginnt die Geschichte. Birmanisch ist meine Muttersprache.')}
+                      {t('Where it starts. Burmese is my first language.', 'Hier beginnt alles. Birmanisch ist meine Muttersprache.')}
                     </p>
-                    <p className="slate mt-6 text-faint">{t('Scroll to play the timeline', 'Scrollen spielt die Timeline ab')} ↓</p>
+                    <p className="slate mt-6 text-faint">{t('Scroll to move through the timeline', 'Scrollen bewegt die Zeitleiste')} ↓</p>
                   </>
                 )}
               </motion.div>
@@ -160,7 +160,7 @@ export default function Previously() {
                 <span className="slate flex h-5 items-center !text-[11px] text-faint">{t('Location', 'Ort')}</span>
                 {TRACKS.map((tr) => (
                   <span key={tr.id} className="slate mt-1.5 flex items-center gap-1.5 !text-[11px] text-faint" style={{ height: trackH(tr.id) }}>
-                    <span className="text-paper/80">{tr.code}</span> {t(tr.en, tr.de)}
+                    {t(tr.en, tr.de)}
                   </span>
                 ))}
               </div>
@@ -216,16 +216,18 @@ export default function Previously() {
                   </div>
                 ))}
                 <div className="relative mt-2 h-4">
-                  {[
-                    [2022, '2022'],
-                    [2023, '2023'],
-                    [2024, '2024'],
-                    [2026.25, `${months[3]} 2026`],
-                    [2026.75, months[9]],
-                    [2026 + 10 / 12, months[10]],
-                    [2026 + 11 / 12, months[11]],
-                  ].map(([y, label]) => (
-                    <span key={label} className="slate absolute top-0 -translate-x-1/2 whitespace-nowrap !text-[11px] text-faint" style={{ left: `${pct(y as number)}%` }}>
+                  {(
+                    [
+                      [2022, '2022', true],
+                      [2023, '2023', false],
+                      [2024, '2024', true],
+                      [2026.25, `${months[3]} 2026`, true],
+                      [2026.75, months[9], false],
+                      [2026 + 10 / 12, months[10], false],
+                      [2026 + 11 / 12, months[11], true],
+                    ] as const
+                  ).map(([y, label, always]) => (
+                    <span key={label} className={cx('slate absolute top-0 whitespace-nowrap !text-[11px] text-faint', y === 2022 ? '-translate-x-1/4' : '-translate-x-1/2', !always && 'hidden md:block')} style={{ left: `${pct(y)}%` }}>
                       {label}
                     </span>
                   ))}

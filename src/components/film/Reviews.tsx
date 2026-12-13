@@ -9,6 +9,7 @@ import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { laurels, quotes } from '@/content/film';
 import { Evidence } from '@/components/ui';
+import { Heading, Scramble } from './Reveal';
 
 function Laurel({ side }: { side: 'l' | 'r' }) {
   // a festival laurel branch: leaves in pairs along a curved stem, pointing up the stem
@@ -47,19 +48,17 @@ export default function Reviews() {
   const { projects } = useContent();
 
   return (
-    <section id="reviews" aria-labelledby="reviews-h" className="relative border-t border-line py-[clamp(6rem,14vh,10rem)]">
+    <section id="recognition" aria-labelledby="recognition-h" className="relative border-t border-line py-[clamp(6rem,14vh,10rem)]">
       <div className="mx-auto max-w-[1600px] px-[5vw]">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="slate text-faint">{t('Reviews & recognition', 'Kritiken & Auszeichnungen')}</p>
-            <h2 id="reviews-h" className="display mt-3 text-[clamp(2.8rem,7vw,7.5rem)]">
-              {t('The critics', 'Die Kritiker')}
-            </h2>
+            <p className="slate text-faint">{t('Awards & results', 'Auszeichnungen & Ergebnisse')}</p>
+            <Heading id="recognition-h" className="display mt-3 text-[clamp(2.8rem,7vw,7.5rem)]" text={t('Recognition', 'Anerkennung')} />
           </div>
           <p className="max-w-[40ch] text-muted">
             {t(
-              'Here the critics are benchmarks, test suites and transcripts. Every quote opens its source.',
-              'Hier sind die Kritiker Benchmarks, Testsuiten und Zeugnisse. Jedes Zitat öffnet seine Quelle.',
+              'Awards first, then the numbers behind the work. Every figure opens its source.',
+              'Erst die Auszeichnungen, dann die Zahlen hinter der Arbeit. Jede Zahl öffnet ihre Quelle.',
             )}
           </p>
         </div>
@@ -69,7 +68,7 @@ export default function Reviews() {
           {laurels.map((l, i) => (
             <motion.li
               key={i}
-              initial={{ y: 24, filter: 'blur(10px)' }} whileInView={{ y: 0, filter: 'blur(0px)' }}
+              initial={{ y: 40, scale: 0.9, filter: 'blur(10px)' }} whileInView={{ y: 0, scale: 1, filter: 'blur(0px)' }}
               viewport={{ once: true, margin: '-10% 0px' }}
               transition={{ duration: 0.9, delay: (i % 6) * 0.07, ease: [0.16, 1, 0.3, 1] }}
               className="flex items-center justify-center gap-1 text-paper/75"
@@ -97,9 +96,9 @@ export default function Reviews() {
                 initial={{ filter: 'blur(10px)' }} whileInView={{ filter: 'blur(0px)' }}
                 viewport={{ once: true, margin: '-10% 0px' }}
                 transition={{ duration: 1, delay: (i % 2) * 0.1 }}
-                className="flex flex-col justify-between gap-10 bg-ink p-[clamp(1.5rem,3vw,3rem)]"
+                className="flex flex-col justify-between gap-10 bg-ink-2/75 backdrop-blur-md p-[clamp(1.5rem,3vw,3rem)]"
               >
-                <p className="display text-[clamp(3.5rem,8vw,8rem)] leading-[0.85] text-paper">{m.value}</p>
+                <Scramble className="display block text-[clamp(3.5rem,8vw,8rem)] leading-[0.85] text-paper" text={m.value} />
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
                     <p className="text-[1.1rem] leading-snug text-paper">{m.label}</p>

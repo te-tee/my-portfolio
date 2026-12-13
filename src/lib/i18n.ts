@@ -8,7 +8,6 @@
  */
 import { useCallback, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { liveOverlay, waveClip, wavePath } from './transitions';
 
 export type Lang = 'en' | 'de';
 export const LANG_KEY = 'lang';
@@ -31,48 +30,51 @@ function applyLang(lang: Lang) {
 }
 
 /**
- * Switching language is a contour wave: a wavy contour-line edge sweeps left to right and the new
- * language is revealed behind it, with two fainter contour lines trailing the edge (live overlay).
- * View Transitions API; flushSync makes React commit inside the callback, so the browser snapshots
- * the translated page. The nav is lifted out of the snapshot (.vt-lang) so the toggle's own pill
- * animation stays live. No API or reduced motion: instant swap.
+ * Switching language is a shutter, like moving between pages: the two bars close over the page, a
+ * large word in the middle turns from the old language to the new one, the page is translated
+ * behind the bars, and they open again. Reduced motion: instant swap.
  */
+let switching = false;
 export function setLang(lang: Lang) {
   const root = document.documentElement;
-  if (root.lang === lang) return;
+  if (root.lang === lang || switching) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!document.startViewTransition || reduced) {
+  if (reduced || !document.querySelector('.curtain-bar')) {
     applyLang(lang);
     return;
   }
-  root.classList.add('vt-lang');
-  let overlay: ReturnType<typeof liveOverlay> | null = null;
-  const vt = document.startViewTransition(() => {
-    flushSync(() => applyLang(lang));
-    // the edge and two trailing contour lines, in a 0–100 viewBox stretched over the viewport
-    overlay = liveOverlay(
-      [0, -2.2, -4.6]
-        .map((dx, i) => `<path d="${wavePath(dx)}" fill="none" stroke="var(--accent)" stroke-width="${[2, 1.2, 0.8][i]}" stroke-opacity="${[0.9, 0.5, 0.28][i]}" vector-effect="non-scaling-stroke"/>`)
-        .join(''),
-      '0 0 100 100',
-    );
-  });
-  const anims: Animation[] = [];
-  const timing = { duration: 1150, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'both' as const };
-  vt.ready
-    .then(() => {
-      // the edge travels from just off-screen left to just off-screen right
-      anims.push(root.animate({ clipPath: [waveClip(-8), waveClip(108)] }, { ...timing, pseudoElement: '::view-transition-new(root)' }));
-      if (overlay) anims.push(overlay.el.animate({ transform: ['translateX(-8vw)', 'translateX(108vw)'] }, timing));
-    })
-    .catch(() => {});
-  // Filled animations outlive the transition and would hit the next one's pseudo-elements
-  // (the theme switch's old snapshot stayed at opacity 0), so cancel them when it ends.
-  vt.finished.finally(() => {
-    anims.forEach((a) => a.cancel());
-    overlay?.remove();
-    root.classList.remove('vt-lang');
-  });
+  switching = true;
+  const from = root.lang === 'de' ? 'Deutsch' : 'English';
+  const to = lang === 'de' ? 'Deutsch' : 'English';
+  const card = document.createElement('div');
+  card.className = 'lang-swap';
+  card.setAttribute('aria-hidden', 'true');
+  card.innerHTML = `<span class="lang-swap-line"><span class="lang-swap-word">${from}</span></span><span class="lang-swap-meta">EN / DE</span>`;
+  document.body.appendChild(card);
+  root.classList.add('cut');
+  requestAnimationFrame(() => card.classList.add('in'));
+  const word = card.querySelector('.lang-swap-word') as HTMLElement;
+  // the word rolls over to the new language while the bars are shut
+  window.setTimeout(() => {
+    word.classList.add('out');
+    window.setTimeout(() => {
+      word.textContent = to;
+      word.classList.remove('out');
+      word.classList.add('from-below');
+      void word.offsetWidth;
+      word.classList.remove('from-below');
+      flushSync(() => applyLang(lang));
+    }, 280);
+  }, 560);
+  window.setTimeout(() => {
+    card.classList.remove('in');
+    card.classList.add('leave');
+    root.classList.remove('cut');
+  }, 1450);
+  window.setTimeout(() => {
+    card.remove();
+    switching = false;
+  }, 2100);
 }
 
 /** `t('English', 'Deutsch')`: translations sit next to the markup that uses them. */

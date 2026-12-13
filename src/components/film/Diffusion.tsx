@@ -35,25 +35,32 @@ void main(){
     s=max(s, t.z*exp(-dot(d,d)/(t.w*t.w)));
   }
   s=clamp(s,0.,1.);
+  // the noise lives only in a soft halo around the letters (blurred coverage from the mip chain),
+  // so the rest of the screen stays calm and the background shows through
+  vec2 uv=px/uRes;
+  float halo=max(textureLod(uText,uv,3.).r*1.6, textureLod(uText,uv,4.5).r*1.8);
+  float region=smoothstep(.06,.55,halo);
+  s*=region;
   // coarse "latent" blocks at high noise
-  float b=floor(mix(1.,16.,pow(s,1.6)));
+  float b=floor(mix(1.,7.,pow(s,1.8)));
   vec2 q=(floor(px/b)+.5)*b;
-  float m=texture(uText, q/uRes).r;
+  float m=textureLod(uText, q/uRes, 0.).r;
   float x0=m*2.-1.;
   float eps=gauss(floor(q/max(1.,b*.5))+uStep*7.13);
   float ab=1.-s*s;
-  float xt=sqrt(ab)*x0+s*eps;
+  float xt=sqrt(ab)*x0+s*eps*.85;
   float v=clamp(xt*.5+.5,0.,1.);
   // keep the frame cinematic-dark: compress the static, keep the clean title bright
-  v=mix(pow(v,2.4)*.55, v, 1.-s);
+  v=mix(pow(v,2.2)*.5, v, 1.-s);
   vec3 paper=vec3(.929,.941,.933);
   // the grade: noise sits in cold steel-teal, a few samples catch the warm amber
   vec3 cold=vec3(.52,.70,.76);
   vec3 col=mix(paper, cold, s*.7)*v;
   col=mix(col, uAccent*v*1.15, s*.32*step(.62,h(q+uStep)));
-  // static grain everywhere, very faint
-  col+=(h(px+fract(uTime)*91.7)-.5)*.035;
-  o=vec4(col,1.);
+  // faint grain inside the halo only
+  col=max(col+(h(px+fract(uTime)*91.7)-.5)*.035*region, 0.);
+  float a=clamp(max(max(col.r,col.g),col.b)*1.25, 0., 1.)*smoothstep(0.,.35,region+ (1.-s));
+  o=vec4(min(col,vec3(a)),a); // premultiplied
 }`;
 
 export type DiffusionState = { step: number; sigma: number; seed: number };
@@ -77,7 +84,7 @@ export default function Diffusion({
   useEffect(() => {
     const c = canvas.current, src = source.current;
     if (!c || !src) return;
-    const gl = c.getContext('webgl2', { antialias: false, alpha: false });
+    const gl = c.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
     if (!gl) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const compile = (type: number, s: string) => {
@@ -113,7 +120,7 @@ export default function Diffusion({
 
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -159,6 +166,7 @@ export default function Diffusion({
       });
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
+      gl.generateMipmap(gl.TEXTURE_2D);
       gl.viewport(0, 0, W, H);
       gl.uniform2f(u.res, W, H);
     };

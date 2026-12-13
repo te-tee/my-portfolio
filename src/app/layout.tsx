@@ -5,6 +5,7 @@ import UIProvider from '@/components/UIProvider';
 import Nav from '@/components/film/Nav';
 import SmoothScroll from '@/components/system/SmoothScroll';
 import Cursor from '@/components/system/Cursor';
+import Ambient from '@/components/system/Ambient';
 import Leader from '@/components/film/Leader';
 import Curtain from '@/components/system/Curtain';
 import SkipLink from '@/components/SkipLink';
@@ -25,8 +26,8 @@ export const metadata: Metadata = {
   description,
   authors: [{ name: profile.name, url: profile.site }],
   keywords: ['Phyo Wai Lin', 'data analytics', 'machine learning', 'cybersecurity', 'explainable AI', 'Hildesheim', 'portfolio'],
-  openGraph: { type: 'website', title: 'Phyo Wai Lin · A feature presentation', description, url: profile.site, siteName: 'Phyo Wai Lin' },
-  twitter: { card: 'summary_large_image', title: 'Phyo Wai Lin · A feature presentation', description },
+  openGraph: { type: 'website', title: 'Phyo Wai Lin · Machine learning & security engineering', description, url: profile.site, siteName: 'Phyo Wai Lin' },
+  twitter: { card: 'summary_large_image', title: 'Phyo Wai Lin · Machine learning & security engineering', description },
   robots: { index: true, follow: true },
 };
 
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <SkipLink />
         <UIProvider>
+          <Ambient />
           <SmoothScroll />
           <Leader />
           <Nav />

@@ -67,7 +67,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={asset(profile.photo)} alt={profile.name} width={84} height={84} className="h-[72px] w-[72px] rounded-full object-cover ring-1 ring-line-2 md:h-[84px] md:w-[84px]" />
                 <div>
-                  <p className="slate mb-2 text-accent">{t('Trailer · the 30-second version', 'Trailer · die 30-Sekunden-Version')}</p>
+                  <p className="slate mb-2 text-accent">{t('The 30-second overview', 'Der 30-Sekunden-Überblick')}</p>
                   <h2 className="display text-4xl md:text-5xl">{profile.name}</h2>
                   <p className="mt-2 text-sm text-muted">
                     {profile.role} · {profile.location}
@@ -117,7 +117,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">
-                        <span className="slate mr-2 !text-[11px] text-faint">E{String(featured.indexOf(p) + 1).padStart(2, '0')}</span>
+                        <span className="slate mr-2 !text-[11px] text-faint">{String(featured.indexOf(p) + 1).padStart(2, '0')}</span>
                         {p.title}
                       </span>
                       {p.badge && <span className="slate rounded-full bg-accent px-2 py-0.5 !text-[11px] text-on-accent">{p.badge}</span>}

@@ -24,7 +24,7 @@ export default function TitleSequence() {
   const bars = useRef<HTMLDivElement>(null);
 
   const onState = useCallback((s: DiffusionState) => {
-    if (readout.current) readout.current.textContent = `t = ${String(s.step).padStart(2, '0')} / 50 · σ ${s.sigma.toFixed(2)}`;
+    if (readout.current) readout.current.textContent = `step ${String(s.step).padStart(2, '0')} / 50 · σ ${s.sigma.toFixed(2)}`;
   }, []);
 
   // scroll choreography: bars close, title recedes, everything fades to black
@@ -93,9 +93,9 @@ export default function TitleSequence() {
         <div className="pointer-events-none absolute inset-0 z-20 mx-auto flex max-w-[1600px] flex-col justify-between px-[5vw] pt-24 pb-8 md:pt-28 md:pb-10">
           <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
             <p className="slate text-faint">
-              <span className="text-paper">{t('A feature presentation', 'Eine Feature-Präsentation')}</span>
+              <span className="text-paper">{t('Portfolio', 'Portfolio')} 2026</span>
               <br />
-              {t('Season 1 · 6 episodes', 'Staffel 1 · 6 Episoden')}
+              {t('6 projects · 2024–2026', '6 Projekte · 2024–2026')}
             </p>
             <p className="slate hidden text-faint md:block">
               {t('Role', 'Rolle')}
@@ -110,14 +110,14 @@ export default function TitleSequence() {
               </span>
             </p>
             <p className="slate text-right text-faint">
-              {t('Sampler', 'Sampler')}
+              {t('Denoising', 'Entrauschen')}
               <br />
               <span ref={readout} className="whitespace-nowrap text-accent tabular-nums max-md:!text-[11px]">
-                t = 50 / 50 · σ 1.00
+                step 50 / 50
               </span>
               <span className="hidden lg:inline">
                 <br />
-                {t('Move: add noise · click: re-sample', 'Bewegen: Rauschen · Klick: neu sampeln')}
+                {t('Hover the name to stir · click to regenerate', 'Über den Namen fahren · Klick erzeugt neu')}
               </span>
             </p>
           </div>
@@ -131,11 +131,11 @@ export default function TitleSequence() {
                 )}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                <a href="#season" className="btn slate inline-flex h-11 items-center gap-3 rounded-full bg-paper px-5 !text-[11.5px] font-medium text-ink hover:bg-accent">
-                  ▸ {t('Watch season one', 'Staffel 1 ansehen')}
+                <a href="#work" className="btn slate inline-flex h-11 items-center gap-3 rounded-full bg-paper px-5 !text-[11.5px] font-medium text-ink hover:bg-accent">
+                  {t('View projects', 'Projekte ansehen')} ↓
                 </a>
                 <button type="button" onClick={openRecruiter} className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 !text-[11.5px] text-paper hover:border-paper">
-                  {t('Trailer · 30 s', 'Trailer · 30 s')}
+                  {t('30-second overview', '30-Sekunden-Überblick')}
                 </button>
               </div>
             </div>

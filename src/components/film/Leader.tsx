@@ -48,7 +48,7 @@ export default function Leader() {
           <span className="leader-n leader-n1">1</span>
         </div>
       </div>
-      <p className="slate absolute bottom-10 left-1/2 -translate-x-1/2 text-faint">Phyo Wai Lin · A feature presentation</p>
+      <p className="slate absolute bottom-10 left-1/2 -translate-x-1/2 text-faint">Phyo Wai Lin · Portfolio 2026</p>
     </div>
   );
 }

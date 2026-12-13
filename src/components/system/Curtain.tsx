@@ -44,8 +44,33 @@ export function CutLink({ href, children, ...rest }: { href: string; children: R
   );
 }
 
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+const strip = (p: string) => (BASE && p.startsWith(BASE) ? p.slice(BASE.length) || '/' : p).replace(/(.)\/$/, '$1');
+
 export default function Curtain() {
   const path = usePathname();
+  const router = useRouter();
+
+  // Every internal link that leaves the current page goes through the shutter, whatever
+  // component rendered it (nav, footer, skills, the 404 page…).
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin) return;
+      if (/\.(pdf|png|jpe?g|svg|txt|xml)$/i.test(url.pathname)) return;
+      const to = strip(url.pathname);
+      if (to === strip(location.pathname)) return; // same page: the smooth-anchor handler takes it
+      e.preventDefault();
+      e.stopPropagation();
+      cutTo(router, to + url.hash);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [router]);
+
   useEffect(() => {
     if (!pending) return;
     const hash = new URL(pending, location.href).hash.slice(1);

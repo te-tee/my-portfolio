@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Header: the name, a running timecode for the page (00:00:00:00 → 01:42:00:00 at 24 fps) with
- * the current scene, the scene list, EN/DE and the 30-second trailer. Mobile: a full-screen sheet.
+ * Header: the name, the current section with a reading-progress line, the section links, EN/DE and
+ * contact. Mobile: a full-screen sheet. Links to another page go through the shutter cut (Curtain).
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -10,17 +10,17 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { useUI } from '@/components/UIProvider';
 import { useLang, type Lang } from '@/lib/i18n';
-import { timecode, usePageProgress } from '@/lib/clock';
+import { usePageProgress } from '@/lib/clock';
 import { smoothScrollTo } from '@/lib/scroll';
 import { cx } from '@/lib/utils';
 
 const SCENES = [
-  { id: 'season', en: 'Episodes', de: 'Episoden' },
-  { id: 'reviews', en: 'Reviews', de: 'Kritiken' },
-  { id: 'previously', en: 'Previously', de: 'Bisher' },
-  { id: 'credits', en: 'Credits', de: 'Abspann' },
+  { id: 'work', en: 'Projects', de: 'Projekte' },
+  { id: 'recognition', en: 'Recognition', de: 'Anerkennung' },
+  { id: 'journey', en: 'Journey', de: 'Werdegang' },
+  { id: 'skills', en: 'Skills', de: 'Skills' },
   { id: 'contact', en: 'Contact', de: 'Kontakt' },
-  { id: 'logline', en: 'Logline', de: 'Logline' },
+  { id: 'about', en: 'About', de: 'Über mich' },
 ];
 
 function LangSwitch() {
@@ -116,9 +116,11 @@ export default function Nav() {
         </Link>
 
         <p aria-hidden className="slate hidden items-center gap-3 text-white/60 md:flex">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent" />
-          <span className="text-white tabular-nums">TC {timecode(progress, home ? 102 : 24)}</span>
-          <span className="w-28 truncate">{home ? (scene ? t(scene.en, scene.de) : t('Title', 'Titel')) : t('Episode', 'Episode')}</span>
+          <span className="w-28 truncate text-right text-white">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : t('Project', 'Projekt')}</span>
+          <span className="relative h-px w-24 bg-white/20">
+            <span className="absolute inset-y-0 left-0 bg-white" style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
+          </span>
+          <span className="w-9 text-white tabular-nums">{String(Math.round(progress * 100)).padStart(2, '0')}%</span>
         </p>
 
         <div className="hidden items-center justify-end gap-7 md:flex">
@@ -179,7 +181,7 @@ export default function Nav() {
                 }}
                 className="slate rounded-full border border-white/30 px-4 py-2 text-white"
               >
-                {t('Trailer · 30 s', 'Trailer · 30 s')}
+                {t('30-second overview', '30-Sekunden-Überblick')}
               </button>
             </div>
           </motion.div>

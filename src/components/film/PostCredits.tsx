@@ -4,12 +4,12 @@
  * Scene 7 · Post-credits. The scene people stay for: availability and every way to reach me,
  * under a slow anamorphic flare. Then the footer.
  */
-import { motion } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { useUI } from '@/components/UIProvider';
 import { smoothScrollTo } from '@/lib/scroll';
 import { asset } from '@/lib/utils';
+import { Heading } from './Reveal';
 
 export default function PostCredits() {
   const { t } = useLang();
@@ -31,17 +31,9 @@ export default function PostCredits() {
         <div>
           <p className="slate flex items-center gap-3 text-faint">
             <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-proof text-proof" aria-hidden />
-            {t('After the credits', 'Nach dem Abspann')}
+            {t('Contact', 'Kontakt')}
           </p>
-          <motion.h2
-            id="contact-h"
-            initial={{ y: 40, filter: 'blur(10px)' }} whileInView={{ y: 0, filter: 'blur(0px)' }}
-            viewport={{ once: true, margin: '-10% 0px' }}
-            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-            className="display mt-6 max-w-[14ch] text-[clamp(3rem,9vw,10rem)]"
-          >
-            {t('Season two is casting.', 'Staffel zwei wird besetzt.')}
-          </motion.h2>
+          <Heading id="contact-h" className="display mt-6 max-w-[14ch] text-[clamp(3rem,9vw,10rem)]" text={t('Let’s build what’s next.', 'Lass uns das Nächste bauen.')} />
           <p className="mt-8 max-w-[46ch] text-[clamp(1.05rem,1.4vw,1.3rem)] leading-snug text-paper/85">{p.availability}.</p>
         </div>
 
@@ -69,7 +61,7 @@ export default function PostCredits() {
               </a>
             ))}
             <button type="button" onClick={openRecruiter} className="btn slate inline-flex h-11 items-center rounded-full bg-paper px-5 text-ink hover:bg-accent">
-              {t('Trailer · the 30-second version', 'Trailer · die 30-Sekunden-Version')}
+              {t('30-second overview', '30-Sekunden-Überblick')}
             </button>
           </div>
         </div>
@@ -80,7 +72,7 @@ export default function PostCredits() {
             {t('Source on GitHub', 'Quellcode auf GitHub')} ↗
           </a>
           <button type="button" onClick={() => smoothScrollTo(0)} className="slate text-faint hover:text-paper">
-            {t('Back to the title', 'Zurück zum Titel')} ↑
+            {t('Back to top', 'Nach oben')} ↑
           </button>
         </footer>
       </div>

@@ -61,7 +61,7 @@ html {
   scrollbar-color: var(--line-2) var(--ink);
 }
 body {
-  background: var(--ink);
+  background: transparent;
   font-family: var(--font-sans);
   font-size: 17px;
   line-height: 1.55;
@@ -368,4 +368,82 @@ html.cut .curtain-bar { transform: scaleY(1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .flare { animation: none; opacity: 0.6; }
+}
+
+/* Ambient background fallback (no WebGL) */
+.ambient[data-fallback='1'] {
+  opacity: 1;
+  background:
+    radial-gradient(60% 50% at 70% 30%, rgb(127 169 181 / 0.1), transparent 70%),
+    radial-gradient(40% 40% at 30% 70%, rgb(255 173 66 / 0.06), transparent 70%),
+    var(--ink);
+}
+
+/* ---------- Key art: hover previews ---------- */
+.ka * { transform-box: fill-box; transform-origin: center; }
+.ka .ka-draw, .ka .ka-pulse, .ka .ka-blink, .ka .ka-scan, .ka .ka-ripple, .ka .ka-step,
+.ka .ka-spin, .ka .ka-grow, .ka .ka-twinkle {
+  animation-play-state: paused;
+  animation-iteration-count: infinite;
+}
+.group:hover .ka *, .group:focus-visible .ka *, .ka[data-play='1'] * { animation-play-state: running; }
+.ka .ka-draw { stroke-dasharray: 1; animation: ka-draw 2.6s var(--ease-in-out-cubic) infinite paused; }
+@keyframes ka-draw { 0% { stroke-dashoffset: 0; } 30% { stroke-dashoffset: -1; } 30.1% { stroke-dashoffset: 1; } 85%, 100% { stroke-dashoffset: 0; } }
+.ka .ka-pulse { animation: ka-pulse 1.3s ease-in-out infinite paused; }
+@keyframes ka-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: 0.4; } }
+.ka .ka-blink { animation: ka-blink 1.6s ease-in-out infinite paused; }
+@keyframes ka-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.ka .ka-scan { transform-box: view-box; animation: ka-scan 4.2s var(--ease-in-out-cubic) infinite paused; }
+@keyframes ka-scan { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-140px); } 75% { transform: translateX(160px); } }
+.ka .ka-ripple { animation: ka-ripple 2.4s ease-out infinite paused; }
+@keyframes ka-ripple { 0%, 100% { transform: scale(1); opacity: 0.55; } 50% { transform: scale(1.12); opacity: 0.12; } }
+.ka .ka-step { animation: ka-step 1.4s ease-in-out infinite paused; }
+@keyframes ka-step { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.15; } }
+.ka .ka-spin { transform-box: view-box; transform-origin: 200px 250px; animation: ka-spin 14s linear infinite paused; }
+@keyframes ka-spin { to { transform: rotate(360deg); } }
+.ka .ka-grow { transform-origin: left center; animation: ka-grow 2.2s var(--ease-out-expo) infinite paused; }
+@keyframes ka-grow { 0% { transform: scaleX(1); } 20% { transform: scaleX(0.15); } 70%, 100% { transform: scaleX(1); } }
+.ka .ka-twinkle { animation: ka-twinkle 1.2s ease-in-out infinite paused; }
+@keyframes ka-twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .ka * { animation: none !important; }
+}
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .ka * { animation-play-state: running !important; }
+}
+
+/* ---------- Language switch: shutter + rolling word ---------- */
+.lang-swap {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1.2rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.lang-swap.in { opacity: 1; transition-delay: 0.25s; }
+.lang-swap.leave { opacity: 0; transition-duration: 0.3s; }
+.lang-swap-line { display: block; overflow: hidden; padding-bottom: 0.1em; }
+.lang-swap-word {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  font-size: clamp(3rem, 11vw, 11rem);
+  color: var(--paper);
+  transition: transform 0.5s var(--ease-out-expo);
+}
+.lang-swap-word.out { transform: translateY(-110%); transition: transform 0.28s var(--ease-in-out-cubic); }
+.lang-swap-word.from-below { transform: translateY(110%); transition: none; }
+.lang-swap-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
 }

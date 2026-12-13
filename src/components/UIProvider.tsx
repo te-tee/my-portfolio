@@ -43,7 +43,7 @@ export default function UIProvider({ children }: { children: React.ReactNode }) 
     };
     window.addEventListener('keydown', onKey);
     const off = installSmoothAnchors();
-    console.log('%cPhyo Wai Lin · a feature presentation%c\nEvery number on this site links to its evidence. Source: https://github.com/te-tee/my-portfolio', 'font: 700 13px ui-monospace; color: #ffad42', 'font: 12px ui-monospace; color: #86918f');
+    console.log('%cPhyo Wai Lin · portfolio%c\nEvery number on this site links to its evidence. Source: https://github.com/te-tee/my-portfolio', 'font: 700 13px ui-monospace; color: #ffad42', 'font: 12px ui-monospace; color: #86918f');
     return () => {
       window.removeEventListener('keydown', onKey);
       off();

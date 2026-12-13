@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const dynamic = 'force-static';
-export const alt = 'Phyo Wai Lin · A feature presentation';
+export const alt = 'Phyo Wai Lin · Machine learning & security engineering';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -18,8 +18,8 @@ export default async function OG() {
         <div style={{ height: 64, background: '#000' }} />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '44px 72px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, letterSpacing: 3, color: '#86918f' }}>
-            <span>A FEATURE PRESENTATION</span>
-            <span style={{ color: '#ffad42' }}>SEASON 1 · 6 EPISODES</span>
+            <span>PORTFOLIO 2026</span>
+            <span style={{ color: '#ffad42' }}>6 PROJECTS · 2024–2026</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', fontSize: 170, fontWeight: 800, letterSpacing: -8, lineHeight: 0.9 }}>Phyo Wai Lin</div>

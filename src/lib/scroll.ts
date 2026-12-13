@@ -8,7 +8,8 @@ export function scrollToId(id: string) {
   if (id !== 'top' && !el) return false;
   const lenis = window.__lenis;
   if (lenis) lenis.scrollTo(el ?? 0, { duration: 1.6, easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
-  else (el ? el.scrollIntoView() : window.scrollTo(0, 0));
+  else if (el) el.scrollIntoView();
+  else window.scrollTo(0, 0);
   if (location.hash !== `#${id}`) history.pushState(null, '', id === 'top' ? location.pathname : `#${id}`);
   return true;
 }
