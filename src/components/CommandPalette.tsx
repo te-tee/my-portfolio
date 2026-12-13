@@ -9,7 +9,7 @@ import { useLang } from '@/lib/i18n';
 import { asset } from '@/lib/utils';
 import { useUI } from './UIProvider';
 import Icon from './Icon';
-import { toggleTheme } from '@/lib/theme';
+import { setLights } from '@/lib/lamp';
 import { toggleMusic, useMusic } from '@/lib/sound';
 import { scrollToId } from '@/lib/scroll';
 
@@ -43,7 +43,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     return [
       { id: 'recruiter', group: quick, label: t('30-second version', '30-Sekunden-Version'), hint: t('Everything on one screen', 'Alles auf einen Blick'), run: () => ui.openRecruiter(), keywords: 'summary tldr recruiter zusammenfassung' },
       { id: 'cv', group: quick, label: t('Download CV (PDF)', 'Lebenslauf herunterladen (PDF, Englisch)'), run: ext(profile.cv), keywords: 'resume cv lebenslauf' },
-      { id: 'theme', group: quick, label: t('Switch light / dark theme', 'Helles / dunkles Design'), run: () => (onClose(), setTimeout(() => toggleTheme(), 60)), keywords: 'theme dark light mode colour color design hell dunkel' },
+      { id: 'lights', group: quick, label: t('Lights on / off: reveal all ink', 'Licht an / aus: alle Tinte zeigen'), run: () => (onClose(), setLights(document.documentElement.dataset.lights !== 'on')), keywords: 'lights lamp ink reveal sources limits licht lampe tinte' },
       { id: 'lang', group: quick, label: t('Auf Deutsch wechseln', 'Switch to English'), run: () => (onClose(), setLang(lang === 'de' ? 'en' : 'de')), keywords: 'language sprache deutsch english german englisch' },
       {
         id: 'music',

@@ -7,6 +7,8 @@ import { Evidence, Reveal, SmartLink, SwapIcon, Tag } from '@/components/ui';
 import CountUp from '@/components/CountUp';
 import YouTube from '@/components/YouTube';
 import Demo from '@/demos';
+import Specimen from '@/components/chapters/Specimen';
+import { chapterFor } from '@/content/world';
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -21,7 +23,8 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 
 export default function CaseStudy({ slug }: { slug: string }) {
   const { featured } = useContent();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  const ch = chapterFor(slug);
   const idx = featured.findIndex((f) => f.slug === slug);
   const p = featured[idx];
   const next = featured[(idx + 1) % featured.length];
@@ -29,12 +32,22 @@ export default function CaseStudy({ slug }: { slug: string }) {
   return (
     <article className="relative">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[700px] opacity-[0.12] blur-3xl" style={{ background: `radial-gradient(40% 50% at 70% 20%, ${p.accent}, transparent 70%)` }} />
+      {/* the chapter's specimen, drifting behind the title */}
+      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[760px] opacity-70 [mask-image:linear-gradient(180deg,#000_55%,transparent)]">
+        <Specimen slug={p.slug} accent={p.accent} className="absolute top-20 right-0 h-[620px] w-full md:w-[60%]" />
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--ink)_10%,transparent_70%)]" />
+      </div>
       <header className="mx-auto max-w-[1200px] px-5 pt-36 md:px-10 md:pt-44">
         <Reveal>
           <Link href="/#work" className="group inline-flex items-center gap-1.5 text-sm text-muted transition hover:text-paper">
             <SwapIcon name="arrowLeft" size={14} dir="left" /> {t('All work', 'Alle Projekte')}
           </Link>
-          <h1 className="mt-10 font-display text-[clamp(3.5rem,10vw,8.5rem)] leading-[0.9]">{p.title}</h1>
+          {ch && (
+            <p className="mt-10 font-mono text-[11px] tracking-[0.22em] text-faint uppercase">
+              {t('Chapter', 'Kapitel')} <span style={{ color: p.accent }}>{ch.numeral}</span> · <span className="font-serif text-[15px] tracking-normal normal-case italic text-paper/80">{ch.thing[lang]}</span>
+            </p>
+          )}
+          <h1 className="mt-4 font-display text-[clamp(3.5rem,10vw,8.5rem)] leading-[0.9]">{p.title}</h1>
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-muted">
             <span className="h-2 w-2 rounded-full" style={{ background: p.accent }} aria-hidden />
             <span>{p.kicker}</span>

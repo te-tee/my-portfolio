@@ -1,22 +1,20 @@
-import Hero from '@/components/hero/Hero';
-import Manifesto from '@/components/sections/Manifesto';
-import Work from '@/components/sections/Work';
-import Journey from '@/components/sections/Journey';
-import Toolbox from '@/components/sections/Toolbox';
-import Contact from '@/components/sections/Contact';
-import Traveller from '@/components/descent/Traveller';
+import Hero from '@/components/home/Hero';
+import Prologue from '@/components/home/Prologue';
+import Chapters from '@/components/chapters/Chapters';
+import Route from '@/components/home/Route';
+import Constellations from '@/components/home/Constellations';
+import Dawn from '@/components/home/Dawn';
 
+/** One night: dusk over the lake, six invisible things, the route, the night sky, then dawn. */
 export default function Home() {
   return (
     <>
       <Hero />
-      <Manifesto />
-      <Work />
-      <Journey />
-      <Toolbox />
-      <Contact />
-      {/* the learner that descends through the whole page */}
-      <Traveller />
+      <Prologue />
+      <Chapters />
+      <Route />
+      <Constellations />
+      <Dawn />
     </>
   );
 }

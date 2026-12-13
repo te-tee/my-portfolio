@@ -84,3 +84,33 @@ export function useMusic() {
     () => false,
   );
 }
+
+/**
+ * A soft bell when a lantern is released. Only while the music is on, so sound stays opt-in.
+ * Pentatonic, tuned to sit inside Gymnopédie's D major.
+ */
+let actx: AudioContext | null = null;
+const NOTES = [587.33, 659.25, 739.99, 880, 987.77, 1174.66];
+export function chime() {
+  if (!playing) return;
+  try {
+    actx ??= new AudioContext();
+    const t = actx.currentTime;
+    const f = NOTES[Math.floor(Math.random() * NOTES.length)];
+    for (const [mult, gain] of [
+      [1, 0.06],
+      [2.01, 0.018],
+    ] as const) {
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+      o.connect(g).connect(actx.destination);
+      o.start(t);
+      o.stop(t + 2.5);
+    }
+  } catch {}
+}

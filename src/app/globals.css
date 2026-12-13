@@ -18,84 +18,58 @@
   --color-care: var(--care);
   --color-block: var(--block);
   --color-violet: var(--violet);
+  --color-ember: var(--ember);
+  --color-moon: var(--moon);
 
   --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), 'Iowan Old Style', Georgia, serif;
+  --font-display: var(--font-instrument), 'Iowan Old Style', Georgia, serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-mm: var(--font-myanmar), 'Myanmar Text', 'Myanmar Sangam MN', sans-serif;
 }
 
-/* Dark: graphite night. */
+/* Night: the whole site is one night, lit by lanterns. Dark is the only theme; the closing
+   section (.dawn) switches to the morning palette. */
 :root,
-[data-theme='dark'] {
+[data-theme='dark'],
+[data-theme='light'] {
   color-scheme: dark;
-  --ink: #08090b;
-  --ink-2: #0e0f12;
-  --panel: #13151a;
-  --line: rgb(255 255 255 / 0.08);
-  --line-2: rgb(255 255 255 / 0.15);
-  --paper: #ede9e1;
-  --muted: #9c988f;
-  --faint: #6d6a64;
-  --accent: #7d8bff;
-  --on-accent: #08090b;
-  --proof: #7ef0b4;
-  --care: #ffc65c;
-  --block: #ff5a67;
-  --violet: #b69cff;
+  --ink: #05060c;
+  --ink-2: #0a0c17;
+  --panel: #0f1220;
+  --line: rgb(236 226 255 / 0.08);
+  --line-2: rgb(236 226 255 / 0.16);
+  --paper: #f4ecdc;
+  --muted: #aaa5b8;
+  --faint: #7d7990;
+  --accent: #ffb65c;
+  --on-accent: #1d1005;
+  --ember: #ff7a45;
+  --moon: #c9d6ff;
+  --proof: #8ef0bf;
+  --care: #ffd27a;
+  --block: #ff6b78;
+  --violet: #b9a3ff;
 }
 
-/* Light: warm skin-tone paper. */
-[data-theme='light'] {
+/* Dawn: the morning palette for the final section and footer. */
+.dawn {
   color-scheme: light;
-  --ink: #f1e6d8;
-  --ink-2: #ebdecd;
-  --panel: #f9f3eb;
-  --line: rgb(40 28 18 / 0.1);
-  --line-2: rgb(40 28 18 / 0.2);
-  --paper: #1c1612;
-  --muted: #65584b;
-  --faint: #7d6f61;
-  --accent: #2337e6;
-  --on-accent: #f9f3eb;
+  --ink: #f6e7d6;
+  --ink-2: #f1dcc6;
+  --panel: #fbf2e7;
+  --line: rgb(60 30 20 / 0.1);
+  --line-2: rgb(60 30 20 / 0.2);
+  --paper: #22140f;
+  --muted: #6a5247;
+  --faint: #846a5d;
+  --accent: #b4430f;
+  --on-accent: #fff6ec;
+  --ember: #c2410c;
   --proof: #0b7346;
   --care: #935700;
   --block: #c22436;
   --violet: #5a3fcf;
-}
-
-/* .flip: a region in the opposite theme (the closing contact panel and footer). */
-:root .flip,
-[data-theme='dark'] .flip {
-  color-scheme: light;
-  --ink: #f1e6d8;
-  --ink-2: #ebdecd;
-  --panel: #f9f3eb;
-  --line: rgb(40 28 18 / 0.1);
-  --line-2: rgb(40 28 18 / 0.2);
-  --paper: #1c1612;
-  --muted: #65584b;
-  --faint: #7d6f61;
-  --accent: #2337e6;
-  --on-accent: #f9f3eb;
-  --proof: #0b7346;
-}
-[data-theme='light'] .flip {
-  /* after the fallback so it wins at equal specificity */
-  color-scheme: dark;
-  --ink: #141210;
-  --ink-2: #1b1815;
-  --panel: #211d19;
-  --line: rgb(255 255 255 / 0.1);
-  --line-2: rgb(255 255 255 / 0.18);
-  --paper: #f1e6d8;
-  --muted: #b3a797;
-  --faint: #8a7f72;
-  --accent: #8d99ff;
-  --on-accent: #141210;
-  --proof: #7ef0b4;
-}
-.flip {
-  background: var(--ink);
   color: var(--paper);
 }
 
@@ -117,11 +91,10 @@ body {
 }
 
 @layer base {
-  /* Display voice: Mona Sans, slightly expanded and firm. */
+  /* Display voice: Instrument Serif, set tight. */
   .font-display {
-    font-weight: 640;
-    font-stretch: 112%;
-    letter-spacing: -0.03em;
+    font-weight: 400;
+    letter-spacing: -0.02em;
   }
 
   ::selection {
@@ -160,65 +133,6 @@ body {
 ::view-transition-new(root) {
   z-index: 2;
 }
-/* Hero name entrance (Hero.tsx): letters rise out of a blur while the weight sweeps hairline → heavy. */
-.hero-letter {
-  opacity: 0;
-}
-.hero-line[data-go] .hero-letter {
-  animation: hero-letter 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes hero-letter {
-  from {
-    opacity: 0;
-    transform: translateY(0.35em) scale(0.96);
-    filter: blur(14px);
-    font-variation-settings: 'wght' 180, 'wdth' 90;
-  }
-  45% {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: blur(0);
-    font-variation-settings: 'wght' 780, 'wdth' 118;
-  }
-}
-
-/* Painted text (components/descent/Paint.tsx): one gradient runs through every line fragment
-   (box-decoration-break: slice), so moving it paints the words in reading order: final colour
-   behind the brush, an accent edge, then nothing yet. */
-.paint {
-  color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--paint) 0%,
-    var(--paint) 40%,
-    var(--accent) 45%,
-    color-mix(in oklab, var(--accent) 40%, transparent) 51%,
-    transparent 58%
-  );
-  background-size: 260% 100%;
-  background-position: 100% 0;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-box-decoration-break: slice;
-  box-decoration-break: slice;
-  transition: background-position 2s cubic-bezier(0.45, 0, 0.25, 1);
-}
-.paint[data-painted='1'] {
-  background-position: 0% 0;
-}
-
-/* A soft wave for the top edge of a panel (the contact panel), feathered by a tiny blur in the
-   mask itself, instead of a hard rounded rectangle. */
-.wave-top {
-  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120' preserveAspectRatio='none'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' d='M0,120 L0,62 C180,30 330,24 520,48 C700,70 860,84 1040,58 C1200,36 1330,30 1440,44 L1440,120 Z'/%3E%3C/svg%3E");
-  -webkit-mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
-  mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
-}
-
 /* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
 ::view-transition-group(vt-overlay),
 ::view-transition-old(vt-overlay),
@@ -403,4 +317,261 @@ input[type='range'].slider::-moz-range-thumb {
 }
 .group:hover .spin-hover {
   transform: rotate(90deg);
+}
+
+/* =====================================================================
+   The world: sky, lamp, ink, intro
+   ===================================================================== */
+
+.font-serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+.font-mm {
+  font-family: var(--font-mm);
+}
+
+/* horizon glow behind every page (colour set from scroll in Sky.tsx) */
+.sky-glow {
+  background: radial-gradient(90% 100% at 50% 100%, var(--glow, transparent) 0%, transparent 70%);
+}
+
+/* film grain: an SVG turbulence tile, almost invisible, so flat darks never band */
+.grain {
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* the lamp: a warm pool of light centred on the pointer */
+.lamp {
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 190 110 / 0.1), rgb(255 160 80 / 0.04) 45%, transparent 100%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.6s;
+  will-change: transform;
+}
+.lamp.on {
+  opacity: 1;
+}
+.dawn .lamp {
+  display: none;
+}
+
+/* ink: a dim layer that is always readable, and a lit copy revealed around the lamp */
+.ink {
+  position: relative;
+  display: block;
+  --lx: -999px;
+  --ly: -999px;
+}
+span.ink {
+  display: inline-block;
+}
+.ink-base {
+  opacity: 0.62;
+}
+.ink-lit {
+  position: absolute;
+  inset: 0;
+  color: var(--accent);
+  text-shadow: 0 0 18px color-mix(in oklab, var(--accent) 55%, transparent);
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(170px circle at var(--lx) var(--ly), #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 100%);
+  mask-image: radial-gradient(170px circle at var(--lx) var(--ly), #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 100%);
+}
+[data-lights='on'] .ink-base {
+  opacity: 0;
+}
+[data-lights='on'] .ink-lit {
+  -webkit-mask-image: none;
+  mask-image: none;
+  text-shadow: none;
+}
+@media (hover: none) {
+  .ink-base {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- intro: lighting the lantern ---------- */
+.intro-veil {
+  display: none;
+}
+html.intro .intro-veil {
+  display: grid;
+}
+html.intro-done .intro-veil {
+  opacity: 0;
+  transition: opacity 0.85s cubic-bezier(0.65, 0, 0.35, 1);
+  pointer-events: none;
+}
+html.intro body {
+  overflow: hidden;
+}
+.intro-flame {
+  background: radial-gradient(circle, #fff6e0 0%, #ffc875 35%, #ff7a45 70%, transparent 72%);
+  box-shadow: 0 0 40px 12px rgb(255 160 80 / 0.45), 0 0 140px 50px rgb(255 120 60 / 0.18);
+  animation: flame-in 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both, flicker-soft 0.18s steps(2) 1.6s infinite alternate;
+}
+@keyframes flame-in {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  26% {
+    transform: scale(0.25);
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 1;
+  }
+}
+@keyframes flicker-soft {
+  to {
+    opacity: 0.86;
+    transform: scale(1.52) translateY(-1px);
+  }
+}
+.intro-line {
+  animation: line-in 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.75s both;
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    letter-spacing: 0.06em;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    letter-spacing: 0;
+  }
+}
+
+/* entrance choreography waits for the intro (pure CSS: --d is the intro's length, or 0) */
+:root {
+  --d: 0s;
+}
+html.intro {
+  --d: 2.5s;
+}
+.rise {
+  animation: rise 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--d) + var(--i, 0) * 90ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+.fade-in {
+  animation: fade 2.2s ease both;
+  animation-delay: calc(var(--d) + var(--i, 0) * 90ms);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* a lantern drawn in CSS (fallbacks, the dawn send-off, small icons) */
+.css-lantern {
+  position: relative;
+  width: 1em;
+  height: 1.3em;
+  border-radius: 38% 38% 22% 22% / 30% 30% 16% 16%;
+  background: radial-gradient(60% 50% at 50% 78%, #fff3d6 0%, #ffc46e 35%, #ff8a45 75%, #c2410c 100%);
+  box-shadow: 0 0 1.2em 0.3em rgb(255 150 70 / 0.45), 0 0 4em 1.4em rgb(255 120 60 / 0.18);
+}
+.css-lantern::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(90deg, transparent 0 22%, rgb(120 40 10 / 0.18) 22% 24%);
+}
+
+/* chapter numerals and rules */
+.hairline {
+  background: linear-gradient(90deg, transparent, var(--line-2) 12%, var(--line-2) 88%, transparent);
+  height: 1px;
+}
+
+/* a gently swaying element (lanterns) */
+.sway {
+  animation: sway 6s ease-in-out infinite;
+  transform-origin: 50% -40%;
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+.bob {
+  animation: bob 5s ease-in-out infinite;
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.lin-glow {
+  text-shadow: 0 0 28px rgb(255 170 90 / 0.45), 0 0 80px rgb(255 130 60 / 0.25);
+}
+
+/* the portrait: a dim moon that takes colour under the lamp */
+.portrait-dim {
+  filter: grayscale(1) sepia(0.35) brightness(0.55) contrast(1.05);
+  opacity: 1 !important;
+}
+.portrait .ink-lit {
+  -webkit-mask-image: radial-gradient(200px circle at var(--lx) var(--ly), #000 0%, rgb(0 0 0 / 0.6) 50%, transparent 100%);
+  mask-image: radial-gradient(200px circle at var(--lx) var(--ly), #000 0%, rgb(0 0 0 / 0.6) 50%, transparent 100%);
+  filter: sepia(0.15) saturate(1.05);
+}
+@media (hover: none) {
+  .portrait-dim {
+    filter: grayscale(0.4) sepia(0.25) brightness(0.8);
+  }
+}
+.index-row {
+  position: relative;
+}
+.index-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 120% at 20% 50%, color-mix(in oklab, var(--acc) 12%, transparent), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+.index-row:hover::before,
+.index-row:focus-visible::before {
+  opacity: 1;
 }

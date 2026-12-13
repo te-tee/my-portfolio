@@ -4,6 +4,9 @@
 export const profile = {
   name: 'Phyo Wai Lin',
   short: 'Phyo',
+  // Confirmed by Phyo: the name in Burmese script; လင်း (Lin) means "bright".
+  nameNative: 'ဖြိုးဝေလင်း',
+  linNative: 'လင်း',
   role: 'Data Analytics × AI & Machine Learning Engineer',
   location: 'Hildesheim, Germany',
   timezone: 'Europe/Berlin',

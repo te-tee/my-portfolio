@@ -110,7 +110,7 @@ export function Button({
   className?: string;
 } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
   const cls = cx(
-    'btn group relative isolate inline-flex items-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-medium select-none',
+    'btn group relative isolate inline-flex items-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-medium select-none',
     variant === 'primary' && 'bg-paper text-ink hover:text-on-accent hover:shadow-[0_12px_32px_-12px_color-mix(in_oklab,var(--accent)_75%,transparent)]',
     variant === 'ghost' && 'border border-line-2 text-paper hover:border-paper/40',
     variant === 'quiet' && 'text-muted hover:text-paper',

@@ -8,18 +8,18 @@ import { useUI } from './UIProvider';
 import { cx } from '@/lib/utils';
 import { Magnetic } from './ui';
 import Icon from './Icon';
-import { toggleTheme, useTheme } from '@/lib/theme';
+import { setLights, useLights } from '@/lib/lamp';
+import NightClock from './world/NightClock';
 import { useLang } from '@/lib/i18n';
 import LangToggle from './LangToggle';
 import { toggleMusic, useMusic } from '@/lib/sound';
 import { Bars } from './SoundDock';
 import { smoothScrollTo } from '@/lib/scroll';
-import Altimeter from './descent/Altimeter';
 
 const links = [
   { id: 'work', en: 'Work', de: 'Projekte' },
   { id: 'journey', en: 'Journey', de: 'Werdegang' },
-  { id: 'toolbox', en: 'Toolbox', de: 'Skills' },
+  { id: 'toolbox', en: 'Skills', de: 'Skills' },
   { id: 'contact', en: 'Contact', de: 'Kontakt' },
 ];
 
@@ -29,7 +29,7 @@ export default function Nav() {
   const [active, setActive] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
-  const theme = useTheme();
+  const lights = useLights();
   const { t } = useLang();
   const music = useMusic();
   const pathname = usePathname();
@@ -104,15 +104,16 @@ export default function Nav() {
       >
         <div className="flex items-center">
         <Link href="/" onClick={goTop} className="group flex items-center gap-2.5 pl-1" aria-label={t('Phyo Wai Lin, back to top', 'Phyo Wai Lin, zurück nach oben')}>
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-paper font-display text-[14px] text-ink transition-all duration-500 group-hover:-rotate-12 group-hover:bg-accent group-hover:text-on-accent">
-            P
+          <span aria-hidden className="css-lantern sway text-[13px] transition-transform duration-500 group-hover:scale-110" />
+          <span className="hidden font-serif text-[19px] sm:inline">
+            Phyo Wai <em className="text-accent">Lin</em>
           </span>
-          <span className="hidden text-sm font-medium sm:inline">Phyo Wai Lin</span>
         </Link>
-        {/* scroll progress as a falling loss curve (home page only: it follows the traveller) */}
-        <div className="ml-1 sm:ml-3">
-          <Altimeter />
+        <div className="ml-3 hidden lg:block">
+          <NightClock />
         </div>
+        {/* scroll progress as a falling loss curve (home page only: it follows the traveller) */}
+
         </div>
 
         {/* one pill: follows the hovered link, then glides back to the current section */}
@@ -156,23 +157,16 @@ export default function Nav() {
           <Magnetic>
           <button
             type="button"
-            onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
-            aria-label={theme === 'dark' ? t('Switch to light theme', 'Zum hellen Design wechseln') : t('Switch to dark theme', 'Zum dunklen Design wechseln')}
-            className="press group grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-line-2 text-muted hover:border-accent/60 hover:text-accent md:h-[30px] md:w-[30px]"
+            onClick={() => setLights(!lights)}
+            aria-pressed={lights}
+            aria-label={lights ? t('Lights off: hide the ink again', 'Licht aus: Tinte wieder verbergen') : t('Lights on: reveal all ink (sources and limits)', 'Licht an: alle Tinte zeigen (Quellen und Grenzen)')}
+            title={t('Lights: reveal all ink', 'Licht: alle Tinte zeigen')}
+            className={cx(
+              'press group grid h-9 w-9 place-items-center overflow-hidden rounded-full border md:h-[30px] md:w-[30px]',
+              lights ? 'border-accent/70 bg-accent-soft text-accent' : 'border-line-2 text-muted hover:border-accent/60 hover:text-accent',
+            )}
           >
-            {/* day/night dial: both icons swing around a pivot below the button, like the sun and moon setting */}
-            <span className="relative block h-[15px] w-[15px]">
-              <span
-                className={cx('absolute inset-0 origin-[50%_260%] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.34,1.4,0.64,1)]', theme === 'dark' ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0')}
-              >
-                <Icon name="sun" size={15} className="transition-transform duration-700 group-hover:rotate-45" />
-              </span>
-              <span
-                className={cx('absolute inset-0 origin-[50%_260%] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.34,1.4,0.64,1)]', theme === 'light' ? 'rotate-0 opacity-100' : 'rotate-90 opacity-0')}
-              >
-                <Icon name="moon" size={15} className="transition-transform duration-500 group-hover:-rotate-12" />
-              </span>
-            </span>
+            <Icon name="sun" size={15} className={cx('transition-transform duration-700', lights ? 'rotate-90' : 'group-hover:rotate-45')} />
           </button>
           </Magnetic>
           <button
