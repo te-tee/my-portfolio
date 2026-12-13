@@ -14,6 +14,7 @@
 import { useEffect, useRef } from 'react';
 import { usePrefersReducedMotion } from '@/lib/hooks';
 import { alpha, palette } from '@/lib/theme';
+import { descent } from '@/lib/descent';
 
 type Waypoint = { y: number; x: number };
 const READ = 0.55; // reading line, fraction of viewport height
@@ -144,6 +145,11 @@ export default function Traveller() {
         ball.landed = false;
         window.dispatchEvent(new CustomEvent('descent:lifted'));
       }
+
+      // publish for the altimeter
+      descent.progress = Math.min(1, Math.max(0, (ball.y - start.y) / (end.y - start.y || 1)));
+      descent.visible = ball.alpha;
+      descent.landed = ball.landed;
 
       trail.push([ball.x, ball.y]);
       if (trail.length > 64) trail.shift();
