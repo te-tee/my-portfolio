@@ -12,6 +12,8 @@ import { place } from './parts';
 export type Person = {
   x: number;
   z: number;
+  /** standing on something (a stage, a terrace) */
+  y?: number;
   ry?: number;
   cloth: C;
   skin?: C;
@@ -104,6 +106,7 @@ export class People {
     for (let i = 0; i < this.list.length; i++) {
       const it = this.list[i];
       let x = it.x, z = it.z, ry = it.ry ?? 0, y = 0, fade = 1;
+      const base = it.y ?? 0;
       const ph = this.phase[i];
       if (it.path) {
         const u = (((it.u! + t * (it.speed ?? 0.012)) % 1) + 1) % 1;
@@ -122,7 +125,7 @@ export class People {
       e.set(0, ry, 0);
       q.setFromEuler(e);
       s.set(sc, it.sit ? sc * 0.72 : sc, sc);
-      m.compose(p.set(x, y, z), q, s);
+      m.compose(p.set(x, y + base, z), q, s);
       this.body.setMatrixAt(i, m);
       this.head.setMatrixAt(i, m);
       if (this.hatIdx[h] === i) this.hat.setMatrixAt(h++, m);

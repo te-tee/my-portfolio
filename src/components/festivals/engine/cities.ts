@@ -21,6 +21,8 @@ export type CityBuild = {
   /** near: the camera is close enough for the small things (people) to matter */
   update: (t: number, dt: number, near: boolean) => void;
   festival: Record<string, THREE.Vector3>;
+  /** landmarks with a story of their own (Bagan) */
+  place?: Record<string, THREE.Vector3>;
   food: Record<string, { pos: THREE.Vector3; ry: number }>;
   signs: Signs;
   water?: THREE.BufferGeometry;
@@ -30,14 +32,14 @@ export type CityBuild = {
 };
 
 /** build a small kit into a group, halos included */
-function group(k: Kit, ctx: Ctx) {
+export function group(k: Kit, ctx: Ctx) {
   const g = k.build(ctx.mats);
   if (k.halos.length) g.add(haloPoints(k.halos, ctx.halo));
   return g;
 }
 
 /** reject-sample free spots for filler buildings and trees */
-function scatter(k: Kit, n: number, minR: number, maxR: number, ok: (x: number, z: number) => boolean, spacing: number, taken: [number, number][] = []) {
+export function scatter(k: Kit, n: number, minR: number, maxR: number, ok: (x: number, z: number) => boolean, spacing: number, taken: [number, number][] = []) {
   const out: [number, number][] = [];
   for (let i = 0; i < n * 30 && out.length < n; i++) {
     const a = k.r(0, Math.PI * 2), r = Math.sqrt(k.r((minR / maxR) ** 2, 1)) * maxR;
@@ -52,7 +54,7 @@ function scatter(k: Kit, n: number, minR: number, maxR: number, ok: (x: number, 
 /** the camera looks at a food from a little to the right of straight in front of its stall */
 export const FOOD_CAM = 0.16;
 /** keep a clear line of sight from where the camera sits when it looks at a food */
-function corridor(p: THREE.Vector3, yaw: number) {
+export function corridor(p: THREE.Vector3, yaw: number) {
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
   return (x: number, z: number) => {
     const t = (x - p.x) * dx + (z - p.z) * dz;
@@ -62,7 +64,7 @@ function corridor(p: THREE.Vector3, yaw: number) {
   };
 }
 
-const inRect = (x: number, z: number, x0: number, z0: number, x1: number, z1: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
+export const inRect = (x: number, z: number, x0: number, z0: number, x1: number, z1: number) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
 
 /* ============================================================== Hildesheim · winter */
 function hildesheim(_ctx: Ctx): CityBuild {
@@ -917,4 +919,4 @@ function muenchen(ctx: Ctx): CityBuild {
   };
 }
 
-export const CITY_BUILDERS: Record<CityId, (ctx: Ctx) => CityBuild> = { hildesheim, koeln, muenchen };
+export const CITY_BUILDERS: Partial<Record<CityId, (ctx: Ctx) => CityBuild>> = { hildesheim, koeln, muenchen };

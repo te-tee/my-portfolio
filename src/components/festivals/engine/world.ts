@@ -10,15 +10,15 @@ import * as THREE from 'three';
 import type { CityId, Country } from '@/content/festivals';
 import { haloPoints, type Bucket } from './kit';
 import { glowMats, haloMat, landMat, makeShared, particles, routeMat, toon, voidMat, waterMat, type Shared } from './materials';
-import { buildGermany, toXZ } from './germany';
-import { CITY_BUILDERS, FOOD_CAM, type CityBuild } from './cities';
+import { FOOD_CAM, type CityBuild } from './cities';
+import type { CountryDef } from './map';
 import { setSignFont } from './detail';
 import { PL, R } from './parts';
 import { foodKit } from './foods';
 
-export type Focus = { kind: 'overview' } | { kind: 'city'; id: CityId } | { kind: 'festival'; id: string } | { kind: 'food'; id: string };
+export type Focus = { kind: 'overview' } | { kind: 'city'; id: CityId } | { kind: 'festival'; id: string } | { kind: 'food'; id: string } | { kind: 'place'; id: string };
 
-type Anchor = { id: string; kind: 'city' | 'festival' | 'food'; city: CityId; pos: THREE.Vector3; hit: THREE.Vector3; r: number; ry?: number };
+type Anchor = { id: string; kind: 'city' | 'festival' | 'food' | 'place'; city: CityId; pos: THREE.Vector3; hit: THREE.Vector3; r: number; ry?: number };
 type Cam = { tx: number; ty: number; tz: number; dist: number; yaw: number; pitch: number };
 
 const DAY = {
@@ -110,6 +110,7 @@ export class World {
   private v2 = new THREE.Vector2();
   private ro!: ResizeObserver;
   private country: Country;
+  private def: CountryDef;
   private opts: WorldOpts;
   private canvas: HTMLCanvasElement;
   private shadowHalf = 0;
@@ -118,9 +119,10 @@ export class World {
   private maxDt = typeof location !== 'undefined' && location.search.includes('capture') ? 0.6 : 0.05;
   ready: Promise<void>;
 
-  constructor(canvas: HTMLCanvasElement, country: Country, opts: WorldOpts) {
+  constructor(canvas: HTMLCanvasElement, country: Country, def: CountryDef, opts: WorldOpts) {
     this.canvas = canvas;
     this.country = country;
+    this.def = def;
     this.opts = opts;
     setSignFont(getComputedStyle(document.body).fontFamily || 'sans-serif');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
@@ -157,12 +159,13 @@ export class World {
 
     // map
     const cityXZ = country.cities.map((c) => {
-      const [x, z] = toXZ(...c.at);
-      const nudge: Record<string, [number, number]> = { koeln: [5, 0], muenchen: [0, -5] };
-      const [nx, nz] = nudge[c.id] ?? [0, 0];
+      const fixed = def.at?.[c.id];
+      if (fixed) return { id: c.id, x: fixed[0], z: fixed[1] };
+      const [x, z] = def.toXZ(...c.at);
+      const [nx, nz] = def.nudge?.[c.id] ?? [0, 0];
       return { id: c.id, x: x + nx, z: z + nz };
     });
-    const map = buildGermany(cityXZ.map((c) => ({ x: c.x, z: c.z, r: R + 2 })));
+    const map = def.map(cityXZ.map((c) => ({ x: c.x, z: c.z, r: R + 2 })));
     const land = landMat(
       cityXZ.map((c) => new THREE.Vector3(c.x, c.z, 1.2)),
       this.sh,
@@ -189,7 +192,7 @@ export class World {
     // cities
     const ctx = { mats: this.mats, halo: this.haloM };
     for (const c of cityXZ) {
-      const build = CITY_BUILDERS[c.id as CityId](ctx);
+      const build = def.cities[c.id as CityId]!(ctx);
       const origin = new THREE.Vector3(c.x, PL, c.z);
       const g = build.kit.build(this.mats);
       if (build.kit.halos.length) g.add(haloPoints(build.kit.halos, this.haloM));
@@ -213,6 +216,10 @@ export class World {
         const pos = p.clone().add(origin);
         this.anchors.push({ id: fid, kind: 'festival', city: meta.id, pos: pos.clone().setY(pos.y + 3.2), hit: pos, r: 4.2 });
       }
+      for (const [pid, p] of Object.entries(build.place ?? {})) {
+        const pos = p.clone().add(origin);
+        this.anchors.push({ id: pid, kind: 'place', city: meta.id, pos: pos.clone().setY(pos.y + 2.4), hit: pos, r: 4.4 });
+      }
       // each food is served on its stall's counter, turned a little towards the customer
       for (const [fid, f] of Object.entries(build.food)) {
         const base = f.pos.clone().add(origin);
@@ -232,7 +239,7 @@ export class World {
       }
     }
 
-    // the route: Hildesheim → Köln → München, arcing over the map
+    // the route from city to city, arcing over the map
     {
       const order = country.cities.map((c) => cityXZ.find((x) => x.id === c.id)!);
       for (let i = 0; i < order.length - 1; i++) {
@@ -363,6 +370,7 @@ export class World {
     if (f.kind === 'overview') return null;
     if (f.kind === 'city') return f.id;
     if (f.kind === 'festival') return this.country.festivals.find((x) => x.id === f.id)?.city ?? null;
+    if (f.kind === 'place') return this.country.places.find((x) => x.id === f.id)?.city ?? null;
     return this.country.foods.find((x) => x.id === f.id)?.city ?? null;
   }
 
@@ -370,8 +378,9 @@ export class World {
     const aspect = this.size.w / this.size.h || 1.6;
     const narrow = aspect < 0.9;
     if (f.kind === 'overview') {
-      const d = 430 / Math.min(1, aspect * 0.7);
-      return { tx: 0, ty: 0, tz: 4, dist: Math.min(d, 1100), yaw: 0.0, pitch: 1.08 };
+      const v = this.def.view;
+      const d = v.dist / Math.min(1, aspect * 0.7);
+      return { tx: v.x, ty: 0, tz: v.z, dist: Math.min(d, v.dist * 2.6), yaw: 0.0, pitch: 1.08 };
     }
     if (f.kind === 'city') {
       const c = this.cities.get(f.id)!;
@@ -379,6 +388,7 @@ export class World {
     }
     const a = this.anchors.find((x) => x.id === f.id)!;
     const city = this.cities.get(a.city)!;
+    if (f.kind === 'place') return { tx: a.hit.x, ty: a.hit.y + 1, tz: a.hit.z, dist: narrow ? 40 : 28, yaw: city.build.yaw + 0.35, pitch: 0.55 };
     if (f.kind === 'festival') return { tx: a.hit.x, ty: a.hit.y, tz: a.hit.z + 1, dist: narrow ? 44 : 32, yaw: city.build.yaw + 0.25, pitch: 0.7 };
     return { tx: a.hit.x, ty: a.hit.y, tz: a.hit.z, dist: narrow ? 6.4 : 4.4, yaw: (a.ry ?? city.build.yaw) + FOOD_CAM, pitch: 0.34 };
   }
@@ -548,7 +558,7 @@ export class World {
 
   private updateLabels() {
     const vis = new Set(this.visibleAnchors().map((a) => a.id));
-    const active = this.focus.kind === 'festival' || this.focus.kind === 'food' ? this.focus.id : null;
+    const active = this.focus.kind === 'festival' || this.focus.kind === 'food' || this.focus.kind === 'place' ? this.focus.id : null;
     const { w, h } = this.size;
     const settled = this.tw > 0.55;
     for (const a of this.anchors) {

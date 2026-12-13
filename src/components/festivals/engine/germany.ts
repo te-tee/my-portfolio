@@ -4,6 +4,8 @@
  */
 import * as THREE from 'three';
 import { Kit } from './kit';
+import { ribbon, slab, inside, type Avoid, type CountryDef, type MapBuild } from './map';
+import { CITY_BUILDERS } from './cities';
 
 export const K = 30;
 const LON0 = 10.45, LAT0 = 51.15;
@@ -44,68 +46,9 @@ const DOTS: [number, number][] = [
   [13.4, 52.52], [9.99, 53.55], [8.68, 50.11], [9.73, 52.37], [13.74, 51.05], [12.37, 51.34], [9.18, 48.78], [11.08, 49.45], [7.47, 51.51], [8.8, 53.08], [6.78, 51.23],
 ];
 
-function inside(x: number, z: number, poly: [number, number][]) {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-  }
-  return c;
-}
-
-/** A flat ribbon along a polyline, a hair above the land. */
-export function ribbon(pts: THREE.Vector2[], w: number, y: number) {
-  const curve = new THREE.SplineCurve(pts);
-  const n = Math.max(8, pts.length * 8);
-  const P = curve.getSpacedPoints(n);
-  const pos: number[] = [];
-  const idx: number[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)];
-    const dx = b.x - a.x, dz = b.y - a.y;
-    const l = Math.hypot(dx, dz) || 1;
-    const nx = -dz / l, nz = dx / l;
-    const ww = w * (0.55 + 0.45 * Math.min(1, i / (n * 0.5)));
-    pos.push(P[i].x + nx * ww, y, P[i].y + nz * ww, P[i].x - nx * ww, y, P[i].y - nz * ww);
-    if (i < n) {
-      const k = i * 2;
-      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-export type MapBuild = {
-  land: THREE.BufferGeometry;
-  rivers: THREE.BufferGeometry[];
-  kit: Kit;
-  outline: [number, number][];
-};
-
-export function buildGermany(avoid: { x: number; z: number; r: number }[]): MapBuild {
+export function buildGermany(avoid: Avoid): MapBuild {
   const outline = BORDER.map(([lon, lat]) => toXZ(lon, lat));
-  // land slab: shape in (x, -z), extruded up, then laid flat with its top at y = 0
-  const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const depth = 4;
-  const land = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 1.4, bevelSize: 1.6, bevelSegments: 2, curveSegments: 1 });
-  land.rotateX(-Math.PI / 2);
-  land.translate(0, -(depth + 1.4), 0);
-  land.deleteAttribute('uv');
-  // vertex colours: sage on top, darker earth on the sides
-  const p = land.attributes.position;
-  const nrm = land.attributes.normal;
-  const col = new Float32Array(p.count * 3);
-  const top = new THREE.Color('#a9bc8c'), side = new THREE.Color('#6f7f5e'), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const up = nrm.getY(i);
-    c.copy(side).lerp(top, THREE.MathUtils.smoothstep(up, 0.4, 0.95));
-    col.set([c.r, c.g, c.b], i * 3);
-  }
-  land.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const land = slab(outline, '#a9bc8c', '#6f7f5e');
 
   const rivers = RIVERS.map((r) => ribbon(r.pts.map(([lo, la]) => new THREE.Vector2(...toXZ(lo, la))), r.w * 0.5, 0.06));
 
@@ -167,5 +110,13 @@ export function buildGermany(avoid: { x: number; z: number; r: number }[]): MapB
     for (let j = 0; j < 5; j++) kit.box(kit.r(0.4, 0.8), kit.r(0.6, 1.8), kit.r(0.4, 0.8), x + kit.r(-0.8, 0.8), 0.4, z + kit.r(-0.8, 0.8), '#e9e3d6');
     kit.lamp(0.18, x, 2.6, z, '#ffd27a', 3.5);
   }
-  return { land, rivers, kit, outline };
+  return { land, rivers, kit };
 }
+
+export const GERMANY: CountryDef = {
+  toXZ,
+  nudge: { koeln: [5, 0], muenchen: [0, -5] },
+  map: buildGermany,
+  cities: CITY_BUILDERS,
+  view: { x: 0, z: 4, dist: 430 },
+};

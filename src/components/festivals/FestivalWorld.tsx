@@ -5,35 +5,55 @@
  * (plain three.js, loaded on demand); this file is the interface around it: labels pinned to
  * the scene, the side panel (a bottom sheet on phones), the route stepper and the keyboard.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { cx } from '@/lib/utils';
-import { germany, isOn, type City, type Festival, type Food, type L } from '@/content/festivals';
+import { germany, isOn, type City, type Country, type Festival, type Food, type L, type Place } from '@/content/festivals';
+import { myanmar, singapore, thailand } from '@/content/festivals-asia';
 import type { Focus, World } from './engine/world';
 
-const country = germany;
+const COUNTRIES: Country[] = [germany, myanmar, singapore, thailand];
+const CountryCtx = createContext<Country>(germany);
+const useCountry = () => useContext(CountryCtx);
+const SwitchCtx = createContext<(c: Country) => void>(() => {});
 const EASE = [0.16, 1, 0.3, 1] as const;
-const TINT: Record<string, string> = { hildesheim: '#c0392b', koeln: '#d42f3a', muenchen: '#3d78c4' };
+const TINT: Record<string, string> = {
+  hildesheim: '#c0392b',
+  koeln: '#d42f3a',
+  muenchen: '#3d78c4',
+  yangon: '#d4a017',
+  bagan: '#b5562f',
+  chinatown: '#d42f3a',
+  geylang: '#2f9e5b',
+  marinabay: '#3a7bd5',
+  bangkok: '#e07b2a',
+};
 
 const keyOf = (f: Focus) => (f.kind === 'overview' ? 'overview' : `${f.kind}:${f.id}`);
-const cityOfFocus = (f: Focus): City | null => {
+const cityOfFocus = (country: Country, f: Focus): City | null => {
   if (f.kind === 'overview') return null;
   if (f.kind === 'city') return country.cities.find((c) => c.id === f.id) ?? null;
-  const cid = f.kind === 'festival' ? country.festivals.find((x) => x.id === f.id)?.city : country.foods.find((x) => x.id === f.id)?.city;
+  const list: { id: string; city: string }[] = f.kind === 'festival' ? country.festivals : f.kind === 'place' ? country.places : country.foods;
+  const cid = list.find((x) => x.id === f.id)?.city;
   return country.cities.find((c) => c.id === cid) ?? null;
 };
-const parent = (f: Focus): Focus => {
-  if (f.kind === 'festival' || f.kind === 'food') return { kind: 'city', id: cityOfFocus(f)!.id };
+const parent = (country: Country, f: Focus): Focus => {
+  if (f.kind === 'festival' || f.kind === 'food' || f.kind === 'place') return { kind: 'city', id: cityOfFocus(country, f)!.id };
   return { kind: 'overview' };
 };
-function fromHash(h: string): Focus | null {
+/** ids are unique across countries, so the hash alone says where you are */
+function fromHash(h: string): { country: Country; focus: Focus } | null {
   const id = decodeURIComponent(h.replace(/^#/, ''));
   if (!id) return null;
-  if (country.cities.some((c) => c.id === id)) return { kind: 'city', id: id as City['id'] };
-  if (country.festivals.some((c) => c.id === id)) return { kind: 'festival', id };
-  if (country.foods.some((c) => c.id === id)) return { kind: 'food', id };
+  for (const country of COUNTRIES) {
+    if (country.id === id) return { country, focus: { kind: 'overview' } };
+    if (country.cities.some((c) => c.id === id)) return { country, focus: { kind: 'city', id: id as City['id'] } };
+    if (country.festivals.some((c) => c.id === id)) return { country, focus: { kind: 'festival', id } };
+    if (country.places.some((c) => c.id === id)) return { country, focus: { kind: 'place', id } };
+    if (country.foods.some((c) => c.id === id)) return { country, focus: { kind: 'food', id } };
+  }
   return null;
 }
 
@@ -57,12 +77,14 @@ function OnNow({ f }: { f: Festival }) {
 }
 
 function Crumbs({ focus, go }: { focus: Focus; go: (f: Focus) => void }) {
+  const country = useCountry();
   const { lang } = useLang();
-  const city = cityOfFocus(focus);
+  const city = cityOfFocus(country, focus);
   const items: { label: string; f: Focus }[] = [{ label: country.name[lang], f: { kind: 'overview' } }];
   if (city) items.push({ label: city.name[lang], f: { kind: 'city', id: city.id } });
   if (focus.kind === 'festival') items.push({ label: country.festivals.find((x) => x.id === focus.id)!.name[lang], f: focus });
   if (focus.kind === 'food') items.push({ label: country.foods.find((x) => x.id === focus.id)!.name[lang], f: focus });
+  if (focus.kind === 'place') items.push({ label: country.places.find((x) => x.id === focus.id)!.name[lang], f: focus });
   return (
     <nav aria-label="Breadcrumb" className="slate flex flex-wrap items-center gap-x-2 gap-y-1 text-faint">
       {items.map((it, i) => (
@@ -120,18 +142,22 @@ function FoodCard({ f, go, i }: { f: Food; go: (x: Focus) => void; i: number }) 
 /* ---------------------------------------------------------------- panel views */
 
 function OverviewView({ go }: { go: (f: Focus) => void }) {
+  const country = useCountry();
   const { t, lang } = useLang();
   return (
     <div className="space-y-7">
       <div>
-        <p className="slate text-accent">{t('Festivals & Food · 01', 'Feste & Essen · 01')}</p>
-        <h1 className="display mt-3 text-[clamp(44px,5vw,68px)] text-paper uppercase">{country.name[lang]}</h1>
+        <p className="slate text-accent">
+          {t('Festivals & Food', 'Feste & Essen')} · {String(COUNTRIES.indexOf(country) + 1).padStart(2, '0')}
+        </p>
+        <h1 className="display mt-3 text-[clamp(36px,3.9vw,58px)] break-words text-paper uppercase">{country.name[lang]}</h1>
         <p className="mt-4 text-[15.5px] leading-relaxed text-muted text-pretty">{country.intro[lang]}</p>
       </div>
-      <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line">
+      <div className={cx('grid gap-px overflow-hidden rounded-2xl border border-line bg-line', country.places.length ? 'grid-cols-4' : 'grid-cols-3')}>
         {[
           [country.cities.length, t('Cities', 'Städte')],
           [country.festivals.length, t('Festivals', 'Feste')],
+          ...(country.places.length ? [[country.places.length, t('Places', 'Orte')]] : []),
           [country.foods.length, t('Foods', 'Gerichte')],
         ].map(([n, l]) => (
           <div key={l as string} className="bg-ink-2 px-4 py-3">
@@ -157,7 +183,7 @@ function OverviewView({ go }: { go: (f: Focus) => void }) {
                     {fest.some((f) => isOn(f)) && <span className="pulse-dot size-1.5 rounded-full bg-accent text-accent" />}
                   </span>
                   <span className="block truncate text-[13px] text-muted">
-                    {fest.map((f) => f.name[lang]).join(' · ')} · {c.region[lang]}
+                    {[...fest.map((f) => f.name[lang]), ...country.places.filter((p) => p.city === c.id).map((p) => p.name[lang]), c.region[lang]].join(' · ')}
                   </span>
                 </span>
                 <span aria-hidden className="text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-paper">
@@ -168,14 +194,101 @@ function OverviewView({ go }: { go: (f: Focus) => void }) {
           );
         })}
       </ol>
+      <OtherCountries />
+    </div>
+  );
+}
+
+function OtherCountries() {
+  const { t, lang } = useLang();
+  const country = useCountry();
+  const pick = useContext(SwitchCtx);
+  return (
+    <section>
+      <h3 className="slate mb-3 text-faint">{t('More countries', 'Weitere Länder')}</h3>
+      <div className="grid grid-cols-3 gap-2">
+        {COUNTRIES.filter((c) => c.id !== country.id).map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => pick(c)}
+            className="group rounded-2xl border border-line bg-ink-2/60 px-3 py-3 text-left transition-[border-color,background-color] hover:border-line-2 hover:bg-ink-2"
+          >
+            <span className="font-mono text-[11px] font-semibold text-faint">{String(COUNTRIES.indexOf(c) + 1).padStart(2, '0')}</span>
+            <span className="mt-1 block text-[14px] font-semibold text-paper">{c.name[lang]}</span>
+            <span className="slate mt-0.5 block text-[9.5px] text-muted">
+              {c.cities.length} {c.cities.length === 1 ? t('city', 'Stadt') : t('cities', 'Städte')}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PlaceCard({ p, go, i }: { p: Place; go: (x: Focus) => void; i: number }) {
+  const { lang } = useLang();
+  return (
+    <button
+      type="button"
+      onClick={() => go({ kind: 'place', id: p.id })}
+      className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-ink-2/60 p-3 pr-4 text-left transition-[border-color,background-color] hover:border-line-2 hover:bg-ink-2"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft font-mono text-[12px] font-semibold text-accent">{String(i + 1).padStart(2, '0')}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-paper">{p.name[lang]}</span>
+        <span className="block truncate text-[13px] text-muted">{p.built[lang]}</span>
+      </span>
+      <span aria-hidden className="text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-paper">
+        →
+      </span>
+    </button>
+  );
+}
+
+function PlaceView({ p, go }: { p: Place; go: (x: Focus) => void }) {
+  const { t, lang } = useLang();
+  const country = useCountry();
+  const list = country.places.filter((x) => x.city === p.city);
+  const next = list[(list.indexOf(p) + 1) % list.length];
+  return (
+    <div className="space-y-7">
+      <div>
+        <p className="slate text-faint">{p.built[lang]}</p>
+        <h2 className="display mt-3 text-[clamp(30px,3.1vw,46px)] break-words text-paper uppercase">{p.name[lang]}</h2>
+        {p.local !== p.name[lang] && <p className="slate mt-3 text-accent">“{p.local}”</p>}
+        <p className="mt-5 text-[18px] font-semibold leading-snug text-paper text-pretty">{p.tagline[lang]}</p>
+      </div>
+      <div className="space-y-4 text-[15.5px] leading-relaxed text-muted">
+        {p.body.map((b, i) => (
+          <p key={i} className="text-pretty">
+            {b[lang]}
+          </p>
+        ))}
+      </div>
+      <Facts facts={p.facts} />
+      {list.length > 1 && (
+        <button
+          type="button"
+          onClick={() => go({ kind: 'place', id: next.id })}
+          className="slate flex w-full items-center justify-between rounded-full border border-line-2 px-5 py-3 text-paper transition-colors hover:border-paper"
+        >
+          <span>
+            {t('Next place', 'Nächster Ort')} · {next.name[lang]}
+          </span>
+          <span aria-hidden>→</span>
+        </button>
+      )}
     </div>
   );
 }
 
 function CityView({ city, go }: { city: City; go: (f: Focus) => void }) {
+  const country = useCountry();
   const { t, lang } = useLang();
   const fests = country.festivals.filter((f) => f.city === city.id);
   const foods = country.foods.filter((f) => f.city === city.id);
+  const places = country.places.filter((p) => p.city === city.id);
   const idx = country.cities.findIndex((c) => c.id === city.id);
   const next = country.cities[(idx + 1) % country.cities.length];
   return (
@@ -187,8 +300,9 @@ function CityView({ city, go }: { city: City; go: (f: Focus) => void }) {
         <h2 className="display mt-3 text-[clamp(40px,4.4vw,60px)] text-paper uppercase">{city.name[lang]}</h2>
         <p className="mt-4 text-[15.5px] leading-relaxed text-muted text-pretty">{city.intro[lang]}</p>
       </div>
+      {fests.length > 0 && (
       <section>
-        <h3 className="slate mb-3 text-faint">{t('Festival', 'Fest')}</h3>
+        <h3 className="slate mb-3 text-faint">{fests.length > 1 ? t('Festivals', 'Feste') : t('Festival', 'Fest')}</h3>
         <div className="space-y-2">
           {fests.map((f) => (
             <button
@@ -211,14 +325,28 @@ function CityView({ city, go }: { city: City; go: (f: Focus) => void }) {
           ))}
         </div>
       </section>
-      <section>
-        <h3 className="slate mb-3 text-faint">{t('Signature food here', 'Typisch hier')}</h3>
-        <div className="space-y-2">
-          {foods.map((f, i) => (
-            <FoodCard key={f.id} f={f} go={go} i={i} />
-          ))}
-        </div>
-      </section>
+      )}
+      {places.length > 0 && (
+        <section>
+          <h3 className="slate mb-3 text-faint">{t('Famous places', 'Berühmte Orte')}</h3>
+          <div className="space-y-2">
+            {places.map((p, i) => (
+              <PlaceCard key={p.id} p={p} go={go} i={i} />
+            ))}
+          </div>
+        </section>
+      )}
+      {foods.length > 0 && (
+        <section>
+          <h3 className="slate mb-3 text-faint">{t('Signature food here', 'Typisch hier')}</h3>
+          <div className="space-y-2">
+            {foods.map((f, i) => (
+              <FoodCard key={f.id} f={f} go={go} i={i} />
+            ))}
+          </div>
+        </section>
+      )}
+      {country.cities.length > 1 && (
       <button
         type="button"
         onClick={() => go({ kind: 'city', id: next.id })}
@@ -229,11 +357,13 @@ function CityView({ city, go }: { city: City; go: (f: Focus) => void }) {
         </span>
         <span aria-hidden>→</span>
       </button>
+      )}
     </div>
   );
 }
 
 function FestivalView({ f, go }: { f: Festival; go: (x: Focus) => void }) {
+  const country = useCountry();
   const { t, lang } = useLang();
   const foods = f.foods.map((id) => country.foods.find((x) => x.id === id)!).filter(Boolean);
   return (
@@ -270,6 +400,7 @@ function FestivalView({ f, go }: { f: Festival; go: (x: Focus) => void }) {
 }
 
 function FoodView({ f, go }: { f: Food; go: (x: Focus) => void }) {
+  const country = useCountry();
   const { t, lang } = useLang();
   const at = country.festivals.filter((x) => x.foods.includes(f.id));
   return (
@@ -309,8 +440,9 @@ function FoodView({ f, go }: { f: Food; go: (x: Focus) => void }) {
 
 /* ---------------------------------------------------------------- labels in the scene */
 
-function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festival' | 'food'; focus: Focus; go: (f: Focus) => void; reg: (id: string, el: HTMLElement | null) => void }) {
-  const { lang } = useLang();
+function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festival' | 'food' | 'place'; focus: Focus; go: (f: Focus) => void; reg: (id: string, el: HTMLElement | null) => void }) {
+  const country = useCountry();
+  const { t, lang } = useLang();
   const ref = useCallback((el: HTMLDivElement | null) => reg(id, el), [id, reg]);
   let title = '', sub = '', num = '', on = false;
   if (kind === 'city') {
@@ -320,6 +452,8 @@ function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festi
     title = c.name[lang];
     // "Cologne Carnival" under "Cologne" reads twice: drop the city's name from the festival's
     sub = fs.map((f) => f.name[lang].replace(new RegExp(`^${c.name[lang]}\\s+`), '')).join(' · ');
+    const ps = country.places.filter((p) => p.city === id).length;
+    if (!sub && ps) sub = `${ps} ${t('famous places', 'berühmte Orte')}`;
     num = String(i + 1).padStart(2, '0');
     on = fs.some((f) => isOn(f));
   } else if (kind === 'festival') {
@@ -327,6 +461,10 @@ function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festi
     title = f.name[lang];
     sub = months(f.months, lang);
     on = isOn(f);
+  } else if (kind === 'place') {
+    const p = country.places.find((x) => x.id === id)!;
+    title = p.name[lang];
+    sub = p.built[lang];
   } else {
     title = country.foods.find((x) => x.id === id)!.name[lang];
   }
@@ -356,12 +494,18 @@ function Label({ id, kind, focus, go, reg }: { id: string; kind: 'city' | 'festi
               <span className="slate block text-[10px] leading-tight whitespace-nowrap text-muted max-sm:hidden">{sub}</span>
             </span>
           </span>
-        ) : kind === 'festival' ? (
+        ) : kind === 'festival' || kind === 'place' ? (
           <span className={cx('flex items-center gap-2.5 rounded-full border py-1.5 pr-4 pl-1.5 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.5)] backdrop-blur-md transition-colors', active ? 'border-accent bg-accent text-on-accent' : 'border-line-2 bg-ink/85 text-paper')}>
             <span className={cx('grid size-7 place-items-center rounded-full', active ? 'bg-on-accent text-accent' : 'bg-accent text-on-accent')}>
-              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1" />
-              </svg>
+              {kind === 'place' ? (
+                <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2v4m-3 4c0-2 1.5-4 3-4s3 2 3 4m-8 4c0-2.2 2.2-4 5-4s5 1.8 5 4M4 21h16M6 21v-7h12v7" />
+                </svg>
+              ) : (
+                <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1" />
+                </svg>
+              )}
             </span>
             <span className="text-left">
               <span className="block text-[14px] leading-tight font-bold whitespace-nowrap">{title}</span>
@@ -397,6 +541,21 @@ export default function FestivalWorld() {
   const [focus, setFocus] = useState<Focus>({ kind: 'overview' });
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [hint, setHint] = useState(true);
+  const [country, setCountry] = useState<Country>(germany);
+  // the hash can name a place in another country: read it before the first build
+  const hashRead = useRef(false);
+
+  const switchCountry = useCallback(
+    (c: Country) => {
+      if (c.id === country.id) return;
+      setPhase('loading');
+      setFocus({ kind: 'overview' });
+      setHint(false);
+      history.replaceState(null, '', location.pathname + location.search + (c.id === germany.id ? '' : `#${c.id}`));
+      setCountry(c);
+    },
+    [country.id],
+  );
 
   const go = useCallback((f: Focus) => {
     setFocus(f);
@@ -413,12 +572,17 @@ export default function FestivalWorld() {
     let disposed = false;
     let w: World | null = null;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    import('./engine/world')
-      .then(async ({ World }) => {
+    Promise.all([import('./engine/world'), import('./engine/countries')])
+      .then(async ([{ World }, { DEFS }]) => {
         // shop signs are painted with the site font, so wait for it
         await document.fonts?.ready;
         if (disposed || !canvas.current) return;
-        w = new World(canvas.current, country, {
+        if (!hashRead.current) {
+          hashRead.current = true;
+          const h = fromHash(location.hash);
+          if (h && h.country.id !== country.id) return setCountry(h.country);
+        }
+        w = new World(canvas.current, country, DEFS[country.id], {
           night: document.documentElement.dataset.theme !== 'light',
           reduced,
           onPick: (f) => {
@@ -431,7 +595,7 @@ export default function FestivalWorld() {
         await w.ready;
         if (disposed) return;
         const initial = fromHash(location.hash);
-        if (initial) setFocus(initial);
+        if (initial && initial.country.id === country.id) setFocus(initial.focus);
         setPhase('ready');
         w.start();
       })
@@ -444,15 +608,15 @@ export default function FestivalWorld() {
       w?.dispose();
       world.current = null;
     };
-  }, []);
+  }, [country]);
 
   // focus → camera, URL
   useEffect(() => {
     if (phase !== 'ready') return;
     world.current?.setFocus(focus);
-    const id = focus.kind === 'overview' ? '' : `#${focus.id}`;
+    const id = focus.kind !== 'overview' ? `#${focus.id}` : country.id === germany.id ? '' : `#${country.id}`;
     history.replaceState(null, '', location.pathname + location.search + id);
-  }, [focus, phase]);
+  }, [focus, phase, country.id]);
 
   // theme → day / night
   useEffect(() => {
@@ -495,7 +659,7 @@ export default function FestivalWorld() {
       if (e.key === 'Escape') {
         if (focus.kind !== 'overview') {
           e.preventDefault();
-          go(parent(focus));
+          go(parent(country, focus));
         }
         return;
       }
@@ -508,9 +672,10 @@ export default function FestivalWorld() {
         go({ kind: 'city', id: country.cities[(i + dir + n) % n].id });
         return;
       }
-      const city = cityOfFocus(focus)!;
+      const city = cityOfFocus(country, focus)!;
       const items: Focus[] = [
         ...country.festivals.filter((f) => f.city === city.id).map((f) => ({ kind: 'festival', id: f.id }) as Focus),
+        ...country.places.filter((f) => f.city === city.id).map((f) => ({ kind: 'place', id: f.id }) as Focus),
         ...country.foods.filter((f) => f.city === city.id).map((f) => ({ kind: 'food', id: f.id }) as Focus),
       ];
       const i = items.findIndex((x) => keyOf(x) === keyOf(focus));
@@ -518,16 +683,17 @@ export default function FestivalWorld() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focus, go]);
+  }, [focus, go, country]);
 
-  const city = cityOfFocus(focus);
+  const city = cityOfFocus(country, focus);
   const labels = useMemo(
     () => [
       ...country.cities.map((c) => ({ id: c.id as string, kind: 'city' as const })),
       ...country.festivals.map((f) => ({ id: f.id, kind: 'festival' as const })),
+      ...country.places.map((f) => ({ id: f.id, kind: 'place' as const })),
       ...country.foods.map((f) => ({ id: f.id, kind: 'food' as const })),
     ],
-    [],
+    [country],
   );
 
   const view =
@@ -537,18 +703,22 @@ export default function FestivalWorld() {
       <CityView city={city!} go={go} />
     ) : focus.kind === 'festival' ? (
       <FestivalView f={country.festivals.find((x) => x.id === focus.id)!} go={go} />
+    ) : focus.kind === 'place' ? (
+      <PlaceView p={country.places.find((x) => x.id === focus.id)!} go={go} />
     ) : (
       <FoodView f={country.foods.find((x) => x.id === focus.id)!} go={go} />
     );
 
   return (
-    <section aria-label={t('Festivals and food of Germany, a 3D map', 'Feste und Essen in Deutschland, eine 3D-Karte')} className="fixed inset-0 overflow-hidden bg-ink" data-lenis-prevent>
-      <canvas ref={canvas} aria-hidden className={cx('absolute inset-0 block h-full w-full touch-none transition-opacity duration-[1400ms]', phase === 'ready' ? 'opacity-100' : 'opacity-0')} style={{ cursor: 'grab' }} />
+    <CountryCtx.Provider value={country}>
+    <SwitchCtx.Provider value={switchCountry}>
+    <section aria-label={t(`Festivals and food of ${country.name.en}, a 3D map`, `Feste und Essen: ${country.name.de}, eine 3D-Karte`)} className="fixed inset-0 overflow-hidden bg-ink" data-lenis-prevent>
+      <canvas key={country.id} ref={canvas} aria-hidden className={cx('absolute inset-0 block h-full w-full touch-none transition-opacity duration-[1400ms]', phase === 'ready' ? 'opacity-100' : 'opacity-0')} style={{ cursor: 'grab' }} />
 
       {/* labels pinned to the scene */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         {labels.map((l) => (
-          <Label key={l.id} id={l.id} kind={l.kind} focus={focus} go={go} reg={reg} />
+          <Label key={`${country.id}:${l.id}`} id={l.id} kind={l.kind} focus={focus} go={go} reg={reg} />
         ))}
       </div>
 
@@ -567,7 +737,7 @@ export default function FestivalWorld() {
         <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
           <Crumbs focus={focus} go={go} />
           {focus.kind !== 'overview' && (
-            <button type="button" onClick={() => go(parent(focus))} aria-label={t('Back', 'Zurück')} className="grid size-8 shrink-0 place-items-center rounded-full border border-line-2 text-paper transition-colors hover:border-paper">
+            <button type="button" onClick={() => go(parent(country, focus))} aria-label={t('Back', 'Zurück')} className="grid size-8 shrink-0 place-items-center rounded-full border border-line-2 text-paper transition-colors hover:border-paper">
               <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M19 12H5m6-6-6 6 6 6" />
               </svg>
@@ -576,7 +746,7 @@ export default function FestivalWorld() {
         </div>
         <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 [scrollbar-width:thin]" data-lenis-prevent>
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={keyOf(focus) + lang} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: EASE }}>
+            <motion.div key={country.id + keyOf(focus) + lang} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease: EASE }}>
               {view}
             </motion.div>
           </AnimatePresence>
@@ -591,7 +761,7 @@ export default function FestivalWorld() {
         transition={{ duration: 1, ease: EASE, delay: 1.2 }}
         className="absolute top-20 left-1/2 z-10 -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-[calc((100vw-450px)/2)]"
       >
-        <ol className="flex items-center gap-1 rounded-full border border-line-2 bg-ink/85 p-1 shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
+        <ol className="flex max-w-[calc(100vw-24px)] items-center gap-1 overflow-x-auto rounded-full border border-line-2 bg-ink/85 p-1 [scrollbar-width:none] shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
           <li>
             <button
               type="button"
@@ -611,9 +781,37 @@ export default function FestivalWorld() {
                   type="button"
                   onClick={() => go({ kind: 'city', id: c.id })}
                   aria-current={on ? 'page' : undefined}
-                  className={cx('flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors', on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+                  className={cx('flex items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors', on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
                 >
                   <span className={cx('font-mono text-[11px] max-sm:hidden', on ? 'text-ink/60' : 'text-faint')}>{String(i + 1).padStart(2, '0')}</span>
+                  {c.name[lang]}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </motion.nav>
+
+      {/* countries (desktop; on phones they are listed in the overview) */}
+      <motion.nav
+        aria-label={t('Countries', 'Länder')}
+        initial={{ opacity: 0, y: -10 }}
+        animate={phase === 'ready' ? { opacity: 1, y: 0 } : { opacity: 0.6, y: 0 }}
+        transition={{ duration: 0.8, ease: EASE, delay: 0.4 }}
+        className="absolute top-24 left-6 z-10 hidden lg:block"
+      >
+        <ol className="flex flex-col gap-1 rounded-[22px] border border-line-2 bg-ink/85 p-1 shadow-[0_20px_60px_-24px_rgb(0_0_0/0.5)] backdrop-blur-xl">
+          {COUNTRIES.map((c, i) => {
+            const on = c.id === country.id;
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => switchCountry(c)}
+                  aria-current={on ? 'page' : undefined}
+                  className={cx('flex w-full items-center gap-3 rounded-full py-2 pr-5 pl-3 text-left text-[13px] font-semibold transition-colors', on ? 'bg-paper text-ink' : 'text-muted hover:text-paper')}
+                >
+                  <span className={cx('font-mono text-[11px]', on ? 'text-ink/60' : 'text-faint')}>{String(i + 1).padStart(2, '0')}</span>
                   {c.name[lang]}
                 </button>
               </li>
@@ -629,7 +827,7 @@ export default function FestivalWorld() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: { delay: 2.6, duration: 0.8 } }}
             exit={{ opacity: 0 }}
-            className="slate pointer-events-none absolute top-24 left-6 z-10 hidden max-w-[260px] text-faint lg:block"
+            className="slate pointer-events-none absolute top-[288px] left-7 z-10 hidden max-w-[200px] text-faint lg:block"
           >
             {t('Drag to turn · Scroll to zoom · Esc to go back', 'Ziehen zum Drehen · Scrollen zum Zoomen · Esc für zurück')}
           </motion.p>
@@ -643,7 +841,7 @@ export default function FestivalWorld() {
             <div className="text-center">
               {phase === 'loading' ? (
                 <>
-                  <p className="slate text-faint">{t('Building Germany', 'Deutschland wird gebaut')}</p>
+                  <p className="slate text-faint">{t(`Building ${country.name.en}`, `${country.name.de} wird gebaut`)}</p>
                   <div className="mx-auto mt-4 h-px w-40 overflow-hidden bg-line-2">
                     <div className="h-full w-1/3 animate-[festival-load_1.2s_ease-in-out_infinite] bg-accent" />
                   </div>
@@ -656,5 +854,7 @@ export default function FestivalWorld() {
         )}
       </AnimatePresence>
     </section>
+    </SwitchCtx.Provider>
+    </CountryCtx.Provider>
   );
 }

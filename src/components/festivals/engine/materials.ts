@@ -71,7 +71,7 @@ export function haloMat(sh: Shared) {
   });
 }
 
-export type ParticleKind = 'snow' | 'confetti' | 'leaves' | 'smoke';
+export type ParticleKind = 'snow' | 'confetti' | 'leaves' | 'smoke' | 'spray' | 'lanterns';
 
 /**
  * GPU particles: every flake, scrap of confetti or leaf moves in the vertex shader from its seed
@@ -97,6 +97,8 @@ export function particles(kind: ParticleKind, n: number, r: number, h: number, s
     confetti: { fall: 1.3, sway: 1.1, size: 0.2, shape: 1, add: false },
     leaves: { fall: 0.9, sway: 1.8, size: 0.26, shape: 2, add: false },
     smoke: { fall: -1.1, sway: 0.5, size: 0.9, shape: 3, add: false },
+    spray: { fall: 3.2, sway: 0.25, size: 0.11, shape: 0, add: false },
+    lanterns: { fall: -0.32, sway: 0.9, size: 0.34, shape: 4, add: false },
   };
   const p = params[kind];
   const mat = new THREE.ShaderMaterial({
@@ -154,11 +156,14 @@ export function particles(kind: ParticleKind, n: number, r: number, h: number, s
           float c = cos(vSpin * 0.5), s = sin(vSpin * 0.5);
           vec2 q = mat2(c, -s, s, c) * p;
           a = step(q.x * q.x / 0.8 + q.y * q.y / 0.18, 1.0);
-        } else {                          // smoke: soft puff
+        } else if (uShape < 3.5) {        // smoke: soft puff
           a = (1.0 - smoothstep(0.0, 1.0, length(p))) * 0.35;
+        } else {                          // lantern: a bright core in a soft glow
+          float d = length(p);
+          a = (1.0 - smoothstep(0.25, 0.4, d)) + (1.0 - smoothstep(0.3, 1.0, d)) * 0.35 * uNight;
         }
         if (a < 0.01) discard;
-        vec3 col = vColor * mix(1.0, 0.55, uNight);
+        vec3 col = uShape > 3.5 ? vColor * mix(1.0, 1.5, uNight) : vColor * mix(1.0, 0.55, uNight);
         gl_FragColor = vec4(col, a * vFade * uOpacity);
         #include <fog_fragment>
       }`,

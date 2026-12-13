@@ -8,7 +8,7 @@
  */
 export type L = { en: string; de: string };
 
-export type CityId = 'hildesheim' | 'koeln' | 'muenchen';
+export type CityId = 'hildesheim' | 'koeln' | 'muenchen' | 'yangon' | 'bagan' | 'chinatown' | 'geylang' | 'marinabay' | 'bangkok';
 
 export type City = {
   id: CityId;
@@ -19,7 +19,19 @@ export type City = {
   /** the landmark you see from above */
   landmark: L;
   intro: L;
-  season: 'winter' | 'carnival' | 'autumn';
+  season: 'winter' | 'carnival' | 'autumn' | 'tropical' | 'dry';
+};
+
+/** A landmark worth a visit on its own (Bagan's temples). */
+export type Place = {
+  id: string;
+  city: CityId;
+  name: L;
+  local: string;
+  built: L;
+  tagline: L;
+  body: L[];
+  facts: { k: L; v: L }[];
 };
 
 export type Festival = {
@@ -54,6 +66,7 @@ export type Country = {
   cities: City[];
   festivals: Festival[];
   foods: Food[];
+  places: Place[];
 };
 
 export const germany: Country = {
@@ -187,6 +200,7 @@ export const germany: Country = {
       foods: ['brezel'],
     },
   ],
+  places: [],
   foods: [
     {
       id: 'bratwurst',
@@ -251,6 +265,7 @@ export const germany: Country = {
   ],
 };
 
+export const placeById = (c: Country, id: string) => c.places.find((f) => f.id === id);
 export const festivalById = (c: Country, id: string) => c.festivals.find((f) => f.id === id);
 export const foodById = (c: Country, id: string) => c.foods.find((f) => f.id === id);
 export const cityById = (c: Country, id: string) => c.cities.find((x) => x.id === id);
