@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * Journey · a route across a dotted map: Myanmar → Singapore → Bangkok → Hildesheim.
+ * Journey · a route across a dotted map: Yangon → Singapore → Bangkok → Hildesheim.
  *
  * The map is the same language as the intro: a field of points (land sampled every 1.1° from
  * Natural Earth 50m). Scrolling flies the camera from city to city while the route draws itself;
  * at each stop the milestones land one by one, as pins around the city and as rows in the panel.
  * Achievements are amber, with a pulse. Everything here comes from the CV (content/film.ts).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { clips, type Clip } from '@/content/film';
@@ -25,6 +25,7 @@ const at = (lon: number, lat: number) => ({ x: lon - L0, y: A1 - lat });
 type Stop = {
   id: 'mm' | 'sg' | 'th' | 'de';
   name: { en: string; de: string };
+  country: { en: string; de: string } | null;
   years: string;
   line: { en: string; de: string };
   p: { x: number; y: number };
@@ -33,10 +34,10 @@ type Stop = {
   b: number;
 };
 const STOPS: Stop[] = [
-  { id: 'mm', name: { en: 'Myanmar', de: 'Myanmar' }, years: '', line: { en: 'Where it starts. Burmese is my first language.', de: 'Hier beginnt alles. Birmanisch ist meine Muttersprache.' }, p: at(96, 21), a: 0, b: 0.12 },
-  { id: 'sg', name: { en: 'Singapore', de: 'Singapur' }, years: '2021 – 2024', line: { en: 'A diploma, a Cyber Security degree with Distinction, and the first team projects.', de: 'Ein Diplom, ein Cyber-Security-Abschluss mit Auszeichnung und die ersten Teamprojekte.' }, p: at(103.82, 1.35), a: 0.16, b: 0.47 },
-  { id: 'th', name: { en: 'Bangkok', de: 'Bangkok' }, years: '2025', line: { en: 'A year in Bangkok, preparing the move to a master’s in Germany.', de: 'Ein Jahr in Bangkok, als Vorbereitung auf den Master in Deutschland.' }, p: at(100.5, 13.75), a: 0.52, b: 0.59 },
-  { id: 'de', name: { en: 'Hildesheim', de: 'Hildesheim' }, years: '2026 – ', line: { en: 'MSc Data Analytics, research, hackathons and shipped products.', de: 'M.Sc. Data Analytics, Forschung, Hackathons und fertige Produkte.' }, p: at(9.95, 52.15), a: 0.68, b: 1 },
+  { id: 'mm', name: { en: 'Yangon', de: 'Yangon' }, country: { en: 'Myanmar', de: 'Myanmar' }, years: '', line: { en: 'Where it starts. Burmese is my first language.', de: 'Hier beginnt alles. Birmanisch ist meine Muttersprache.' }, p: at(96.16, 16.84), a: 0, b: 0.12 },
+  { id: 'sg', name: { en: 'Singapore', de: 'Singapur' }, country: null, years: '2021 – 2024', line: { en: 'A diploma, a Cyber Security degree with Distinction, and the first team projects.', de: 'Ein Diplom, ein Cyber-Security-Abschluss mit Auszeichnung und die ersten Teamprojekte.' }, p: at(103.82, 1.35), a: 0.16, b: 0.47 },
+  { id: 'th', name: { en: 'Bangkok', de: 'Bangkok' }, country: { en: 'Thailand', de: 'Thailand' }, years: '2025', line: { en: 'A year in Bangkok, preparing the move to a master’s in Germany.', de: 'Ein Jahr in Bangkok, als Vorbereitung auf den Master in Deutschland.' }, p: at(100.5, 13.75), a: 0.52, b: 0.59 },
+  { id: 'de', name: { en: 'Hildesheim', de: 'Hildesheim' }, country: { en: 'Germany', de: 'Deutschland' }, years: '2026 – ', line: { en: 'MSc Data Analytics, research, hackathons and shipped products.', de: 'M.Sc. Data Analytics, Forschung, Hackathons und fertige Produkte.' }, p: at(9.95, 52.15), a: 0.68, b: 1 },
 ];
 /** each country gets its own colour on the map and in the rail */
 const TINT: Record<Stop['id'], string> = { mm: '#f4c95d', sg: '#ff7d6e', th: '#5fd4b4', de: '#8fb2ff' };
@@ -138,8 +139,11 @@ export default function Journey() {
   const bar = useRef<HTMLDivElement>(null);
   const [stop, setStop] = useState(0);
   const [landed, setLanded] = useState(0); // milestones landed in the current stop
-  // on short screens only the latest few milestones stay listed, so the list never reaches the rail
-  const [room, setRoom] = useState(8);
+  const rail = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  // when the list would reach the rail, the oldest milestones fold away upwards to make room
+  const [drop, setDrop] = useState(0);
+  const [vh, setVh] = useState(0);
   // the robot reacts to each new stop
   const firstStop = useRef(true);
   useEffect(() => {
@@ -150,11 +154,30 @@ export default function Journey() {
     window.dispatchEvent(new CustomEvent('journey:stop'));
   }, [stop]);
   useEffect(() => {
-    const fit = () => setRoom(Math.max(2, Math.floor((window.innerHeight - 470) / 50)));
+    const fit = () => setVh(window.innerHeight);
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, []);
+  useLayoutEffect(() => {
+    const ol = list.current, rl = rail.current;
+    if (!ol || !rl) return setDrop(0);
+    const avail = rl.getBoundingClientRect().top - ol.getBoundingClientRect().top - 24;
+    const lis = [...ol.children] as HTMLElement[];
+    let sum = 0, keep = 0;
+    for (let i = Math.min(landed, lis.length) - 1; i >= 0; i--) {
+      const item = lis[i].querySelector<HTMLElement>('[data-item]');
+      const detail = lis[i].querySelector<HTMLElement>('[data-detail]');
+      if (!item || !item.offsetParent) continue;
+      const head = item.querySelector<HTMLElement>('[data-head]')?.offsetHeight ?? 40;
+      const h = head + 16 + (i === landed - 1 && detail ? detail.scrollHeight : 0);
+      if (sum + h > avail && keep > 0) break;
+      sum += h;
+      keep++;
+    }
+    const d = Math.max(0, landed - keep);
+    setDrop((p) => (p === d ? p : d));
+  }, [landed, stop, vh]);
 
   const ref = useSectionProgress<HTMLElement>((k) => {
     // camera: keep the focus at a fixed spot on screen (right side on desktop, upper half on phones)
@@ -188,7 +211,16 @@ export default function Journey() {
         comet.current.style.opacity = '1';
       } else comet.current.style.opacity = '0';
     }
-    if (bar.current) bar.current.style.transform = `scaleX(${k})`;
+    if (bar.current) {
+      bar.current.style.transform = `scaleX(${k})`;
+      bar.current.parentElement!.dataset.k = k.toFixed(4);
+    }
+    if (rail.current) {
+      const out = Math.max(seg(k, 0.965, 0.995), 1 - seg(k, 0, 0.02));
+      rail.current.style.opacity = String(1 - out);
+      rail.current.style.transform = `translateY(${(out * 28).toFixed(1)}px)`;
+      rail.current.dataset.on = out < 0.5 ? '1' : '0';
+    }
     const si = k < 0.13 ? 0 : k < 0.5 ? 1 : k < 0.635 ? 2 : 3;
     const s = STOPS[si];
     const list = byStop(s.id);
@@ -230,7 +262,7 @@ export default function Journey() {
       }}
       id="journey" aria-labelledby="journey-h" className="relative h-[520vh] border-t border-line">
       {/* the full record for screen readers and search */}
-      <p className="sr-only">{STOPS.map((s) => `${s.name[lang]}${s.years ? ` ${s.years}` : ''}: ${s.line[lang]}`).join(' ')}</p>
+      <p className="sr-only">{STOPS.map((s) => `${s.name[lang]}${s.country ? `, ${s.country[lang]}` : ''}${s.years ? ` ${s.years}` : ''}: ${s.line[lang]}`).join(' ')}</p>
       <ol className="sr-only">
         {ORDER.map((c) => (
           <li key={`${c.start}-${c.title.en}`}>
@@ -332,12 +364,13 @@ export default function Journey() {
                 <p className="slate flex gap-4 text-faint">
                   <span className="text-accent tabular-nums">0{stop + 1} / 0{STOPS.length}</span>
                   <span>{cur.years ? cur.years + (cur.id === 'de' ? t('today', 'heute') : '') : t('Origin', 'Herkunft')}</span>
+                  {cur.country && <span className="text-paper/70">{cur.country[lang]}</span>}
                 </p>
                 <p className="display mt-3 text-[clamp(2.8rem,min(7.2vw,12vh),7.6rem)] leading-[0.9]">{cur.name[lang]}</p>
                 <p className="mt-4 max-w-[42ch] text-[clamp(1rem,1.25vw,1.2rem)] text-paper/80">{cur.line[lang]}</p>
 
                 {items.length > 0 && (
-                  <ol className="mt-7 space-y-1 max-[899px]:mt-5 max-[899px]:min-h-[7.5rem]">
+                  <ol ref={list} className="mt-7 max-[899px]:mt-5 max-[899px]:min-h-[7.5rem]">
                     {items.map((c, i) => {
                       const shown = i < landed, live = i === landed - 1;
                       const award = c.track === 'award';
@@ -345,14 +378,23 @@ export default function Journey() {
                         <li
                           key={`${c.start}-${c.title.en}`}
                           className={cx(
-                            'relative border-l py-1.5 pl-4 transition-all duration-700 ease-[cubic-bezier(.16,1,.3,1)]',
-                            shown ? 'translate-x-0 opacity-100 blur-0' : 'translate-x-3 opacity-0 blur-sm',
+                            'grid transition-all duration-700 ease-[cubic-bezier(.16,1,.3,1)]',
+                            // not landed yet: no space taken; folded away: rises and fades out
+                            shown && i >= drop ? 'grid-rows-[1fr] opacity-100' : i < drop ? 'grid-rows-[0fr] -translate-y-3 opacity-0' : 'grid-rows-[0fr] opacity-0',
                             // phones: only the milestone that just landed
                             !live && 'max-[899px]:hidden',
-                            i < landed - room && 'hidden',
-                            live ? (award ? 'border-accent' : 'border-paper/70') : 'border-line-2',
                           )}
                         >
+                         <div className="min-h-0 overflow-hidden">
+                          <div
+                            data-item
+                            className={cx(
+                              'relative mb-1 border-l py-1.5 pl-4 transition-all duration-700 ease-[cubic-bezier(.16,1,.3,1)]',
+                              shown ? 'translate-x-0 blur-0' : 'translate-x-3 blur-sm',
+                              live ? (award ? 'border-accent' : 'border-paper/70') : 'border-line-2',
+                            )}
+                          >
+                          <div data-head>
                           <p className="slate flex flex-wrap gap-x-3 !text-[11px] text-faint">
                             <span className={award ? 'text-accent' : ''}>
                               {award ? '◆ ' : ''}
@@ -361,8 +403,9 @@ export default function Journey() {
                             <span className="tabular-nums">{span(c)}</span>
                           </p>
                           <p className={cx('display-md mt-0.5 text-[clamp(1rem,1.3vw,1.25rem)] leading-snug', award ? 'text-accent' : 'text-paper')}>{c.title[lang]}</p>
+                          </div>
                           <div className={cx('grid transition-[grid-template-rows] duration-500', live ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-                            <div className="overflow-hidden">
+                            <div data-detail className="overflow-hidden">
                               <p className="pt-0.5 text-[0.95rem] text-muted">
                                 {c.org[lang]}
                                 {c.note ? ` · ${c.note[lang]}` : ''}
@@ -374,6 +417,8 @@ export default function Journey() {
                               )}
                             </div>
                           </div>
+                          </div>
+                         </div>
                         </li>
                       );
                     })}
@@ -385,9 +430,9 @@ export default function Journey() {
           </div>
 
         </div>
-        {/* chapter rail: pinned to the bottom of the frame; it leaves only when the section scrolls away */}
-        <div className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-[5vw] pb-8">
-          <div className="relative h-px bg-line-2">
+        {/* chapter rail: pinned to the bottom of the frame; it rises in at the start and sinks away at the end */}
+        <div ref={rail} className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-[5vw] pb-8 will-change-transform">
+          <div data-bot-rail className="relative h-px bg-line-2">
             <div ref={bar} className="absolute inset-0 origin-left bg-accent" style={{ transform: 'scaleX(0)' }} />
           </div>
           <div className="relative mt-3 h-6">
@@ -401,6 +446,7 @@ export default function Journey() {
               >
                 <span aria-hidden className="mr-2 inline-block size-1.5 rounded-full align-middle" style={{ background: TINT[s.id], opacity: i <= stop ? 1 : 0.5 }} />
                 {s.name[lang]}
+                {s.country && <span className="max-[1099px]:hidden">, {s.country[lang]}</span>}
               </button>
             ))}
           </div>

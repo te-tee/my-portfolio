@@ -2,18 +2,17 @@
 
 /**
  * The end of the robot's trip. The card's photo slot waits as a faint dot pattern; when the robot
- * lands on it (Companion → 'bot:home'), its dots multiply and spread into a dot-matrix portrait,
- * settling with the same momentum as the intro, and then the photo itself comes through. Scroll
- * back up and the robot leaves again from here.
+ * lands on it (Companion → 'bot:home'), scrolling on spreads its dots into a dot-matrix portrait and
+ * then lets the photo itself come through. Scroll back up and the photo condenses into the robot
+ * again, which then walks off from here.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { profile } from '@/content/site';
 import { useZoneTime } from '@/lib/clock';
-import { asset, cx } from '@/lib/utils';
-import { BOT_DOTS, botDotR } from '@/lib/robot';
-import type { BotHome } from '@/components/system/Companion';
+import { asset } from '@/lib/utils';
+import { BOT_DOTS, botBox, botDotR } from '@/lib/robot';
 
 const SRC = '/images/phyo-card.png';
 const COLS = 58;
@@ -26,18 +25,20 @@ export default function ContactCard() {
   const time = useZoneTime(profile.timezone, lang);
   const slot = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [shown, setShown] = useState(false);
+  const photo = useRef<HTMLImageElement>(null);
+  const glow = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const c = canvas.current, el = slot.current;
-    if (!c || !el) return;
+    const c = canvas.current, el = slot.current, im = photo.current;
+    if (!c || !el || !im) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let cells: { u: number; v: number; a: number; lum: number; col: [number, number, number] }[] = [];
+    const root = document.documentElement;
+    let cells: { u: number; v: number; lum: number; col: [number, number, number] }[] = [];
     let dots: Dot[] = [];
-    let W = 0, H = 0, dpr = 1, raf = 0, T = 0, last = 0;
-    let mode: 'wait' | 'morph' | 'done' = 'wait';
+    let W = 0, H = 0, dpr = 1, raf = 0, last = 0;
+    let docked = false, md = 0, drawnAt = -1;
     let alive = true;
 
     const fit = () => {
@@ -47,6 +48,12 @@ export default function ContactCard() {
       H = r.height;
       c.width = Math.round(W * dpr);
       c.height = Math.round(H * dpr);
+      drawnAt = -1;
+    };
+    const setPhoto = (a: number) => {
+      im.style.opacity = a.toFixed(3);
+      im.style.filter = a >= 1 ? '' : `blur(${((1 - a) * 6).toFixed(1)}px)`;
+      if (glow.current) glow.current.style.opacity = a.toFixed(3);
     };
 
     // sample the cut-out photo into a halftone grid
@@ -64,21 +71,19 @@ export default function ContactCard() {
       for (let j = 0; j < o.height; j++)
         for (let i = 0; i < o.width; i++) {
           const k = (j * o.width + i) * 4;
-          const a = d[k + 3] / 255;
-          if (a < 0.5) continue;
+          if (d[k + 3] < 128) continue;
           const lum = (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
-          cells.push({ u: (i + 0.5) / o.width, v: (j + 0.5) / o.height, a, lum, col: [d[k], d[k + 1], d[k + 2]] });
+          cells.push({ u: (i + 0.5) / o.width, v: (j + 0.5) / o.height, lum, col: [d[k], d[k + 1], d[k + 2]] });
         }
       fit();
-      drawWait();
+      if (!docked) drawWait();
     });
 
-    const cell = () => W / COLS;
     // the waiting slot: the portrait's dots, barely there
     const drawWait = () => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      const cs = cell();
+      const cs = W / COLS;
       ctx.fillStyle = 'rgba(237,240,238,.09)';
       for (const p of cells) {
         ctx.beginPath();
@@ -87,49 +92,11 @@ export default function ContactCard() {
       }
     };
 
-    const damp = (s: number) => (s <= 0 ? 1 : Math.exp(-3.4 * s) * Math.cos(6.2 * s));
-    const BOTCOL: Record<number, [number, number, number]> = { 0: [237, 240, 238], 1: [255, 173, 66], 2: [255, 173, 66], 3: [133, 199, 224], 4: [255, 173, 66] };
-
-    const step = (now: number) => {
-      raf = 0;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      T += dt;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      const fadeOut = Math.max(0, Math.min(1, (T - 1.9) / 0.9));
-      for (const d of dots) {
-        const g = damp(T - d.delay);
-        const m = Math.max(0, Math.min(1, 1 - g));
-        const x = d.tx + (d.sx - d.tx) * g, y = d.ty + (d.sy - d.ty) * g;
-        const r = Math.max(0.2, d.sr + (d.tr - d.sr) * m);
-        const col = d.scol.map((v, i) => Math.round(v + (d.col[i] - v) * m));
-        ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(1 - fadeOut).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (T > 1.5 && mode === 'morph') {
-        mode = 'done';
-        setShown(true);
-      }
-      if (fadeOut < 1) raf = requestAnimationFrame(step);
-      else ctx.clearRect(0, 0, W, H);
-    };
-
-    const onHome = (e: Event) => {
-      const b = (e as CustomEvent<BotHome>).detail;
-      if (!cells.length || reduced) {
-        setShown(true);
-        mode = 'done';
-        return;
-      }
-      fit();
-      const r = el.getBoundingClientRect();
-      const ox = b.x - r.left, oy = b.y - r.top;
-      const cs = cell();
-      const br = botDotR(b.w);
-      const cx = ox + b.w / 2, cy = oy + b.h / 2;
+    const BOTCOL: Record<number, [number, number, number]> = { 0: [237, 240, 238], 1: [255, 173, 66], 2: [255, 173, 66], 3: [133, 199, 224], 4: [255, 173, 66], 5: [255, 140, 150], 6: [237, 240, 238], 7: [237, 240, 238] };
+    const build = () => {
+      const b = botBox(window.innerWidth, window.innerHeight);
+      const ox = W / 2 - b.w / 2, oy = H / 2 - b.h / 2;
+      const cs = W / COLS, br = botDotR(b.w);
       const far = Math.hypot(W, H);
       dots = cells.map((p, i) => {
         const s = BOT_DOTS[i % BOT_DOTS.length];
@@ -137,34 +104,82 @@ export default function ContactCard() {
         // bright shirt → big dots, dark hair and tie → small ones, so the face reads on a dark card
         const tr = cs * (0.2 + 0.36 * Math.sqrt(0.15 + p.lum * 0.85));
         const bright = p.col.map((v) => Math.min(255, v * 0.85 + 40)) as [number, number, number];
-        return { tx, ty, tr, col: bright, delay: (Math.hypot(tx - cx, ty - cy) / far) * 0.55, sx: ox + s.x * b.w, sy: oy + s.y * b.h, sr: br, scol: BOTCOL[s.part] };
+        return { tx, ty, tr, col: bright, delay: (Math.hypot(tx - W / 2, ty - H / 2) / far) * 0.9, sx: ox + s.x * b.w, sy: oy + s.y * b.h, sr: br, scol: BOTCOL[s.part] };
       });
-      mode = 'morph';
-      T = 0;
+    };
+    const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const pa = ease((md - 0.82) / 0.18);
+      setPhoto(pa);
+      if (pa >= 1) return;
+      for (const d of dots) {
+        const a = ease((md - d.delay * 0.5) / 0.45);
+        const x = d.sx + (d.tx - d.sx) * a, y = d.sy + (d.ty - d.sy) * a;
+        const r = d.sr + (d.tr - d.sr) * a;
+        ctx.fillStyle = `rgba(${Math.round(d.scol[0] + (d.col[0] - d.scol[0]) * a)},${Math.round(d.scol[1] + (d.col[1] - d.scol[1]) * a)},${Math.round(d.scol[2] + (d.col[2] - d.scol[2]) * a)},${(1 - pa).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(0.2, r), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    // scroll decides how far the robot has turned into the photo; the display eases after it
+    const targetM = () => {
+      const top = el.getBoundingClientRect().top, vh = window.innerHeight;
+      return Math.min(1, Math.max(0, (vh * 0.85 - top) / (vh * 0.45)));
+    };
+    const loop = (now: number) => {
+      raf = 0;
+      if (!docked) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const mt = targetM();
+      md = reduced ? mt : md + (mt - md) * Math.min(1, dt * 4.5);
+      if (Math.abs(md - mt) < 0.002) md = mt;
+      if (md !== drawnAt) {
+        draw();
+        drawnAt = md;
+      }
+      // fully back to the robot, and the card is leaving the screen: let it go
+      if (mt === 0 && md < 0.01) {
+        docked = false;
+        md = 0;
+        setPhoto(0);
+        drawWait();
+        root.dataset.bot = 'free';
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    const onHome = () => {
+      if (!cells.length) {
+        setPhoto(1);
+        return;
+      }
+      fit();
+      build();
+      docked = true;
+      md = 0;
       last = performance.now();
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(step);
-    };
-    const onLeave = () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-      mode = 'wait';
-      setShown(false);
-      drawWait();
+      raf = requestAnimationFrame(loop);
     };
     window.addEventListener('bot:home', onHome);
-    window.addEventListener('bot:leave', onLeave);
     const ro = new ResizeObserver(() => {
       fit();
-      if (mode === 'wait') drawWait();
+      if (docked) build();
+      else drawWait();
     });
     ro.observe(el);
 
-    // if the robot never makes it (it was never released), show the photo anyway
+    // if the robot never makes it here (it was never released), show the photo anyway
     let timer = 0;
     const io = new IntersectionObserver(([e]) => {
       window.clearTimeout(timer);
-      if (e.isIntersecting && document.documentElement.dataset.bot !== 'free') timer = window.setTimeout(() => mode === 'wait' && document.documentElement.dataset.bot !== 'free' && setShown(true), 2500);
+      if (e.isIntersecting) timer = window.setTimeout(() => !docked && root.dataset.bot !== 'free' && setPhoto(1), 2500);
     });
     io.observe(el);
 
@@ -173,14 +188,13 @@ export default function ContactCard() {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
       window.removeEventListener('bot:home', onHome);
-      window.removeEventListener('bot:leave', onLeave);
       ro.disconnect();
       io.disconnect();
     };
   }, []);
 
   return (
-    <figure className="relative w-full max-w-[380px] overflow-hidden rounded-[28px] border border-line-2 bg-ink/85 backdrop-blur-md">
+    <figure className="relative w-full overflow-hidden rounded-[28px] border border-line-2 bg-ink/85 backdrop-blur-md">
       <div className="flex items-center justify-between px-5 pt-5">
         <span className="slate text-faint">{t('Contact card', 'Kontaktkarte')}</span>
         <span className="slate text-faint" suppressHydrationWarning>
@@ -189,15 +203,16 @@ export default function ContactCard() {
       </div>
       <div ref={slot} data-bot-home className="relative mx-auto mt-3 aspect-[600/596] w-[86%]">
         {/* a warm light behind the photo */}
-        <div aria-hidden className={cx('absolute inset-x-[8%] bottom-0 top-[18%] rounded-full bg-accent/20 blur-3xl transition-opacity duration-1000', shown ? 'opacity-100' : 'opacity-0')} />
+        <div ref={glow} aria-hidden className="absolute inset-x-[8%] top-[18%] bottom-0 rounded-full bg-accent/20 opacity-0 blur-3xl" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          ref={photo}
           src={asset(SRC)}
           alt={profile.name}
           width={600}
           height={596}
           loading="lazy"
-          className={cx('relative h-full w-full object-contain transition-[opacity,filter] duration-1000', shown ? 'opacity-100 blur-0' : 'opacity-0 blur-sm')}
+          className="relative h-full w-full object-contain opacity-0"
         />
         <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
       </div>

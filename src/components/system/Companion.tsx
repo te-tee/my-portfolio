@@ -1,29 +1,30 @@
 'use client';
 
 /**
- * The little robot that the intro's points condense into. It rides along in the bottom-right corner,
- * never in the way: it bobs, blinks, looks towards the cursor, and reacts as each section starts
- * (a hop, a face, a "!!" or "??" above its head). It perches beside the motto while that section is
- * on screen (and gets dizzy when the motto breaks), then ends its trip in Contact: it lands on the
- * contact card ([data-bot-home]) and hands over to the card, where its dots become the photo.
+ * The little robot that the intro's points condense into. It waits at the bottom of the screen and
+ * strolls a few steps left and right, never in the way: it blinks, looks towards the cursor and
+ * reacts as each section starts (a hop, a face, a "!!" or "??" above its head). In Journey it walks
+ * along the route's progress rail; it perches beside the motto while that section is on screen (and
+ * gets dizzy when the motto breaks); and it ends its trip in Contact, landing on the contact card
+ * ([data-bot-home]), which takes over and turns its dots into the photo.
  *
  * Moods come from <html data-bot-mood>: dizzy, fix, happy. Hand-offs use <html data-bot>:
  * '' (the intro draws it), 'free' (drawn here), 'home' (the card has it). Same dot template and box
  * as the intro (lib/robot.ts), so every hand-off is seamless.
  */
 import { useEffect, useRef } from 'react';
-import { BOT_DOTS, botBox, botDotR } from '@/lib/robot';
+import { BOT_DOTS, EYE_CELLS, GH, GW, botBox, botDotR } from '@/lib/robot';
 
-const M = 32; // margin around the robot inside the canvas, for hops, wobbles and speech
+const M = 30; // margin around the robot inside the canvas, for hops, wobbles and speech
 const AMBER = '255,173,66';
 
-// eye patterns on a 4 × 6 dot grid (two cells wide, three tall)
+// eye patterns on a 4 × 4 dot grid (two cells square)
 const EYES: Record<string, string[]> = {
-  open: ['####', '####', '####', '####', '####', '####'],
-  blink: ['....', '....', '....', '####', '....', '....'],
-  happy: ['....', '.##.', '#..#', '#..#', '....', '....'],
-  wide: ['.##.', '#..#', '#..#', '#..#', '#..#', '.##.'],
-  dizzy: ['#..#', '.##.', '.##.', '#..#', '....', '....'],
+  open: ['.##.', '####', '####', '.##.'],
+  blink: ['....', '....', '####', '....'],
+  happy: ['.##.', '#..#', '....', '....'],
+  wide: ['####', '#..#', '#..#', '####'],
+  dizzy: ['#..#', '.##.', '.##.', '#..#'],
 };
 
 // how it greets each section
@@ -62,8 +63,7 @@ export default function Companion() {
     };
     size();
 
-    // eye regions (cells 4–5 and 9–10, rows 5–7 of the 15 × 19 grid) in unit box space
-    const eyeL = { x: 4 / 15, y: 5 / 19 }, eyeR = { x: 9 / 15, y: 5 / 19 };
+    const eyes = EYE_CELLS.map((e) => ({ x: e.x / GW, y: e.y / GH }));
     const body = BOT_DOTS.filter((d) => d.part !== 1);
 
     let x = box.x, y = box.y, vx = 0, vy = 0; // top-left of the robot box, css px
@@ -73,9 +73,11 @@ export default function Companion() {
     let face: { eyes: keyof typeof EYES; until: number; look: boolean } = { eyes: 'open', until: 0, look: false };
     let say: { text: string; t0: number; until: number } | null = null;
     let raf = 0;
+    // strolling: an offset from the waiting spot, a goal, and a pause
+    let walk = 0, walkGoal = 0, walkPause = 2, stepPh = 0, facing = 0, speed = 0, prevX = x;
     let sweep: { t0: number; from: DOMRect } | null = null;
     let prevMood = '';
-    let wasFree = false;
+    let prevState = '';
 
     const react = (id: string) => {
       const r = REACT[id];
@@ -92,13 +94,23 @@ export default function Companion() {
     };
     const target = () => {
       // contact: the end of the trip
-      const home = visible(document.querySelector('[data-bot-home]'), 0.72, 0.2);
+      const home = visible(document.querySelector('[data-bot-home]'), 0.85, 0.2);
       if (home) return { x: home.left + home.width / 2 - box.w / 2, y: home.top + home.height / 2 - box.h / 2, kind: 'home' as const };
       // motto: a perch while it is on screen
       const seat = document.querySelector('[data-bot-seat]');
       const sr = visible(seat, 0.82, 0.08);
       if (sr) return { x: sr.left + sr.width / 2 - box.w / 2, y: sr.bottom - box.h, kind: 'seat' as const };
-      return { x: box.x, y: box.y, kind: 'corner' as const };
+      // journey: walk along the progress rail, at the head of the route
+      const rail = document.querySelector<HTMLElement>('[data-bot-rail]');
+      if (rail && rail.parentElement?.dataset.on === '1') {
+        const r = rail.getBoundingClientRect();
+        if (r.top > 0 && r.top < window.innerHeight) {
+          const k = parseFloat(rail.dataset.k || '0');
+          const x = Math.min(r.right - box.w, Math.max(r.left, r.left + r.width * k - box.w / 2));
+          return { x, y: r.top - box.h - 1, kind: 'rail' as const };
+        }
+      }
+      return { x: box.x + walk, y: box.y, kind: 'idle' as const };
     };
 
     const dot = (px: number, py: number, r: number, style: string) => {
@@ -111,8 +123,9 @@ export default function Companion() {
     const draw = (mood: string) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, box.w + M * 2, box.h + M * 2);
-      const bob = reduced ? 0 : Math.sin(t * 2.1) * 1.2;
-      const lift = -Math.sin(Math.min(1, hop) * Math.PI) * 8;
+      const stepping = Math.min(1, speed / 30);
+      const bob = reduced ? 0 : Math.sin(t * 2.1) * 0.8 * (1 - stepping) - Math.abs(Math.sin(stepPh)) * 1.4 * stepping;
+      const hopY = -Math.sin(Math.min(1, hop) * Math.PI) * 7;
       const rot = mood === 'dizzy' ? Math.sin(t * 7) * 0.32 : 0;
 
       // speech above the head
@@ -122,10 +135,10 @@ export default function Companion() {
         const fade = mood === 'dizzy' ? 1 : Math.min(1, (say!.until - t) / 0.35);
         const sc = 0.6 + 0.4 * (1 - (1 - k) ** 3) + (mood === 'dizzy' ? Math.sin(t * 14) * 0.04 : 0);
         ctx.save();
-        ctx.translate(M + box.w / 2, M - 12 + bob + lift - (1 - fade) * 6);
+        ctx.translate(M + box.w / 2, M - 10 + bob + hopY - (1 - fade) * 6);
         ctx.scale(sc, sc);
         ctx.globalAlpha = fade;
-        ctx.font = `700 ${box.w < 50 ? 11 : 13}px ${mono}`;
+        ctx.font = `700 ${box.w < 40 ? 11 : 12}px ${mono}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = mood === 'dizzy' ? '#ff5a67' : `rgb(${AMBER})`;
@@ -133,35 +146,40 @@ export default function Companion() {
         ctx.restore();
       }
 
-      ctx.translate(M + box.w / 2, M + box.h / 2 + bob + lift);
+      ctx.translate(M + box.w / 2, M + box.h / 2 + bob + hopY);
       if (rot) ctx.rotate(rot);
       ctx.translate(-box.w / 2, -box.h / 2);
       const r = botDotR(box.w);
       const glow = 0.65 + 0.35 * Math.sin(t * 3);
+      const lift = (side: number) => Math.max(0, Math.sin(stepPh + side * Math.PI)) * stepping * (box.h / GH) * 0.55;
       for (const d of body) {
-        const px = d.x * box.w, py = d.y * box.h;
+        const px = d.x * box.w;
+        let py = d.y * box.h;
+        if (d.part === 6) py -= lift(0) - (stepping ? -bob : 0);
+        if (d.part === 7) py -= lift(1) - (stepping ? -bob : 0);
         if (d.part === 2 || d.part === 4) dot(px, py, r * 1.08, `rgba(${AMBER},${(d.part === 2 ? glow : 0.6 + glow * 0.4).toFixed(3)})`);
         else if (d.part === 3) dot(px, py, r, 'rgba(133,199,224,.95)');
-        else dot(px, py, r, 'rgba(237,240,238,.86)');
+        else if (d.part === 5) dot(px, py, r, 'rgba(255,140,150,.75)');
+        else dot(px, py, r, 'rgba(237,240,238,.88)');
       }
       // eyes
       const blink = t % 3.6 < 0.13;
       const reacting = t < face.until;
       const pat =
         mood === 'dizzy' ? EYES.dizzy : mood === 'fix' || mood === 'happy' ? EYES.happy : reacting && face.eyes !== 'open' ? EYES[face.eyes] : blink ? EYES.blink : EYES.open;
-      const cw = box.w / 15, ch = box.h / 19;
-      let lx = lookX, ly = lookY;
+      const cw = box.w / GW, ch = box.h / GH;
+      let lx = stepping > 0.3 ? facing * 0.8 : lookX, ly = stepping > 0.3 ? 0 : lookY;
       if (reacting && face.look) {
         // curious: looks around
         lx = Math.sin((t - face.until) * 5) * 0.9;
         ly = -0.2;
       }
       const ox = mood === 'dizzy' ? 0 : lx * cw * 0.45, oy = mood === 'dizzy' ? 0 : ly * ch * 0.35;
-      for (const e of [eyeL, eyeR])
+      for (const e of eyes)
         pat.forEach((row, j) =>
           [...row].forEach((ch2, i) => {
             if (ch2 !== '#') return;
-            dot(e.x * box.w + (i + 0.5) * cw * 0.5 + ox, e.y * box.h + (j + 0.5) * ch * 0.5 + oy, r * 1.1, `rgb(${AMBER})`);
+            dot(e.x * box.w + (i + 0.5) * cw * 0.5 + ox, e.y * box.h + (j + 0.5) * ch * 0.5 + oy, r * 1.15, `rgb(${AMBER})`);
           }),
         );
     };
@@ -182,24 +200,34 @@ export default function Companion() {
         prevMood = mood;
       }
       // just let go by the intro: start exactly where it left the robot
-      if (state === 'free' && !wasFree) {
+      if (state === 'free' && prevState === '') {
         x = box.x;
         y = box.y;
         vx = vy = 0;
+        walk = walkGoal = 0;
       }
-      wasFree = state === 'free';
+      prevState = state;
 
+      // stroll a few steps at a time, only once the intro is well behind
+      const far = Math.min(1, Math.max(0, (window.scrollY - window.innerHeight * 1.6) / (window.innerHeight * 0.5)));
+      const range = Math.min(140, window.innerWidth * 0.14) * far;
+      if (!reduced && state === 'free') {
+        if (walkPause > 0) walkPause -= dt;
+        else if (Math.abs(walkGoal - walk) < 1) {
+          walkGoal = (Math.random() * 2 - 1) * range;
+          walkPause = 1.6 + Math.random() * 2.8;
+        } else walk += Math.sign(walkGoal - walk) * Math.min(Math.abs(walkGoal - walk), 24 * dt);
+        walk = Math.max(-range, Math.min(range, walk));
+      }
       const tg = target();
       if (state === 'home') {
-        // the card has it; follow the card so we can leave from there
-        x = tg.x;
-        y = tg.y;
-        if (tg.kind !== 'home') {
-          root.dataset.bot = 'free';
-          wasFree = true;
-          window.dispatchEvent(new CustomEvent('bot:leave'));
-          vx = vy = 0;
+        // the card has it (and lets it go again); follow the card so we leave from the right spot
+        const h = document.querySelector('[data-bot-home]')?.getBoundingClientRect();
+        if (h) {
+          x = h.left + h.width / 2 - box.w / 2;
+          y = h.top + h.height / 2 - box.h / 2;
         }
+        vx = vy = 0;
       } else if (state === 'free') {
         let tx = tg.x, ty = tg.y;
         if (sweep && mood === 'fix') {
@@ -233,6 +261,12 @@ export default function Companion() {
           }
         }
       }
+      // steps follow the actual movement
+      const mv = (x - prevX) / Math.max(dt, 1e-3);
+      prevX = x;
+      speed += (Math.min(80, Math.abs(mv)) - speed) * Math.min(1, dt * 6);
+      if (Math.abs(mv) > 4) facing = Math.sign(mv);
+      stepPh += dt * Math.min(14, 3 + speed * 0.18);
       if (hop > 0) hop = Math.min(1, hop + dt * 2.6);
       if (hop >= 1) hop = 0;
       // eyes follow the cursor

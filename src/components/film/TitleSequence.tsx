@@ -20,6 +20,7 @@ export default function TitleSequence() {
   const time = useZoneTime(profile.timezone, lang);
   const wrap = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const readout = useRef<HTMLSpanElement>(null);
   const shapeLabel = useRef<HTMLSpanElement>(null);
@@ -72,9 +73,12 @@ export default function TitleSequence() {
 
   return (
     <section ref={wrap} id="top" aria-labelledby="title" className="relative h-[170vh]" style={{ ['--k' as string]: 0 }}>
-      <div className="sticky top-0 h-[100svh] overflow-hidden">
+      {/* the points live on a fixed layer: the name scrolls away with the intro, the robot they become stays */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 z-[15]">
+        <ShapeCloud source={title} frame={frame} onState={onState} className="absolute inset-0 h-full w-full select-none opacity-0 transition-opacity duration-500 data-[ready='1']:opacity-100" />
+      </div>
+      <div ref={frame} className="sticky top-0 h-[100svh] overflow-hidden">
         <div ref={stage} className="absolute inset-0 z-[15]" data-cursor="reshape" style={{ touchAction: 'pan-y' }}>
-          <ShapeCloud source={title} onState={onState} className="absolute inset-0 h-full w-full select-none opacity-0 transition-opacity duration-500 data-[ready='1']:opacity-100" />
           <h1
             ref={title}
             id="title"

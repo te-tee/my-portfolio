@@ -1,60 +1,60 @@
 /**
- * The little robot: one dot template shared by the intro (where thousands of points condense into it)
- * and the companion that rides along the page afterwards. Same dots, same box, so the hand-off is seamless.
+ * The little robot: one dot template shared by the intro (where thousands of points condense into it),
+ * the companion that walks along the page, and the contact card (where it becomes the photo).
+ * Same dots, same box everywhere, so every hand-off is seamless.
  *
- * Drawn on a 15 × 19 cell grid with two dots per cell edge, so it reads as dense and small.
- * part: 0 shell, 1 eye, 2 antenna light, 3 mouth, 4 chest light
+ * A 13 × 14 cell grid with two dots per cell edge: a big round head, big eyes, small body.
+ * part: 0 shell, 1 eye, 2 antenna light, 3 mouth, 4 chest light, 5 cheek, 6 left foot, 7 right foot
  */
 export type BotDot = { x: number; y: number; part: number };
 
-const GW = 15, GH = 19;
+export const GW = 13, GH = 14;
+/** top-left cells of the two eyes (each 2 × 2 cells) */
+export const EYE_CELLS = [
+  { x: 3, y: 4 },
+  { x: 8, y: 4 },
+];
 
 function cells(): { x: number; y: number; part: number }[] {
   const out: { x: number; y: number; part: number }[] = [];
   const add = (x: number, y: number, part = 0) => out.push({ x, y, part });
-  // antenna: light on top, short stem
-  for (let x = 6; x <= 8; x++) add(x, 0, 2);
-  add(7, 1);
-  add(7, 2);
-  // head: rounded rectangle x 1..13, y 3..11
-  for (let y = 3; y <= 11; y++)
-    for (let x = 1; x <= 13; x++) {
-      const corner = (x === 1 || x === 13) && (y === 3 || y === 11);
-      if (corner) continue;
-      // eyes: 2 × 3 each
-      const eye = (x === 4 || x === 5 || x === 9 || x === 10) && y >= 5 && y <= 7;
-      // mouth: a small line
-      const mouth = y === 9 && x >= 6 && x <= 8;
-      add(x, y, eye ? 1 : mouth ? 3 : 0);
+  // antenna
+  add(6, 0, 2);
+  add(6, 1);
+  // head: rows 2..8, cols 1..11, well rounded
+  for (let y = 2; y <= 8; y++)
+    for (let x = 1; x <= 11; x++) {
+      const edgeY = y === 2 || y === 8, edgeX = x === 1 || x === 11;
+      if (edgeX && edgeY) continue;
+      if (edgeY && (x === 2 || x === 10)) continue;
+      const eye = EYE_CELLS.some((e) => x >= e.x && x <= e.x + 1 && y >= e.y && y <= e.y + 1);
+      const cheek = y === 6 && (x === 2 || x === 10);
+      const mouth = y === 7 && x === 6;
+      add(x, y, eye ? 1 : cheek ? 5 : mouth ? 3 : 0);
     }
   // ears
-  add(0, 6);
-  add(0, 7);
-  add(14, 6);
-  add(14, 7);
-  // neck
-  for (let x = 6; x <= 8; x++) add(x, 12);
-  // body x 3..11, y 13..17, rounded bottom
-  for (let y = 13; y <= 17; y++)
-    for (let x = 3; x <= 11; x++) {
-      if (y === 17 && (x === 3 || x === 11)) continue;
-      const chest = y === 15 && x === 7;
-      add(x, y, chest ? 4 : 0);
+  add(0, 5);
+  add(12, 5);
+  // body: rows 9..12, cols 3..9, rounded bottom
+  for (let y = 9; y <= 12; y++)
+    for (let x = 3; x <= 9; x++) {
+      if (y === 12 && (x === 3 || x === 9)) continue;
+      add(x, y, y === 10 && x === 6 ? 4 : 0);
     }
   // arms
-  for (let y = 13; y <= 16; y++) {
-    add(1, y);
-    add(13, y);
-  }
+  add(2, 9);
+  add(2, 10);
+  add(10, 9);
+  add(10, 10);
   // feet
-  add(5, 18);
-  add(6, 18);
-  add(8, 18);
-  add(9, 18);
+  add(4, 13, 6);
+  add(5, 13, 6);
+  add(7, 13, 7);
+  add(8, 13, 7);
   return out;
 }
 
-/** dots in a unit box: x 0..1, y 0..1 (aspect GW+1 : GH+1) */
+/** dots in a unit box: x 0..1, y 0..1 */
 export const BOT_DOTS: BotDot[] = (() => {
   const out: BotDot[] = [];
   for (const c of cells())
@@ -65,14 +65,14 @@ export const BOT_DOTS: BotDot[] = (() => {
 
 export const BOT_ASPECT = GH / GW;
 
-/** where the robot sits on screen (css px, top-left), bottom-right corner, out of the way */
+/** where the robot waits (css px, top-left of its box): bottom centre, small */
 export function botBox(vw: number, vh: number) {
   const small = vw < 768;
-  const w = small ? 46 : 62;
+  const w = small ? 36 : 44;
   const h = w * BOT_ASPECT;
-  const right = small ? 18 : 30, bottom = small ? 22 : 30;
-  return { x: vw - right - w, y: vh - bottom - h, w, h };
+  const bottom = small ? 16 : 20;
+  return { x: vw / 2 - w / 2, y: vh - bottom - h, w, h };
 }
 
 /** dot radius for a given box width */
-export const botDotR = (w: number) => (w / GW) * 0.26;
+export const botDotR = (w: number) => (w / GW) * 0.27;

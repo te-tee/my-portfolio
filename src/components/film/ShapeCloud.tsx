@@ -11,8 +11,9 @@
  *
  *  · Hover: pushes points aside, gently; the name dents but never comes apart.
  *  · Click: the name breaks into the next shape, then converges again.
- *  · Scroll: the points condense into a small robot in the corner, which then rides along the page
- *    (Companion.tsx takes over with the same dots in the same box).
+ *  · Scroll: the points condense into a small robot at the bottom of the screen, gradually, as you
+ *    scroll on into the next section; the canvas is fixed to the viewport so the name can scroll away
+ *    while the robot stays. Companion.tsx then takes over with the same dots in the same box.
  *
  * Name targets are sampled from the real <h1> (same font, same line boxes), so the DOM text stays the
  * source of truth for layout, SEO and screen readers. Raw WebGL2, one buffer, one draw, additive points.
@@ -38,7 +39,7 @@ in vec3 aS2; in vec3 aI2;
 in vec3 aS3; in vec3 aI3;
 in vec3 aBot;      // device px of this point's robot dot, part (-1: not part of the robot)
 in vec4 aSeed;     // delay, size, colour, spring
-uniform vec2 uRes; uniform float uDpr; uniform float uScale;
+uniform vec2 uRes; uniform vec2 uOff; uniform vec2 uFrame; uniform float uDpr; uniform float uScale;
 uniform highp int uShape; uniform highp int uPhase; uniform float uT; uniform float uFromName;
 uniform float uTime; uniform float uAng; uniform float uBlink; uniform float uPush;
 uniform float uBot; uniform float uBotHide; uniform vec2 uBotC; uniform float uBotR;
@@ -100,7 +101,7 @@ void shape(out vec2 sp, out float z, out vec3 col, out float al){
     al=.75+flow*.8;
   }
   float persp=3./(3.-q.z);
-  sp=uRes*.5+vec2(q.x,-q.y)*uScale*persp;
+  sp=uOff+uFrame*.5+vec2(q.x,-q.y)*uScale*persp;
   z=q.z;
 }
 
@@ -111,11 +112,11 @@ void main(){
   // the loose cloud, circling
   vec3 c=rotX(rotY(aScatter,uAng*1.6),.3);
   float cp=3./(3.-c.z);
-  vec2 cloud=uRes*.5+vec2(c.x,-c.y)*uScale*cp;
+  vec2 cloud=uOff+uFrame*.5+vec2(c.x,-c.y)*uScale*cp;
   vec3 cloudCol=mix(CYAN,PAPER,aSeed.z);
 
   vec3 nameCol=mix(PAPER,AMBER,step(.94,aSeed.z)*.85);
-  vec2 name=aName+vec2(sin(uTime*.9+aSeed.z*40.),cos(uTime*.7+aSeed.z*40.))*.6*uDpr;
+  vec2 name=uOff+aName+vec2(sin(uTime*.9+aSeed.z*40.),cos(uTime*.7+aSeed.z*40.))*.6*uDpr;
 
   vec2 p; vec3 col; float al; float z; float nameness;
   if(uPhase==0){
@@ -130,7 +131,7 @@ void main(){
     nameness=uFromName*clamp(g,0.,1.);
   } else {
     // converge: from the shape onto the letters, in a left-to-right sweep
-    float d=(aName.x/uRes.x)*.55+aSeed.x*.3;
+    float d=(aName.x/uFrame.x)*.55+aSeed.x*.3;
     float g=damp(uT-d);
     p=name+(sp-name)*g;
     float m=clamp(1.-g,0.,1.);
@@ -159,7 +160,7 @@ void main(){
   float r=smoothstep(aSeed.x*.45,aSeed.x*.45+.4,uBot);
   if(r>0.){
     vec2 bp = aBot.z>=0. ? aBot.xy : uBotC;
-    vec3 bc = aBot.z==1.||aBot.z==2.||aBot.z==4. ? AMBER : aBot.z==3. ? CYAN : PAPER;
+    vec3 bc = aBot.z==1.||aBot.z==2.||aBot.z==4. ? AMBER : aBot.z==3. ? CYAN : aBot.z==5. ? vec3(1.,.55,.59) : PAPER;
     p=mix(p,bp,r);
     col=mix(col,bc,r);
     size=mix(size,uBotR*2.,r);
@@ -306,9 +307,12 @@ export default function ShapeCloud({
   source,
   onState,
   className,
+  frame,
 }: {
   /** the element whose [data-line] children are rasterised as the name */
   source: React.RefObject<HTMLElement | null>;
+  /** the box the name and shapes are laid out in (the intro's sticky frame); the canvas itself is fixed */
+  frame: React.RefObject<HTMLElement | null>;
   onState?: (s: CloudState) => void;
   className?: string;
 }) {
@@ -319,8 +323,8 @@ export default function ShapeCloud({
   });
 
   useEffect(() => {
-    const c = canvas.current, src = source.current;
-    if (!c || !src) return;
+    const c = canvas.current, src = source.current, fr = frame.current;
+    if (!c || !src || !fr) return;
     const gl = c.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
     if (!gl) return;
     const compile = (type: number, s: string) => {
@@ -342,7 +346,7 @@ export default function ShapeCloud({
       return;
     }
     gl.useProgram(prog);
-    const names = ['uRes', 'uDpr', 'uScale', 'uShape', 'uPhase', 'uT', 'uFromName', 'uTime', 'uAng', 'uBlink', 'uPush', 'uBot', 'uBotHide', 'uBotC', 'uBotR', 'uTrail'] as const;
+    const names = ['uRes', 'uOff', 'uFrame', 'uDpr', 'uScale', 'uShape', 'uPhase', 'uT', 'uFromName', 'uTime', 'uAng', 'uBlink', 'uPush', 'uBot', 'uBotHide', 'uBotC', 'uBotR', 'uTrail'] as const;
     const u = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)])) as Record<(typeof names)[number], WebGLUniformLocation | null>;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE); // additive: dense places glow
@@ -354,20 +358,20 @@ export default function ShapeCloud({
 
     const vao = gl.createVertexArray();
     const vbo = gl.createBuffer();
-    let N = 0, W = 0, H = 0, dpr = 1, cssW = 0, cssH = 0;
+    let N = 0, W = 0, H = 0, dpr = 1;
     const off = document.createElement('canvas');
     const octx = off.getContext('2d', { willReadFrequently: true })!;
     const STRIDE = 36;
 
     const build = () => {
-      const r = c.getBoundingClientRect();
+      const cr = c.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cssW = r.width;
-      cssH = r.height;
-      W = Math.max(1, Math.round(r.width * dpr));
-      H = Math.max(1, Math.round(r.height * dpr));
+      W = Math.max(1, Math.round(cr.width * dpr));
+      H = Math.max(1, Math.round(cr.height * dpr));
       c.width = W;
       c.height = H;
+      // the name is laid out relative to the frame, wherever the page is scrolled to
+      const r = fr.getBoundingClientRect();
       const sw = Math.max(1, Math.round(r.width)), sh = Math.max(1, Math.round(r.height));
       off.width = sw;
       off.height = sh;
@@ -403,7 +407,7 @@ export default function ShapeCloud({
       N = Math.max(BOT_DOTS.length + 200, Math.min(cap, Math.round(area / 5)));
       const R = rand(11);
       const shapes = buildShapes(N, R);
-      const box = botBox(cssW, cssH);
+      const box = botBox(window.innerWidth, window.innerHeight);
       const data = new Float32Array(N * STRIDE);
       // robot dots go to a spread-out subset, so the robot gathers from the whole name
       const botOf = new Int32Array(N).fill(-1);
@@ -450,7 +454,8 @@ export default function ShapeCloud({
       gl.viewport(0, 0, W, H);
       gl.uniform2f(u.uRes, W, H);
       gl.uniform1f(u.uDpr, dpr);
-      gl.uniform1f(u.uScale, Math.min(W, H) * (W < H ? 0.36 : 0.27));
+      gl.uniform2f(u.uFrame, r.width * dpr, r.height * dpr);
+      gl.uniform1f(u.uScale, Math.min(r.width, r.height) * dpr * (r.width < r.height ? 0.36 : 0.27));
       gl.uniform2f(u.uBotC, (box.x + box.w / 2) * dpr, (box.y + box.h / 2) * dpr);
       gl.uniform1f(u.uBotR, botDotR(box.w) * dpr);
       return true;
@@ -467,7 +472,9 @@ export default function ShapeCloud({
     let bot = 0, botHide = 0;
     const trail = new Float32Array(N_TRAIL * 4);
     let ti = 0, lastX = -1, lastY = -1;
-    const section = c.closest('section');
+    const root = document.documentElement;
+    // how far the robot has formed: from the first scroll, until well into the next section
+    const botNow = () => Math.min(1, Math.max(0, (window.scrollY - window.innerHeight * 0.04) / (window.innerHeight * 1.1)));
 
     const loss = () => (phase === 0 ? 1 : Math.max(0, 0.9 * Math.exp(-2.4 * Math.max(0, T - 0.35))));
     const stateNow = (): CloudState => {
@@ -493,12 +500,14 @@ export default function ShapeCloud({
       gl.uniform1f(u.uPush, phase === 0 ? 0.55 : 0.4);
       gl.uniform1f(u.uBot, bot);
       gl.uniform1f(u.uBotHide, botHide);
+      const fr2 = fr.getBoundingClientRect();
+      gl.uniform2f(u.uOff, fr2.left * dpr, fr2.top * dpr);
       gl.uniform4fv(u.uTrail, trail);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.POINTS, 0, N);
     };
 
-    let raf = 0, visible = true, last = performance.now(), lastKey = '';
+    let raf = 0, last = performance.now(), lastKey = '';
     const report = () => {
       const s = stateNow();
       const key = `${s.shape}|${s.phase}|${s.loss.toFixed(3)}`;
@@ -510,7 +519,7 @@ export default function ShapeCloud({
     };
     const loop = (now: number) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (document.hidden) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       time += dt;
@@ -521,25 +530,34 @@ export default function ShapeCloud({
         T = 0;
       }
       for (let i = 0; i < N_TRAIL; i++) trail[i * 4 + 2] *= Math.pow(0.08, dt);
-      const k = section ? parseFloat(section.style.getPropertyValue('--k') || '0') || 0 : 0;
-      bot = Math.min(1, Math.max(0, (k - 0.06) / 0.6));
-      const free = k > 0.8;
+      bot = botNow();
+      const free = bot >= 1;
       botHide = free ? 1 : 0;
-      document.documentElement.dataset.bot = free ? 'free' : '';
       draw();
       report();
+      if (free) {
+        // formed: hand the robot over and rest until the page scrolls back
+        if (!root.dataset.bot) root.dataset.bot = 'free';
+        c.style.visibility = 'hidden';
+        return;
+      }
+      c.style.visibility = '';
       raf = requestAnimationFrame(loop);
     };
     const kick = () => {
-      if (!raf && visible) {
+      if (!raf) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
     };
 
-    const stage = c.parentElement!;
+    const onScroll = () => {
+      const b = botNow();
+      if (b < 1 && root.dataset.bot === 'free') root.dataset.bot = '';
+      if (b < 1) kick();
+    };
     const onMove = (e: PointerEvent) => {
-      if (reduced || bot > 0.05) return;
+      if (reduced || bot > 0.02) return;
       const r = c.getBoundingClientRect();
       const x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr;
       if (lastX >= 0 && Math.hypot(x - lastX, y - lastY) < 7 * dpr) return;
@@ -549,8 +567,9 @@ export default function ShapeCloud({
       ti = (ti + 1) % N_TRAIL;
     };
     const onClick = (e: MouseEvent) => {
-      if (reduced || bot > 0.05) return;
-      if ((e.target as HTMLElement).closest('a,button')) return;
+      if (reduced || bot > 0.02) return;
+      const el = e.target as HTMLElement;
+      if (el.closest('a,button') || !el.closest('#top')) return;
       if (phase === 1 && T > 1.3) {
         // break the name into the next shape
         shapeIdx = (shapeIdx + 1) % SHAPES.length;
@@ -564,23 +583,18 @@ export default function ShapeCloud({
       }
       report();
     };
-    stage.addEventListener('pointermove', onMove, { passive: true });
-    stage.addEventListener('click', onClick);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('click', onClick);
+    window.addEventListener('scroll', onScroll, { passive: true });
 
-    // static fallback: the robot hand-off still happens on scroll
+    // static fallback: the name fades and the robot appears on scroll
     const onScrollStatic = () => {
-      const k = section ? parseFloat(section.style.getPropertyValue('--k') || '0') || 0 : 0;
-      const free = k > 0.5;
-      document.documentElement.dataset.bot = free ? 'free' : '';
-      c.style.opacity = String(1 - Math.min(1, k * 2));
+      const b = botNow();
+      root.dataset.bot = b > 0.5 ? (root.dataset.bot === 'home' ? 'home' : 'free') : '';
+      c.style.opacity = String(1 - Math.min(1, b * 2));
     };
     if (reduced) window.addEventListener('scroll', onScrollStatic, { passive: true });
 
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (!visible && !reduced) document.documentElement.dataset.bot = 'free';
-      kick();
-    });
     const onVis = () => kick();
     document.addEventListener('visibilitychange', onVis);
     let rw = 0;
@@ -596,23 +610,23 @@ export default function ShapeCloud({
       if (!alive || !build()) return;
       rw = c.getBoundingClientRect().width;
       ro.observe(c);
-      io.observe(c);
       draw();
       c.dataset.ready = '1';
       src.dataset.gl = '1';
       report();
       if (!reduced) kick();
+      else onScrollStatic();
     });
 
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
-      io.disconnect();
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('scroll', onScrollStatic);
-      stage.removeEventListener('pointermove', onMove);
-      stage.removeEventListener('click', onClick);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('click', onClick);
+      window.removeEventListener('scroll', onScroll);
       delete src.dataset.gl;
       delete src.dataset.formed;
       delete document.documentElement.dataset.bot;
@@ -620,7 +634,7 @@ export default function ShapeCloud({
       gl.deleteBuffer(vbo);
       gl.deleteVertexArray(vao);
     };
-  }, [source]);
+  }, [source, frame]);
 
   return <canvas ref={canvas} aria-hidden className={className} />;
 }
