@@ -13,7 +13,7 @@ const LABELS: Record<string, [string, string]> = {
   open: ['Open', 'Öffnen'],
   drag: ['Drag', 'Ziehen'],
   copy: ['Copy', 'Kopieren'],
-  noise: ['Stir', 'Aufwirbeln'],
+  inspect: ['Inspect', 'Ansehen'],
 };
 
 export default function Cursor() {

@@ -9,7 +9,7 @@ A portfolio for a machine-learning and security engineer, designed to feel cinem
 ## Sections
 | Section | What it does |
 |---|---|
-| **Intro** | The name is *generated out of noise* by a WebGL2 diffusion shader (`x_t = √ᾱ·x₀ + √(1−ᾱ)·ε`, cosine schedule, 50 steps). The noise lives only on the letters; hover to stir it, click to regenerate. The real `<h1>` stays in the DOM for search and screen readers. |
+| **Intro** | The name as an *embedding space*. Thousands of points start as a turning 3D cloud, one cluster per letter, linked to their nearest neighbours; they project into place and settle as the name. Hover is a lens that pulls the points apart and lights their neighbour links; click re-clusters; scrolling dissolves the name back into the cloud. Points are sampled from the real `<h1>`, which stays in the DOM for search and screen readers. |
 | **About** | One sentence that lights up word by word as you scroll, then three short facts. |
 | **Projects** | Six projects on a horizontal rail driven by vertical scroll (desktop). Each card has **generative artwork** drawn from what the project does, and it **animates on hover** as a preview (signals redraw, rings ripple, the ring of signers turns…). |
 | **Recognition** | Laurels for the real awards, then headline numbers that roll into place, each linking to its source. |
@@ -31,7 +31,7 @@ A portfolio for a machine-learning and security engineer, designed to feel cinem
 ## Engineering
 Next.js 16 (App Router, static export to GitHub Pages) · React 19 · TypeScript · Tailwind CSS v4 · Motion · Lenis · raw WebGL2. No three.js, no chart libraries: the demos are hand-written canvas, SVG and WebCrypto.
 
-- **Performance:** the diffusion shader drops resolution on software renderers; demos are code-split and pause off-screen; scenes write styles directly from one rAF-throttled scroll handler each.
+- **Performance:** the point cloud caps its point count by device and shows a still name on software renderers or with reduced motion; demos are code-split and pause off-screen; scenes write styles directly from one rAF-throttled scroll handler each.
 - **Accessibility:** under `prefers-reduced-motion` the intro countdown, smooth scroll, background motion and scrubbed animation are off and content is simply shown. Real headings and buttons throughout, skip link, visible focus, ARIA live regions in the demos and the timeline monitor.
 - **English / Deutsch:** EN | DE switch in the nav, no routing; the language is restored before first paint.
 - **Privacy:** fonts are self-hosted at build time, YouTube loads only on click (`youtube-nocookie`), no analytics.
@@ -56,7 +56,7 @@ Pushing to `main` deploys via `.github/workflows/nextjs.yml`.
 ## Structure
 ```
 src/app/                 routes: home, /work/[slug], 404, OG image, sitemap, robots
-src/components/film/     the sections: TitleSequence + Diffusion (intro), Logline (about), Season +
+src/components/film/     the sections: TitleSequence + NameCloud (intro), Logline (about), Season +
                          KeyArt (projects), Reviews (recognition), Previously (journey), Credits
                          (skills), PostCredits (contact), Episode (project page), Nav, Reveal
 src/components/system/   Ambient (background), SmoothScroll (Lenis), Cursor, Curtain (shutter)

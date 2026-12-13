@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * Scene 1 · Title sequence. A slate in the corners, the name sampled out of noise in the middle,
+ * Scene 1 · Title sequence. A slate in the corners, the name assembled from an embedding space in the middle,
  * and, as you scroll, letterbox bars closing to 2.39:1 while the title recedes into black.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import Diffusion, { type DiffusionState } from './Diffusion';
+import NameCloud, { type CloudState } from './NameCloud';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { profile } from '@/content/site';
@@ -23,8 +23,13 @@ export default function TitleSequence() {
   const readout = useRef<HTMLSpanElement>(null);
   const bars = useRef<HTMLDivElement>(null);
 
-  const onState = useCallback((s: DiffusionState) => {
-    if (readout.current) readout.current.textContent = `step ${String(s.step).padStart(2, '0')} / 50 · σ ${s.sigma.toFixed(2)}`;
+  const onState = useCallback((s: CloudState) => {
+    if (!readout.current) return;
+    const de = document.documentElement.lang === 'de';
+    const ph = de
+      ? { cloud: 'Cluster', forming: 'Projektion', formed: 'eingebettet' }[s.phase]
+      : { cloud: 'clustering', forming: 'projecting', formed: 'embedded' }[s.phase];
+    readout.current.textContent = `${s.points.toLocaleString('en-US')} pts · k=${s.clusters} · ${ph}`;
   }, []);
 
   // scroll choreography: bars close, title recedes, everything fades to black
@@ -60,13 +65,13 @@ export default function TitleSequence() {
   return (
     <section ref={wrap} id="top" aria-labelledby="title" className="relative h-[170vh]" style={{ ['--k' as string]: 0 }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div ref={stage} className="absolute inset-0 origin-center will-change-transform" data-cursor="noise">
-          <Diffusion source={title} onState={onState} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700 data-[ready='1']:opacity-100" />
+        <div ref={stage} className="absolute inset-0 origin-center will-change-transform" data-cursor="inspect">
+          <NameCloud source={title} onState={onState} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700 data-[ready='1']:opacity-100" />
           {/* the clean image x₀: real text, hidden visually once WebGL has drawn it */}
           <h1
             ref={title}
             id="title"
-            className="display pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-[4vw] text-center text-[clamp(4.5rem,24vw,9rem)] md:text-[clamp(3.6rem,12.4vw,14rem)] data-[gl='1']:text-transparent"
+            className="display pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-[4vw] text-center text-[clamp(4.5rem,24vw,9rem)] md:text-[clamp(3.6rem,12.4vw,14rem)] transition-colors duration-[1.6s] data-[gl='1']:text-transparent data-[formed='1']:text-paper/[0.07]"
           >
             <span className="sr-only">{profile.name}</span>
             {/* one line on wide screens, stacked on narrow ones; it is one name either way */}
@@ -110,14 +115,14 @@ export default function TitleSequence() {
               </span>
             </p>
             <p className="slate text-right text-faint">
-              {t('Denoising', 'Entrauschen')}
+              {t('Embedding space', 'Einbettungsraum')}
               <br />
-              <span ref={readout} className="whitespace-nowrap text-accent tabular-nums max-md:!text-[11px]">
-                step 50 / 50
+              <span ref={readout} className="text-accent tabular-nums max-md:!text-[11px] md:whitespace-nowrap">
+                embedded
               </span>
               <span className="hidden lg:inline">
                 <br />
-                {t('Hover the name to stir · click to regenerate', 'Über den Namen fahren · Klick erzeugt neu')}
+                {t('Hover to inspect · click to re-cluster', 'Über den Namen fahren · Klick clustert neu')}
               </span>
             </p>
           </div>
