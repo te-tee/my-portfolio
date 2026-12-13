@@ -12,3 +12,7 @@
   Why: ties the Satie soundtrack to the visual, so the hero feels like one composed piece. Effort: S
 - **Terrain made from real project data**: shape the landscape from an actual loss curve or an HPO search surface from one of the projects (e.g. the HPO demo), labelled "this is real".
   Why: the hero stops being decoration and becomes evidence, which is the site's whole thesis. Effort: M
+- **Hero alternative, "Decoded"**: the name is generated letter by letter like a language model writing it, left to right. Beside each new letter a faint fan of the other candidates appears with probabilities, then fades; the chosen path brightens (P 0.91 → h 0.88 → y …). Hover a letter for its top-5 alternatives; click to re-sample it, it wobbles through them and lands back on the right one.
+  Why: pure typography, very calm screen, instantly reads as AI. Effort: M
+- **Hero alternative, "Learned, coarse to fine"**: a tiny coordinate network learns to draw the name live: a soft blob, then rough word shapes, then sharp edges (networks really learn low frequencies first). A thin loss curve along the bottom drops and flattens. Hover makes that patch of weights "forgotten" and re-learned.
+  Why: shows training itself, honestly. Risk: looks close to the dropped denoising intro. Effort: M
