@@ -12,6 +12,7 @@ import Demo from '@/demos';
 import { cx } from '@/lib/utils';
 import ContourTrace from '@/components/descent/ContourTrace';
 import Paint from '@/components/descent/Paint';
+import WavyBorder from '@/components/descent/WavyBorder';
 
 /* Stacked cards only where there is room: a wide and reasonably tall window. Phones keep the flowing list. */
 const STACK_QUERY = '(min-width: 1024px) and (min-height: 640px)';
@@ -151,8 +152,9 @@ function StackCard({
         <motion.article
           aria-labelledby={`t-${p.slug}`}
           style={{ scale: shrink, transformOrigin: 'top center', minHeight: Number.isFinite(height) && height > 0 ? height : undefined }}
-          className="relative isolate overflow-hidden rounded-[2rem] border border-line bg-panel shadow-[0_-24px_60px_-30px_rgb(0_0_0/0.35)]"
+          className="relative isolate overflow-hidden rounded-[2rem] border border-transparent bg-panel shadow-[0_-24px_60px_-30px_rgb(0_0_0/0.35)]"
         >
+          <WavyBorder seed={i * 1.9 + 1} />
           <div aria-hidden className="pointer-events-none absolute -top-40 -right-40 -z-10 h-[420px] w-[420px] rounded-full opacity-[0.16] blur-3xl" style={{ background: p.accent }} />
           <div ref={contentRef} className="grid grid-cols-12 gap-10 p-8 xl:gap-14 xl:p-10" style={{ minHeight: 'inherit' }}>
             <div className="col-span-5 flex min-w-0 flex-col">

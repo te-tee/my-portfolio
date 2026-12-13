@@ -211,6 +211,14 @@ body {
   background-position: 0% 0;
 }
 
+/* A soft wave for the top edge of a panel (the contact panel), feathered by a tiny blur in the
+   mask itself, instead of a hard rounded rectangle. */
+.wave-top {
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120' preserveAspectRatio='none'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='1.2'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' d='M0,120 L0,62 C180,30 330,24 520,48 C700,70 860,84 1040,58 C1200,36 1330,30 1440,44 L1440,120 Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
+  mask: var(--wave) top / 100% 120px no-repeat, linear-gradient(#000 0 0) 0 118px / 100% calc(100% - 118px) no-repeat;
+}
+
 /* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
 ::view-transition-group(vt-overlay),
 ::view-transition-old(vt-overlay),

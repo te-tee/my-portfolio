@@ -9,6 +9,7 @@ import { MaskText, Reveal } from '@/components/ui';
 import { cx } from '@/lib/utils';
 import ContourTrace from '@/components/descent/ContourTrace';
 import Paint from '@/components/descent/Paint';
+import WavyBorder from '@/components/descent/WavyBorder';
 
 export default function Toolbox() {
   const [skill, setSkill] = useState<string | null>(null);
@@ -62,7 +63,8 @@ export default function Toolbox() {
         </div>
 
         <Reveal className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start" delay={0.1}>
-          <div className="rounded-2xl border border-line bg-ink-2 p-5">
+          <div className="relative rounded-2xl border border-transparent bg-ink-2 p-5">
+            <WavyBorder seed={7} />
             <div className="font-mono text-[10px] tracking-[0.18em] text-faint uppercase">{skill ? `${t('Used in', 'Verwendet in')} · ${skillLabel}` : t('Projects', 'Projekte')}</div>
             <ul className="mt-3 space-y-1">
               {projects.map((p) => {

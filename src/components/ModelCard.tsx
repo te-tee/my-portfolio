@@ -16,6 +16,7 @@ import { useLang } from '@/lib/i18n';
 import { useUI } from '@/components/UIProvider';
 import { asset, cx } from '@/lib/utils';
 import Icon from '@/components/Icon';
+import WavyBorder from '@/components/descent/WavyBorder';
 
 /* contour rings of a valley under the portrait: precomputed once */
 const RINGS = Array.from({ length: 13 }, (_, k) => {
@@ -108,7 +109,7 @@ export default function ModelCard() {
   };
 
   const mono = 'font-mono text-[10px] tracking-[0.18em] uppercase';
-  const face = 'relative col-start-1 row-start-1 overflow-hidden rounded-[22px] border border-line-2 bg-panel shadow-[0_30px_60px_-24px_rgb(0_0_0/0.5)] [backface-visibility:hidden]';
+  const face = 'relative col-start-1 row-start-1 overflow-hidden rounded-[22px] border border-transparent bg-panel shadow-[0_30px_60px_-24px_rgb(0_0_0/0.5)] [backface-visibility:hidden]';
 
   // data-descent-land: the page's traveller converges here, so the badge hangs from it
   return (
@@ -150,6 +151,7 @@ export default function ModelCard() {
           <motion.div className="grid [transform-style:preserve-3d]" animate={{ rotateY: flipped ? 180 : 0 }} transition={{ type: 'spring', stiffness: 85, damping: 14 }}>
             {/* ---------------- front ---------------- */}
             <div inert={flipped} className={face}>
+              <WavyBorder seed={3} />
               <div className={cx('flex items-center justify-between border-b border-line px-4 py-2.5 text-muted', mono)}>
                 <span className="flex items-center gap-1.5">
                   <span className="pulse-dot relative h-1.5 w-1.5 rounded-full bg-proof text-proof" />
@@ -216,6 +218,7 @@ export default function ModelCard() {
 
             {/* ---------------- back ---------------- */}
             <div inert={!flipped} className={cx(face, 'flex flex-col [transform:rotateY(180deg)]')}>
+              <WavyBorder seed={5.5} />
               <div className={cx('flex items-center justify-between border-b border-line px-4 py-2.5 text-muted', mono)}>
                 <span>{t('Model card · page 2', 'Model Card · Seite 2')}</span>
                 <span>v2026.12</span>
