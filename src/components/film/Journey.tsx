@@ -38,6 +38,8 @@ const STOPS: Stop[] = [
   { id: 'th', name: { en: 'Bangkok', de: 'Bangkok' }, years: '2025', line: { en: 'A year in Bangkok, preparing the move to a master’s in Germany.', de: 'Ein Jahr in Bangkok, als Vorbereitung auf den Master in Deutschland.' }, p: at(100.5, 13.75), a: 0.52, b: 0.59 },
   { id: 'de', name: { en: 'Hildesheim', de: 'Hildesheim' }, years: '2026 – ', line: { en: 'MSc Data Analytics, research, hackathons and shipped products.', de: 'M.Sc. Data Analytics, Forschung, Hackathons und fertige Produkte.' }, p: at(9.95, 52.15), a: 0.68, b: 1 },
 ];
+/** each country gets its own colour on the map and in the rail */
+const TINT: Record<Stop['id'], string> = { mm: '#f4c95d', sg: '#ff7d6e', th: '#5fd4b4', de: '#8fb2ff' };
 const ORDER = [...clips].sort((a, b) => a.start - b.start);
 const byStop = (id: Stop['id']) => ORDER.filter((c) => (c.place as string) === id);
 /** when (in section progress) each milestone of a stop lands */
@@ -98,6 +100,7 @@ export default function Journey() {
   const span = (c: Clip) => (c.end - c.start > 0.02 ? `${fmt(c.start)} – ${c.end >= 2026.95 ? t('today', 'heute') : fmt(c.end)}` : fmt(c.start));
 
   const [dots, setDots] = useState('');
+  const [lands, setLands] = useState<Partial<Record<Stop['id'], string>>>({});
   const sectionRef = useRef<HTMLElement | null>(null);
   // the map is only fetched and drawn when the section comes near the screen
   useEffect(() => {
@@ -110,9 +113,12 @@ export default function Journey() {
         io.disconnect();
         fetch(`${BASE}/map-dots.json`)
           .then((r) => r.json())
-          .then((j: { d: string }) => {
+          .then((j: { d: string; c?: Record<string, string> }) => {
+            if (!alive) return;
             // one path, one zero-length segment per dot: round caps draw the points
-            if (alive) setDots(j.d.split(' ').map((p) => `M${p}h0`).join(''));
+            const path = (d: string) => d.split(' ').map((p) => `M${p}h0`).join('');
+            setDots(path(j.d));
+            if (j.c) setLands(Object.fromEntries(Object.entries(j.c).map(([k, d]) => [k, path(d)])));
           })
           .catch(() => {});
       },
@@ -132,6 +138,23 @@ export default function Journey() {
   const bar = useRef<HTMLDivElement>(null);
   const [stop, setStop] = useState(0);
   const [landed, setLanded] = useState(0); // milestones landed in the current stop
+  // on short screens only the latest few milestones stay listed, so the list never reaches the rail
+  const [room, setRoom] = useState(8);
+  // the robot reacts to each new stop
+  const firstStop = useRef(true);
+  useEffect(() => {
+    if (firstStop.current) {
+      firstStop.current = false;
+      return;
+    }
+    window.dispatchEvent(new CustomEvent('journey:stop'));
+  }, [stop]);
+  useEffect(() => {
+    const fit = () => setRoom(Math.max(2, Math.floor((window.innerHeight - 470) / 50)));
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
 
   const ref = useSectionProgress<HTMLElement>((k) => {
     // camera: keep the focus at a fixed spot on screen (right side on desktop, upper half on phones)
@@ -228,6 +251,22 @@ export default function Journey() {
           </defs>
           <g ref={cam}>
             <path d={dots} fill="none" stroke="rgb(200 225 235 / .5)" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {/* the four countries of the route, denser and in their own colour; the live one is brightest */}
+            {STOPS.map((s, i) =>
+              lands[s.id] ? (
+                <path
+                  key={s.id}
+                  d={lands[s.id]}
+                  fill="none"
+                  stroke={TINT[s.id]}
+                  strokeWidth={s.id === 'sg' ? 3.6 : 3.4}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="transition-opacity duration-700"
+                  style={{ opacity: i === stop ? 1 : i < stop ? 0.75 : 0.55 }}
+                />
+              ) : null,
+            )}
             {ROUTES.map((rt, i) => (
               <g key={i}>
                 <path d={rt.d} fill="none" stroke="rgb(200 225 235 / .22)" pathLength={100} strokeDasharray=".35 .9" style={{ strokeWidth: 'calc(var(--u, .05) * 1.2)' }} />
@@ -260,6 +299,7 @@ export default function Journey() {
             {STOPS.map((s, i) => (
               <g key={s.id}>
                 <circle cx={s.p.x} cy={s.p.y} r=".9" fill="url(#jr-glow)" style={{ opacity: i <= stop ? 1 : 0.25 }} />
+                <circle cx={s.p.x} cy={s.p.y} r=".5" fill="none" stroke={TINT[s.id]} strokeWidth="1.2" vectorEffect="non-scaling-stroke" style={{ opacity: i === stop ? 0.9 : 0.4 }} />
                 <circle cx={s.p.x} cy={s.p.y} r=".22" fill={i <= stop ? '#ffad42' : '#86918f'} />
               </g>
             ))}
@@ -270,7 +310,7 @@ export default function Journey() {
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[58%] bg-gradient-to-r from-ink/90 via-ink/60 to-transparent max-[899px]:inset-x-0 max-[899px]:top-auto max-[899px]:h-[58%] max-[899px]:w-full max-[899px]:bg-gradient-to-t" />
 
         {/* panel */}
-        <div className="relative mx-auto flex h-full max-w-[1600px] flex-col px-[5vw] pt-24 pb-8">
+        <div className="relative mx-auto flex h-full max-w-[1600px] flex-col px-[5vw] pt-24 pb-24 max-[899px]:pb-20">
           <div className="flex items-baseline justify-between gap-6">
             <h2 id="journey-h" className="slate text-faint">
               {t('Journey', 'Werdegang')} <span className="text-paper">2021 – {t('today', 'heute')}</span>
@@ -280,7 +320,7 @@ export default function Journey() {
             </p>
           </div>
 
-          <div className="mt-[6vh] w-full min-[900px]:max-w-[min(46%,640px)] max-[899px]:mt-auto" aria-hidden>
+          <div className="mt-[4vh] w-full min-[900px]:max-w-[min(46%,640px)] max-[899px]:mt-auto" aria-hidden>
             <AnimatePresence mode="wait">
               <motion.div
                 key={cur.id}
@@ -293,7 +333,7 @@ export default function Journey() {
                   <span className="text-accent tabular-nums">0{stop + 1} / 0{STOPS.length}</span>
                   <span>{cur.years ? cur.years + (cur.id === 'de' ? t('today', 'heute') : '') : t('Origin', 'Herkunft')}</span>
                 </p>
-                <p className="display mt-3 text-[clamp(2.8rem,7.2vw,7.6rem)] leading-[0.9]">{cur.name[lang]}</p>
+                <p className="display mt-3 text-[clamp(2.8rem,min(7.2vw,12vh),7.6rem)] leading-[0.9]">{cur.name[lang]}</p>
                 <p className="mt-4 max-w-[42ch] text-[clamp(1rem,1.25vw,1.2rem)] text-paper/80">{cur.line[lang]}</p>
 
                 {items.length > 0 && (
@@ -309,6 +349,7 @@ export default function Journey() {
                             shown ? 'translate-x-0 opacity-100 blur-0' : 'translate-x-3 opacity-0 blur-sm',
                             // phones: only the milestone that just landed
                             !live && 'max-[899px]:hidden',
+                            i < landed - room && 'hidden',
                             live ? (award ? 'border-accent' : 'border-paper/70') : 'border-line-2',
                           )}
                         >
@@ -343,24 +384,25 @@ export default function Journey() {
             </AnimatePresence>
           </div>
 
-          {/* chapter rail */}
-          <div className="mt-auto pt-6 max-[899px]:pt-4">
-            <div className="relative h-px bg-line-2">
-              <div ref={bar} className="absolute inset-0 origin-left bg-accent" style={{ transform: 'scaleX(0)' }} />
-            </div>
-            <div className="relative mt-3 h-6">
-              {STOPS.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => jumpTo(s.id === 'mm' ? 0 : s.a + 0.02)}
-                  className={cx('slate absolute top-0 min-h-6 -translate-x-[2px] transition-colors hover:text-accent', i === stop ? 'text-paper' : 'text-faint', i !== stop && 'max-[899px]:hidden')}
-                  style={{ left: `${i === 0 ? 0 : s.a * 100}%` }}
-                >
-                  {s.name[lang]}
-                </button>
-              ))}
-            </div>
+        </div>
+        {/* chapter rail: pinned to the bottom of the frame; it leaves only when the section scrolls away */}
+        <div className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-[5vw] pb-8">
+          <div className="relative h-px bg-line-2">
+            <div ref={bar} className="absolute inset-0 origin-left bg-accent" style={{ transform: 'scaleX(0)' }} />
+          </div>
+          <div className="relative mt-3 h-6">
+            {STOPS.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => jumpTo(s.id === 'mm' ? 0 : s.a + 0.02)}
+                className={cx('slate absolute top-0 min-h-6 -translate-x-[2px] transition-colors hover:text-accent', i === stop ? 'text-paper' : 'text-faint', i !== stop && 'max-[899px]:hidden')}
+                style={{ left: `${i === 0 ? 0 : s.a * 100}%` }}
+              >
+                <span aria-hidden className="mr-2 inline-block size-1.5 rounded-full align-middle" style={{ background: TINT[s.id], opacity: i <= stop ? 1 : 0.5 }} />
+                {s.name[lang]}
+              </button>
+            ))}
           </div>
         </div>
       </div>

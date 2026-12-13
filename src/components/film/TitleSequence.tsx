@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * Scene 1 · Title sequence. A slate in the corners, the name in the middle, made of code characters on springs,
- * and, as you scroll, letterbox bars closing to 2.39:1 while the title recedes into black.
+ * Scene 1 · Title sequence. A slate in the corners and the name in the middle, as a point cloud that finds a
+ * shape and then converges on the letters. As you scroll, the letterbox closes and the points condense into
+ * the little robot that rides along the rest of the page.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import ElasticCode, { type ElasticState } from './ElasticCode';
+import ShapeCloud, { SHAPES, type CloudState } from './ShapeCloud';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { profile } from '@/content/site';
@@ -21,15 +22,22 @@ export default function TitleSequence() {
   const stage = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const readout = useRef<HTMLSpanElement>(null);
+  const shapeLabel = useRef<HTMLSpanElement>(null);
+  const slate = useRef<HTMLDivElement>(null);
   const bars = useRef<HTMLDivElement>(null);
 
-  const onState = useCallback((s: ElasticState) => {
+  const onState = useCallback((s: CloudState) => {
     if (!readout.current) return;
     const de = document.documentElement.lang === 'de';
-    const n = s.glyphs.toLocaleString(de ? 'de-DE' : 'en-US');
-    readout.current.textContent = de
-      ? `${n} Zeichen · ${s.settled ? 'in Ruhe' : `${s.displaced} ausgelenkt`}`
-      : `${n} characters · ${s.settled ? 'at rest' : `${s.displaced} displaced`}`;
+    const n = s.points.toLocaleString(de ? 'de-DE' : 'en-US');
+    const name = SHAPES[s.shape][de ? 'de' : 'en'];
+    if (shapeLabel.current) shapeLabel.current.textContent = name;
+    readout.current.textContent =
+      s.phase === 'shape'
+        ? `${n} ${de ? 'Punkte' : 'points'} · ${de ? 'Form' : 'shape'}`
+        : s.phase === 'converging'
+          ? `${de ? 'Verlust' : 'loss'} ${s.loss.toFixed(3)} · ${de ? 'konvergiert …' : 'converging'}`
+          : `${de ? 'Verlust' : 'loss'} 0.000 · ${de ? 'konvergiert' : 'converged'}`;
   }, []);
 
   // scroll choreography: bars close, title recedes, everything fades to black
@@ -44,10 +52,10 @@ export default function TitleSequence() {
       const k = Math.min(1, Math.max(0, window.scrollY / Math.max(1, total)));
       el.style.setProperty('--k', k.toFixed(4));
       if (reduced) return;
-      if (stage.current) {
-        stage.current.style.transform = `scale(${1 - k * 0.12})`;
-        stage.current.style.opacity = String(1 - Math.max(0, (k - 0.55) / 0.45));
-      }
+      // the points stay put (they become the robot); the words around them leave
+      const fade = String(Math.max(0, 1 - k * 2.2));
+      if (slate.current) slate.current.style.opacity = fade;
+      if (title.current) title.current.style.opacity = fade;
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(on);
@@ -65,8 +73,8 @@ export default function TitleSequence() {
   return (
     <section ref={wrap} id="top" aria-labelledby="title" className="relative h-[170vh]" style={{ ['--k' as string]: 0 }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div ref={stage} className="absolute inset-0 origin-center will-change-transform" data-cursor="drag" style={{ touchAction: 'pan-y' }}>
-          <ElasticCode source={title} onState={onState} className="absolute inset-0 h-full w-full select-none opacity-0 transition-opacity duration-500 data-[ready='1']:opacity-100" />
+        <div ref={stage} className="absolute inset-0 z-[15]" data-cursor="reshape" style={{ touchAction: 'pan-y' }}>
+          <ShapeCloud source={title} onState={onState} className="absolute inset-0 h-full w-full select-none opacity-0 transition-opacity duration-500 data-[ready='1']:opacity-100" />
           <h1
             ref={title}
             id="title"
@@ -94,7 +102,7 @@ export default function TitleSequence() {
         </div>
 
         {/* slate */}
-        <div className="pointer-events-none absolute inset-0 z-20 mx-auto flex max-w-[1600px] flex-col justify-between px-[5vw] pt-24 pb-8 md:pt-28 md:pb-10">
+        <div ref={slate} className="pointer-events-none absolute inset-0 z-20 mx-auto flex max-w-[1600px] flex-col justify-between px-[5vw] pt-24 pb-8 md:pt-28 md:pb-10">
           <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
             <p className="slate text-faint">
               <span className="text-paper">{t('Portfolio', 'Portfolio')} 2026</span>
@@ -114,14 +122,14 @@ export default function TitleSequence() {
               </span>
             </p>
             <p className="slate text-right text-faint">
-              {t('Elastic code', 'Elastischer Code')}
+              {t('Point cloud', 'Punktwolke')} · <span ref={shapeLabel} className="text-paper">&nbsp;</span>
               <br />
               <span ref={readout} className="text-accent tabular-nums max-md:!text-[11px] md:whitespace-nowrap">
                 &nbsp;
               </span>
               <span className="hidden lg:inline">
                 <br />
-                {t('Push it · drag to stretch · click for a shockwave', 'Anstoßen · ziehen zum Dehnen · Klick für eine Schockwelle')}
+                {t('Hover to push · click for a new shape', 'Hover zum Anstoßen · Klick für eine neue Form')}
               </span>
             </p>
           </div>

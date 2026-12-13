@@ -9,12 +9,14 @@ A portfolio for a machine-learning and security engineer, designed to feel cinem
 ## Sections
 | Section | What it does |
 |---|---|
-| **Intro** | Elastic code. The name is built from about 2,100 monospace code characters (`{}[]()<>;=` and friends) held on springs. They stream in from above and settle into the letters. Hover pushes them aside, dragging stretches a letter like rubber and it snaps back with a wobble, and a click sends a shockwave through the whole name. Displaced characters glow amber and scramble, then return to their own glyph at rest. A live readout counts characters and how many are displaced. |
+| **Intro** | A point cloud that finds a shape, then converges on the name. About 13,000 points start as a loose 3D cloud circling the middle, gather into a shape (a black hole, a robot, a neural network or a Lorenz attractor) and then descend onto the letters with momentum, overshooting a little and settling like an optimiser. The corner readout follows the loss down to "converged". Hover pushes points aside but the name only dents; click breaks the name into the next shape. Scrolling condenses every point into a small robot. |
 | **About** | One sentence that lights up word by word as you scroll, then three short facts. |
 | **Projects** | Six projects on a horizontal rail driven by vertical scroll (desktop). Each card has **generative artwork** drawn from what the project does, and it **animates on hover** as a preview (signals redraw, rings ripple, the ring of signers turns…). |
-| **Journey** | A route across a dotted map (Natural Earth land, drawn as points): Myanmar → Singapore → Bangkok → Hildesheim. Scrolling flies the camera between cities while the route draws itself; at each stop the education, projects and achievements land one by one as pins and rows. Achievements are amber and pulse. |
+| **Journey** | A route across a dotted map (Natural Earth land, drawn as points): Myanmar → Singapore → Bangkok → Hildesheim. Scrolling flies the camera between cities while the route draws itself; at each stop the education, projects and achievements land one by one as pins and rows. Achievements are amber and pulse. Each of the four countries has its own colour, and the chapter rail stays pinned to the bottom until the section ends. |
 | **Skills** | A two-sided graph: skills on one side, the six projects on the other. Point at a skill to draw its edges to the projects that used it, or at a project to light the skills it took. Untouched, it walks through the skills by itself. |
-| **Contact** | Availability, email (click to copy), LinkedIn, GitHub, CV. |
+| **Motto** | "Good models explain themselves." Break it sets the learning rate to 10: the letters diverge and fly apart, the loss climbs to NaN and errors stack up, and the page holds still until you press Fix it (or Esc). Then every letter descends home, the loss converges and a small diff shows what changed. |
+| **Contact** | Availability, email (click to copy), LinkedIn, GitHub, CV, and a contact card: the robot lands on it and its dots spread into a dot-matrix portrait before the photo comes through. |
+| **Robot** | The small robot from the intro rides along in the corner. It reacts as each section starts (a hop, a face, "hi!", "!!", "??"), perches beside the motto and gets dizzy when it breaks, and ends its trip on the contact card. |
 
 **Project pages** (`/work/[slug]`): overview → **live demo** → how it works → results (with evidence) → key decisions → limitations → next project.
 
@@ -30,7 +32,7 @@ A portfolio for a machine-learning and security engineer, designed to feel cinem
 ## Engineering
 Next.js 16 (App Router, static export to GitHub Pages) · React 19 · TypeScript · Tailwind CSS v4 · Motion · Lenis · raw WebGL2. No three.js, no chart libraries: the demos are hand-written canvas, SVG and WebCrypto.
 
-- **Performance:** the hero draws every character in one instanced WebGL2 call from a single glyph atlas; the loop stops completely when everything is at rest and nobody is touching it; reduced motion gets the static name; demos are code-split and pause off-screen; scenes write styles directly from one rAF-throttled scroll handler each.
+- **Performance:** the hero is one WebGL2 draw: every position (cloud, four shapes, name, robot) lives in one static buffer and the shader blends them by time, so the CPU only updates a few uniforms; the loop pauses off-screen and software renderers get the still name; reduced motion gets the static name; demos are code-split and pause off-screen; scenes write styles directly from one rAF-throttled scroll handler each.
 - **Accessibility:** under `prefers-reduced-motion` the intro countdown, smooth scroll, background motion and scrubbed animation are off and content is simply shown. Real headings and buttons throughout, skip link, visible focus, ARIA live regions in the demos, and a full screen-reader list behind the journey map.
 - **English / Deutsch:** EN | DE switch in the nav, no routing; the language is restored before first paint.
 - **Privacy:** fonts are self-hosted at build time, YouTube loads only on click (`youtube-nocookie`), no analytics.
@@ -55,10 +57,10 @@ Pushing to `main` deploys via `.github/workflows/nextjs.yml`.
 ## Structure
 ```
 src/app/                 routes: home, /work/[slug], 404, OG image, sitemap, robots
-src/components/film/     the sections: TitleSequence + ElasticCode (intro), Logline (about), Season +
+src/components/film/     the sections: TitleSequence + ShapeCloud (intro), Logline (about), Season +
                          KeyArt (projects), Journey (journey map), Credits
-                         (skills), PostCredits (contact), Episode (project page), Nav, Reveal
-src/components/system/   Ambient (background), SmoothScroll (Lenis), Cursor, Curtain (shutter)
+                         (skills), Motto, PostCredits + ContactCard (contact), Episode (project page), Nav, Reveal
+src/components/system/   Ambient (background), SmoothScroll (Lenis), Cursor, Curtain (shutter), Companion (robot)
 src/demos/               the six playable demos
 src/lib/                 i18n, scroll progress, timecode/clock, theme tokens for canvas
 ```

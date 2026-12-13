@@ -2,7 +2,7 @@
 
 /**
  * A small cursor that follows the pointer with a little lag and changes state over elements
- * that declare one: data-cursor="play" | "open" | "drag" | "copy" (label from data-cursor-label).
+ * that declare one: data-cursor="play" | "open" | "reshape" | "copy" (label from data-cursor-label).
  * Fine pointers only; the system cursor stays visible (we never hide it), so nothing is lost.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { useLang } from '@/lib/i18n';
 const LABELS: Record<string, [string, string]> = {
   play: ['View', 'Ansehen'],
   open: ['Open', 'Öffnen'],
-  drag: ['Drag', 'Ziehen'],
+  reshape: ['Reshape', 'Umformen'],
   copy: ['Copy', 'Kopieren'],
 };
 
