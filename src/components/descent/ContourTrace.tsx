@@ -75,7 +75,7 @@ export default function ContourTrace({
           fill="none"
           stroke={p.index ? 'var(--accent)' : 'var(--line-2)'}
           strokeWidth={p.index ? 1.1 : 0.8}
-          strokeOpacity={(p.index ? 0.4 : 0.7) * strength}
+          strokeOpacity={Math.round((p.index ? 0.4 : 0.7) * strength * 1000) / 1000}
           initial={reduce ? false : { pathLength: 0, opacity: 0 }}
           whileInView={{ pathLength: 1, opacity: 1 }}
           viewport={view}
