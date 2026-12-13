@@ -78,6 +78,7 @@ export function alpha(hex: string, a: number) {
 export function setTheme(next: Theme, origin?: { x: number; y: number }) {
   const apply = () => {
     root().dataset.theme = next;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', next === 'light' ? '#f3f1ec' : '#06090b'));
     try {
       localStorage.setItem('theme-v2', next);
     } catch {}

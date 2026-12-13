@@ -1,12 +1,16 @@
 'use client';
 
 /**
- * The little robot that the intro's points condense into. It waits at the bottom of the screen and
- * strolls a few steps left and right, never in the way: it blinks, looks towards the cursor and
- * reacts as each section starts (a hop, a face, a "!!" or "??" above its head). In Journey it walks
- * along the route's progress rail; it perches beside the motto while that section is on screen (and
- * gets dizzy when the motto breaks); and it ends its trip in Contact, landing on the contact card
- * ([data-bot-home]), which takes over and turns its dots into the photo.
+ * The little robot that the intro's points condense into. It lives in the bottom-right corner and
+ * stays out of the way: it breathes, blinks, looks towards the cursor, now and then takes a few steps
+ * out of its corner, and lifts off on small jets while the page scrolls (arms up, feet dangling),
+ * landing again with a squash when the scroll settles. Head, antenna, arms and body sit on soft
+ * springs, so every move follows through a little instead of snapping.
+ *
+ * It reacts as each section starts (a hop, a face, a "!!" or "??" above its head), perches beside the
+ * motto while that section is on screen (and gets dizzy when the motto breaks), and ends its trip in
+ * Contact, landing on the contact card ([data-bot-home]), which takes over and turns its dots into the
+ * photo.
  *
  * Moods come from <html data-bot-mood>: dizzy, fix, happy. Hand-offs use <html data-bot>:
  * '' (the intro draws it), 'free' (drawn here), 'home' (the card has it). Same dot template and box
@@ -15,8 +19,7 @@
 import { useEffect, useRef } from 'react';
 import { BOT_DOTS, EYE_CELLS, GH, GW, botBox, botDotR } from '@/lib/robot';
 
-const M = 30; // margin around the robot inside the canvas, for hops, wobbles and speech
-const AMBER = '255,173,66';
+const M = 30; // margin around the robot inside the canvas, for hops, wobbles, jets and speech
 
 // eye patterns on a 4 × 4 dot grid (two cells square)
 const EYES: Record<string, string[]> = {
@@ -35,6 +38,36 @@ const REACT: Record<string, { say: string; face: keyof typeof EYES; look?: boole
   skills: { say: '<3', face: 'happy' },
   motto: { say: '??', face: 'wide' },
   contact: { say: '!', face: 'wide' },
+};
+
+const COLORS = {
+  dark: { shell: 'rgba(237,240,238,.88)', amber: '255,173,66', mouth: 'rgba(133,199,224,.95)', cheek: 'rgba(255,140,150,.75)', say: '#ffad42', bad: '#ff5a67' },
+  light: { shell: 'rgba(38,46,50,.92)', amber: '217,122,0', mouth: 'rgba(24,110,135,.95)', cheek: 'rgba(226,96,120,.8)', say: '#b35f00', bad: '#c42638' },
+};
+
+// which part of the rig each dot hangs from
+type Role = 'antenna' | 'head' | 'armL' | 'armR' | 'footL' | 'footR' | 'body';
+const roleOf = (d: { x: number; y: number; part: number }): Role => {
+  const cx = Math.floor(d.x * GW), cy = Math.floor(d.y * GH);
+  if (d.part === 6) return 'footL';
+  if (d.part === 7) return 'footR';
+  if (cy <= 1) return 'antenna';
+  if (cy <= 8) return 'head';
+  if (cx === 2) return 'armL';
+  if (cx === 10) return 'armR';
+  return 'body';
+};
+
+/** one step of a damped spring, in place: s = [value, velocity] */
+const spring = (s: [number, number], target: number, k: number, d: number, dt: number) => {
+  s[1] += ((target - s[0]) * k - s[1] * d) * dt;
+  s[0] += s[1] * dt;
+};
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const rot = (px: number, py: number, ox: number, oy: number, a: number): [number, number] => {
+  if (!a) return [px, py];
+  const c = Math.cos(a), s = Math.sin(a), dx = px - ox, dy = py - oy;
+  return [ox + dx * c - dy * s, oy + dx * s + dy * c];
 };
 
 export type BotHome = { x: number; y: number; w: number; h: number };
@@ -64,17 +97,27 @@ export default function Companion() {
     size();
 
     const eyes = EYE_CELLS.map((e) => ({ x: e.x / GW, y: e.y / GH }));
-    const body = BOT_DOTS.filter((d) => d.part !== 1);
+    const body = BOT_DOTS.filter((d) => d.part !== 1).map((d) => ({ ...d, role: roleOf(d) }));
 
     let x = box.x, y = box.y, vx = 0, vy = 0; // top-left of the robot box, css px
+    let ax = 0; // smoothed sideways acceleration, drives the follow-through
     let landed = false;
     let lookX = 0, lookY = 0, mx = -1, my = -1;
     let hop = 0, t = 0, last = performance.now();
     let face: { eyes: keyof typeof EYES; until: number; look: boolean } = { eyes: 'open', until: 0, look: false };
     let say: { text: string; t0: number; until: number } | null = null;
     let raf = 0;
-    // strolling: an offset from the waiting spot, a goal, and a pause
-    let walk = 0, walkGoal = 0, walkPause = 2, stepPh = 0, facing = 0, speed = 0, prevX = x;
+    // a few steps out of the corner now and then
+    let walk = 0, walkGoal = 0, walkPause = 4, stepPh = 0, facing = 0, speed = 0, prevX = x;
+    // lift-off while the page scrolls
+    let lastScroll = window.scrollY, scrollV = 0, fly = 0, flying = false;
+    // the rig: [value, velocity]
+    const head: [number, number] = [0, 0];
+    const ant: [number, number] = [0, 0];
+    const armL: [number, number] = [0, 0];
+    const armR: [number, number] = [0, 0];
+    const squash: [number, number] = [0, 0];
+    const lean: [number, number] = [0, 0];
     let sweep: { t0: number; from: DOMRect } | null = null;
     let prevMood = '';
     let prevState = '';
@@ -83,6 +126,7 @@ export default function Companion() {
       const r = REACT[id];
       if (!r || reduced) return;
       hop = 0.001;
+      squash[1] += 2.2; // a little crouch before the hop
       face = { eyes: r.face, until: t + 1.6, look: !!r.look };
       say = { text: r.say, t0: t, until: t + 1.8 };
     };
@@ -97,20 +141,10 @@ export default function Companion() {
       const home = visible(document.querySelector('[data-bot-home]'), 0.85, 0.2);
       if (home) return { x: home.left + home.width / 2 - box.w / 2, y: home.top + home.height / 2 - box.h / 2, kind: 'home' as const };
       // motto: a perch while it is on screen
-      const seat = document.querySelector('[data-bot-seat]');
-      const sr = visible(seat, 0.82, 0.08);
+      const sr = visible(document.querySelector('[data-bot-seat]'), 0.82, 0.08);
       if (sr) return { x: sr.left + sr.width / 2 - box.w / 2, y: sr.bottom - box.h, kind: 'seat' as const };
-      // journey: walk along the progress rail, at the head of the route
-      const rail = document.querySelector<HTMLElement>('[data-bot-rail]');
-      if (rail && rail.parentElement?.dataset.on === '1') {
-        const r = rail.getBoundingClientRect();
-        if (r.top > 0 && r.top < window.innerHeight) {
-          const k = parseFloat(rail.dataset.k || '0');
-          const x = Math.min(r.right - box.w, Math.max(r.left, r.left + r.width * k - box.w / 2));
-          return { x, y: r.top - box.h - 1, kind: 'rail' as const };
-        }
-      }
-      return { x: box.x + walk, y: box.y, kind: 'idle' as const };
+      // otherwise its corner, hovering a little higher while it flies
+      return { x: box.x + walk - fly * 12 + Math.sin(t * 1.3) * fly * 5, y: box.y - fly * 34 + Math.sin(t * 3.4) * fly * 3, kind: 'idle' as const };
     };
 
     const dot = (px: number, py: number, r: number, style: string) => {
@@ -120,13 +154,15 @@ export default function Companion() {
       ctx.fill();
     };
 
-    const draw = (mood: string) => {
+    const draw = (mood: string, flyK: number) => {
+      const col = root.dataset.theme === 'light' ? COLORS.light : COLORS.dark;
+      const W = box.w, H = box.h, cw = W / GW, ch = H / GH;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, box.w + M * 2, box.h + M * 2);
-      const stepping = Math.min(1, speed / 30);
-      const bob = reduced ? 0 : Math.sin(t * 2.1) * 0.8 * (1 - stepping) - Math.abs(Math.sin(stepPh)) * 1.4 * stepping;
+      ctx.clearRect(0, 0, W + M * 2, H + M * 2);
+      const stepping = Math.min(1, speed / 30) * (1 - flyK);
       const hopY = -Math.sin(Math.min(1, hop) * Math.PI) * 7;
-      const rot = mood === 'dizzy' ? Math.sin(t * 7) * 0.32 : 0;
+      const dizzy = mood === 'dizzy' ? Math.sin(t * 7) * 0.32 : 0;
+      const stepBob = -Math.abs(Math.sin(stepPh)) * 1.2 * stepping;
 
       // speech above the head
       const text = mood === 'dizzy' ? '#@!' : say && t < say.until ? say.text : '';
@@ -135,39 +171,76 @@ export default function Companion() {
         const fade = mood === 'dizzy' ? 1 : Math.min(1, (say!.until - t) / 0.35);
         const sc = 0.6 + 0.4 * (1 - (1 - k) ** 3) + (mood === 'dizzy' ? Math.sin(t * 14) * 0.04 : 0);
         ctx.save();
-        ctx.translate(M + box.w / 2, M - 10 + bob + hopY - (1 - fade) * 6);
+        ctx.translate(M + W / 2 + head[0] * 10, M - 10 + hopY + stepBob - (1 - fade) * 6);
         ctx.scale(sc, sc);
         ctx.globalAlpha = fade;
-        ctx.font = `700 ${box.w < 40 ? 11 : 12}px ${mono}`;
+        ctx.font = `700 ${W < 40 ? 11 : 12}px ${mono}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = mood === 'dizzy' ? '#ff5a67' : `rgb(${AMBER})`;
+        ctx.fillStyle = mood === 'dizzy' ? col.bad : col.say;
         ctx.fillText(text, 0, 0);
         ctx.restore();
       }
 
-      ctx.translate(M + box.w / 2, M + box.h / 2 + bob + hopY);
-      if (rot) ctx.rotate(rot);
-      ctx.translate(-box.w / 2, -box.h / 2);
-      const r = botDotR(box.w);
+      // whole body: lean (and dizzy wobble) about the feet, squash and stretch about the feet
+      ctx.translate(M + W / 2, M + H + hopY + stepBob);
+      ctx.rotate(lean[0] + dizzy);
+      const sq = clamp(squash[0], -0.22, 0.28);
+      ctx.scale(1 + sq * 0.55, 1 - sq);
+      ctx.translate(-W / 2, -H);
+
+      const r = botDotR(W);
       const glow = 0.65 + 0.35 * Math.sin(t * 3);
-      const lift = (side: number) => Math.max(0, Math.sin(stepPh + side * Math.PI)) * stepping * (box.h / GH) * 0.55;
-      for (const d of body) {
-        const px = d.x * box.w;
-        let py = d.y * box.h;
-        if (d.part === 6) py -= lift(0) - (stepping ? -bob : 0);
-        if (d.part === 7) py -= lift(1) - (stepping ? -bob : 0);
-        if (d.part === 2 || d.part === 4) dot(px, py, r * 1.08, `rgba(${AMBER},${(d.part === 2 ? glow : 0.6 + glow * 0.4).toFixed(3)})`);
-        else if (d.part === 3) dot(px, py, r, 'rgba(133,199,224,.95)');
-        else if (d.part === 5) dot(px, py, r, 'rgba(255,140,150,.75)');
-        else dot(px, py, r, 'rgba(237,240,238,.88)');
+      const neckX = W / 2, neckY = 8.9 * ch, antY = 2 * ch;
+      const lift = (side: number) => Math.max(0, Math.sin(stepPh + side * Math.PI)) * stepping * ch * 0.55;
+      const place = (role: Role, px: number, py: number): [number, number] => {
+        if (role === 'antenna') [px, py] = rot(px, py, neckX, antY, ant[0]);
+        if (role === 'antenna' || role === 'head') return rot(px, py, neckX, neckY, head[0]);
+        if (role === 'armL') return rot(px, py, 3 * cw, 9.1 * ch, armL[0]);
+        if (role === 'armR') return rot(px, py, 10 * cw, 9.1 * ch, -armR[0]);
+        if (role === 'footL' || role === 'footR') {
+          const side = role === 'footL' ? 0 : 1;
+          // walking: lift the feet in turn; flying: let them dangle and swing
+          const dangle = flyK * ch * 0.45;
+          const swing = Math.sin(t * 5.5 + side * 1.7) * flyK * cw * 0.25;
+          return [px + swing, py - lift(side) + dangle];
+        }
+        return [px, py];
+      };
+
+      // jets under the feet while flying
+      if (flyK > 0.02) {
+        for (const fx of [4.5 * cw + cw * 0.5, 7.5 * cw + cw * 0.5]) {
+          for (let j = 0; j < 4; j++) {
+            const flick = 0.55 + 0.45 * Math.sin(t * 31 + j * 2.1 + fx);
+            const a = flyK * (1 - j / 4) * flick;
+            dot(fx + Math.sin(t * 23 + j) * 0.6, H + ch * (0.9 + j * 0.62) * (0.7 + flyK * 0.3), r * (1.05 - j * 0.18), `rgba(${col.amber},${a.toFixed(3)})`);
+          }
+        }
       }
-      // eyes
+
+      for (const d of body) {
+        const [px, py] = place(d.role, d.x * W, d.y * H);
+        if (d.part === 2 || d.part === 4) dot(px, py, r * 1.08, `rgba(${col.amber},${(d.part === 2 ? glow : 0.6 + glow * 0.4).toFixed(3)})`);
+        else if (d.part === 3) dot(px, py, r, col.mouth);
+        else if (d.part === 5) dot(px, py, r, col.cheek);
+        else dot(px, py, r, col.shell);
+      }
+      // eyes, on the head
       const blink = t % 3.6 < 0.13;
       const reacting = t < face.until;
       const pat =
-        mood === 'dizzy' ? EYES.dizzy : mood === 'fix' || mood === 'happy' ? EYES.happy : reacting && face.eyes !== 'open' ? EYES[face.eyes] : blink ? EYES.blink : EYES.open;
-      const cw = box.w / GW, ch = box.h / GH;
+        mood === 'dizzy'
+          ? EYES.dizzy
+          : mood === 'fix' || mood === 'happy'
+            ? EYES.happy
+            : reacting && face.eyes !== 'open'
+              ? EYES[face.eyes]
+              : flyK > 0.5
+                ? EYES.happy
+                : blink
+                  ? EYES.blink
+                  : EYES.open;
       let lx = stepping > 0.3 ? facing * 0.8 : lookX, ly = stepping > 0.3 ? 0 : lookY;
       if (reacting && face.look) {
         // curious: looks around
@@ -177,9 +250,10 @@ export default function Companion() {
       const ox = mood === 'dizzy' ? 0 : lx * cw * 0.45, oy = mood === 'dizzy' ? 0 : ly * ch * 0.35;
       for (const e of eyes)
         pat.forEach((row, j) =>
-          [...row].forEach((ch2, i) => {
-            if (ch2 !== '#') return;
-            dot(e.x * box.w + (i + 0.5) * cw * 0.5 + ox, e.y * box.h + (j + 0.5) * ch * 0.5 + oy, r * 1.15, `rgb(${AMBER})`);
+          [...row].forEach((c2, i) => {
+            if (c2 !== '#') return;
+            const [px, py] = place('head', e.x * W + (i + 0.5) * cw * 0.5 + ox, e.y * H + (j + 0.5) * ch * 0.5 + oy);
+            dot(px, py, r * 1.15, `rgb(${col.amber})`);
           }),
         );
     };
@@ -205,21 +279,36 @@ export default function Companion() {
         y = box.y;
         vx = vy = 0;
         walk = walkGoal = 0;
+        fly = 0;
       }
       prevState = state;
 
-      // stroll a few steps at a time, only once the intro is well behind
-      const far = Math.min(1, Math.max(0, (window.scrollY - window.innerHeight * 1.6) / (window.innerHeight * 0.5)));
-      const range = Math.min(140, window.innerWidth * 0.14) * far;
-      if (!reduced && state === 'free') {
-        if (walkPause > 0) walkPause -= dt;
-        else if (Math.abs(walkGoal - walk) < 1) {
-          walkGoal = (Math.random() * 2 - 1) * range;
-          walkPause = 1.6 + Math.random() * 2.8;
-        } else walk += Math.sign(walkGoal - walk) * Math.min(Math.abs(walkGoal - walk), 24 * dt);
-        walk = Math.max(-range, Math.min(range, walk));
+      // scroll speed: lift off while the page moves, land when it settles
+      const sy = window.scrollY;
+      const sv = (sy - lastScroll) / Math.max(dt, 1e-3);
+      lastScroll = sy;
+      scrollV += (sv - scrollV) * Math.min(1, dt * 6);
+      const wantFly = reduced || state !== 'free' ? 0 : clamp((Math.abs(scrollV) - 100) / 700, 0, 1);
+      fly += (wantFly - fly) * Math.min(1, dt * (wantFly > fly ? 4.5 : 1.6));
+      if (fly > 0.35) flying = true;
+      else if (flying && fly < 0.12) {
+        flying = false;
+        squash[1] += 3.2; // touchdown
       }
+
+      // a few steps out of the corner and back, once the intro is behind
+      const far = sy > window.innerHeight * 1.6;
+      if (!reduced && state === 'free' && far && fly < 0.1) {
+        if (walkPause > 0) walkPause -= dt;
+        else if (Math.abs(walkGoal - walk) < 0.5) {
+          walkGoal = walkGoal < -1 ? 0 : -(14 + Math.random() * 22);
+          walkPause = walkGoal === 0 ? 1.2 + Math.random() * 1.6 : 5 + Math.random() * 6;
+        } else walk += Math.sign(walkGoal - walk) * Math.min(Math.abs(walkGoal - walk), 20 * dt);
+      }
+
       const tg = target();
+      const flyK = tg.kind === 'idle' ? fly : 0;
+      const pvx = vx;
       if (state === 'home') {
         // the card has it (and lets it go again); follow the card so we leave from the right spot
         const h = document.querySelector('[data-bot-home]')?.getBoundingClientRect();
@@ -244,9 +333,10 @@ export default function Companion() {
           // sitting: move exactly with the page
           x = tx;
           y = ty;
+          vx = vy = 0;
         } else {
           // a soft spring with a little momentum
-          const k = 90, dmp = 14;
+          const k = 70, dmp = 12;
           vx += ((tx - x) * k - vx * dmp) * dt;
           vy += ((ty - y) * k - vy * dmp) * dt;
           x += vx * dt;
@@ -268,7 +358,10 @@ export default function Companion() {
       if (Math.abs(mv) > 4) facing = Math.sign(mv);
       stepPh += dt * Math.min(14, 3 + speed * 0.18);
       if (hop > 0) hop = Math.min(1, hop + dt * 2.6);
-      if (hop >= 1) hop = 0;
+      if (hop >= 1) {
+        hop = 0;
+        squash[1] += 2.4; // land
+      }
       // eyes follow the cursor
       if (mx >= 0) {
         const cx = x + box.w / 2, cy = y + box.h * 0.35;
@@ -277,10 +370,34 @@ export default function Companion() {
         lookX += ((dx / l) * s - lookX) * Math.min(1, dt * 8);
         lookY += ((dy / l) * s - lookY) * Math.min(1, dt * 8);
       }
+
+      // the rig: everything trails the body a little and settles on its own
+      if (!reduced && dt > 0) {
+        ax += ((vx - pvx) / dt - ax) * Math.min(1, dt * 10);
+        const stepping = Math.min(1, speed / 30) * (1 - flyK);
+        const happy = mood === 'happy' || mood === 'fix' || (t < face.until && face.eyes === 'happy') ? 1 : 0;
+        // body leans into the movement
+        spring(lean, clamp(vx / 900, -0.18, 0.18) + Math.sin(t * 0.9) * 0.015, 60, 9, dt);
+        // head: slow idle sway, a tilt towards where it looks, and it lags behind the body
+        spring(head, Math.sin(t * 1.15) * 0.05 + lookX * 0.07 + Math.sin(stepPh * 0.5) * 0.04 * stepping, 55, 6.5, dt);
+        head[1] -= ax * 0.00055 * dt * 60;
+        // antenna: loose, it wobbles after the head
+        spring(ant, -head[0] * 0.5, 40, 2.6, dt);
+        ant[1] -= head[1] * 0.9 * dt * 60 * 0.2 + ax * 0.0009 * dt * 60;
+        // arms: up while flying or happy, swinging while walking, a small hang otherwise
+        const wave = Math.sin(t * 9) * 0.18;
+        const up = flyK * (1.15 + wave) + happy * (0.7 + Math.sin(t * 6) * 0.2);
+        const swingA = Math.sin(stepPh) * 0.35 * stepping;
+        spring(armL, up + swingA + Math.sin(t * 1.7) * 0.04, 70, 6, dt);
+        spring(armR, up - swingA + Math.sin(t * 1.7 + 1) * 0.04, 70, 6, dt);
+        // squash and stretch: breathing, stretch when rising, settle after impacts
+        spring(squash, clamp(vy / 1400, -0.1, 0.1) + Math.sin(t * 2.1) * 0.018, 160, 9, dt);
+      }
+
       const show = root.dataset.bot === 'free';
       c.style.transform = `translate3d(${(x - M).toFixed(2)}px, ${(y - M).toFixed(2)}px, 0)`;
       c.style.opacity = show ? '1' : '0';
-      if (show) draw(mood);
+      if (show) draw(mood, flyK);
       raf = requestAnimationFrame(loop);
     };
 
@@ -307,6 +424,7 @@ export default function Companion() {
     const onStop = () => {
       if (root.dataset.bot !== 'free' || reduced) return;
       hop = 0.001;
+      squash[1] += 1.8;
       say = { text: '!', t0: t, until: t + 1.2 };
       face = { eyes: 'wide', until: t + 1, look: false };
     };

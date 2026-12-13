@@ -4,7 +4,7 @@
  * The intro: a point cloud that finds a shape, then converges on the name.
  *
  * Thousands of points start as a loose 3D cloud turning in the middle of the screen. They gather
- * into a shape (a black hole, a robot, a neural network or a Lorenz attractor), hold it for a beat,
+ * into a shape (a black hole, a robot, a neural network or a loss landscape), hold it for a beat,
  * then descend onto the letters of the name. Every move is a damped spring with momentum, so the
  * points overshoot a little and settle, the way an optimiser does; the corner readout follows
  * the loss down to "converged".
@@ -16,7 +16,8 @@
  *    while the robot stays. Companion.tsx then takes over with the same dots in the same box.
  *
  * Name targets are sampled from the real <h1> (same font, same line boxes), so the DOM text stays the
- * source of truth for layout, SEO and screen readers. Raw WebGL2, one buffer, one draw, additive points.
+ * source of truth for layout, SEO and screen readers. Raw WebGL2, one buffer, one draw: additive light on the dark theme,
+ * ink-like points on the light one.
  */
 import { useEffect, useRef } from 'react';
 import { BOT_DOTS, botBox, botDotR } from '@/lib/robot';
@@ -26,7 +27,7 @@ export const SHAPES = [
   { en: 'Black hole', de: 'Schwarzes Loch' },
   { en: 'Robot', de: 'Roboter' },
   { en: 'Neural network', de: 'Neuronales Netz' },
-  { en: 'Lorenz attractor', de: 'Lorenz-Attraktor' },
+  { en: 'Loss landscape', de: 'Verlustlandschaft' },
 ];
 
 const VS = `#version 300 es
@@ -44,11 +45,11 @@ uniform highp int uShape; uniform highp int uPhase; uniform float uT; uniform fl
 uniform float uTime; uniform float uAng; uniform float uBlink; uniform float uPush;
 uniform float uBot; uniform float uBotHide; uniform vec2 uBotC; uniform float uBotR;
 uniform vec4 uTrail[${N_TRAIL}];
+uniform float uLight; // 1 on the light theme
 out vec4 vCol;
 
-const vec3 AMBER=vec3(1.,.68,.26);
-const vec3 PAPER=vec3(.93,.94,.93);
-const vec3 CYAN=vec3(.52,.78,.88);
+// set at the top of main(), per theme
+vec3 AMBER; vec3 PAPER; vec3 CYAN; vec3 EMBER; vec3 CHEEK;
 
 vec3 rotY(vec3 q,float a){float c=cos(a),s=sin(a);return vec3(q.x*c+q.z*s,q.y,-q.x*s+q.z*c);}
 vec3 rotX(vec3 q,float a){float c=cos(a),s=sin(a);return vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c);}
@@ -71,7 +72,7 @@ void shape(out vec2 sp, out float z, out vec3 col, out float al){
       q=rotY(q,uTime*inf.y);
       float r=length(q.xz);
       float hot=smoothstep(1.6,.75,r);
-      col=mix(vec3(.95,.45,.16),mix(AMBER,PAPER,.55),hot);
+      col=mix(EMBER,mix(AMBER,PAPER,.55),hot);
       al=(.55+.45*hot)*(1.+.7*q.x/max(r,.01));
     } else if(inf.x<1.5){ col=mix(AMBER,PAPER,.7); al=1.2; }
     else { col=AMBER*.9; al=.45; }
@@ -94,11 +95,15 @@ void shape(out vec2 sp, out float z, out vec3 col, out float al){
       col=mix(CYAN*.8,AMBER,pulse); al=.38+pulse*1.3;
     } else { col=PAPER; al=1.25; }
   } else {
-    // Lorenz attractor: two wings, light flowing along the path
-    q=rotY(q,sin(uTime*.35)*.28); q=rotX(q,.12);
-    float flow=smoothstep(.9,1.,1.-abs(fract(inf.z*7.-uTime*.18)-.5)*2.);
-    col=mix(CYAN,AMBER,smoothstep(-.4,.4,inf.y)); col=mix(col,PAPER,flow*.7);
-    al=.75+flow*.8;
+    // loss landscape: a wireframe surface, and gradient descent rolling down into the minimum
+    q=rotY(q,sin(uTime*.3)*.32); q=rotX(q,.5);
+    if(uFrame.x<uFrame.y) q*=.8; // narrow screens: keep the whole surface in view
+    if(inf.x<.5){
+      col=mix(CYAN,mix(AMBER,PAPER,.35),smoothstep(.2,1.,inf.y)); al=.42+inf.y*.3;
+    } else if(inf.x<1.5){
+      float flow=smoothstep(.86,1.,1.-abs(fract(inf.y*1.6-uTime*.32)-.5)*2.);
+      col=mix(AMBER,PAPER,flow*.55); al=1.05+flow*.7;
+    } else { col=AMBER; al=1.3+.3*sin(uTime*3.); }
   }
   float persp=3./(3.-q.z);
   sp=uOff+uFrame*.5+vec2(q.x,-q.y)*uScale*persp;
@@ -106,6 +111,11 @@ void shape(out vec2 sp, out float z, out vec3 col, out float al){
 }
 
 void main(){
+  AMBER=mix(vec3(1.,.68,.26),vec3(.78,.42,.0),uLight);
+  PAPER=mix(vec3(.93,.94,.93),vec3(.05,.07,.08),uLight);
+  CYAN=mix(vec3(.52,.78,.88),vec3(.09,.4,.5),uLight);
+  EMBER=mix(vec3(.95,.45,.16),vec3(.82,.3,.05),uLight);
+  CHEEK=mix(vec3(1.,.55,.59),vec3(.88,.37,.47),uLight);
   vec2 sp; float sz; vec3 sc; float sa;
   shape(sp,sz,sc,sa);
 
@@ -160,7 +170,7 @@ void main(){
   float r=smoothstep(aSeed.x*.45,aSeed.x*.45+.4,uBot);
   if(r>0.){
     vec2 bp = aBot.z>=0. ? aBot.xy : uBotC;
-    vec3 bc = aBot.z==1.||aBot.z==2.||aBot.z==4. ? AMBER : aBot.z==3. ? CYAN : aBot.z==5. ? vec3(1.,.55,.59) : PAPER;
+    vec3 bc = aBot.z==1.||aBot.z==2.||aBot.z==4. ? AMBER : aBot.z==3. ? CYAN : aBot.z==5. ? CHEEK : PAPER;
     p=mix(p,bp,r);
     col=mix(col,bc,r);
     size=mix(size,uBotR*2.,r);
@@ -168,7 +178,7 @@ void main(){
   }
   al*=1.-uBotHide;
 
-  vCol=vec4(col,clamp(al,0.,1.6));
+  vCol=vec4(col,uLight>.5 ? clamp(al*.8,0.,1.) : clamp(al,0.,1.6));
   gl_PointSize=max(size,1.);
   gl_Position=vec4((p/uRes*2.-1.)*vec2(1.,-1.),0.,1.);
 }`;
@@ -282,25 +292,60 @@ function buildShapes(N: number, R: () => number): Pt[][] {
     }
   }
 
-  // 3 · Lorenz attractor (σ 10, ρ 28, β 8/3), sampled along the path
-  const path: number[][] = [];
-  let x = 0.1, y = 0, z = 0;
-  const dt = 0.004;
-  for (let s = 0; s < 32000; s++) {
-    const dx = 10 * (y - x), dy = x * (28 - z) - y, dz = x * y - (8 / 3) * z;
-    x += dx * dt;
-    y += dy * dt;
-    z += dz * dt;
-    if (s > 1000) path.push([x, y, z]);
+  // 3 · loss landscape: a wireframe surface with a deep and a shallow basin (part 0), the path of
+  //     gradient descent with momentum from a high corner into the deep basin (1), the minimum (2)
+  const loss = (a: number, b: number) =>
+    1.05 -
+    0.95 * Math.exp(-((a - 0.4) ** 2 + (b + 0.15) ** 2) / 0.32) -
+    0.45 * Math.exp(-((a + 0.62) ** 2 + (b - 0.42) ** 2) / 0.12) +
+    0.08 * Math.sin(a * 3.1) * Math.cos(b * 2.7) +
+    0.12 * (a * a + b * b);
+  const LO = -0.1, HI = 1.45;
+  const height = (a: number, b: number) => (loss(a, b) - LO) / (HI - LO); // 0..1
+  const surf = (a: number, b: number): [number, number, number] => [a, height(a, b) * 0.95 - 0.55, b];
+  const descent: number[][] = [];
+  {
+    let a = -1.1, b = -0.8, va = 0, vb = 0;
+    const e = 1e-3;
+    for (let s = 0; s < 900; s++) {
+      const ga = (loss(a + e, b) - loss(a - e, b)) / (2 * e), gb = (loss(a, b + e) - loss(a, b - e)) / (2 * e);
+      va = va * 0.9 - ga * 0.006;
+      vb = vb * 0.9 - gb * 0.006;
+      a += va;
+      b += vb;
+      descent.push([a, b]);
+    }
   }
-  const lor: Pt[] = [];
+  const end = descent[descent.length - 1];
+  const land: Pt[] = [];
+  const GA = 17, GB = 13, A0 = 1.25, B0 = 0.95;
   for (let i = 0; i < N; i++) {
-    const j = Math.floor(R() * path.length);
-    const [px, py, pz] = path[j];
-    lor.push([px / 21 + gauss(R) * 0.004, (pz - 24) / 21 + gauss(R) * 0.004, py / 21, 0, px / 21, j / path.length]);
+    const k = pick([74, 21, 5]);
+    if (k === 0) {
+      let a: number, b: number;
+      if (R() < 0.55) {
+        a = -A0 + (Math.floor(R() * GA) / (GA - 1)) * A0 * 2;
+        b = (R() * 2 - 1) * B0;
+      } else {
+        a = (R() * 2 - 1) * A0;
+        b = -B0 + (Math.floor(R() * GB) / (GB - 1)) * B0 * 2;
+      }
+      const [x, y, z] = surf(a, b);
+      land.push([x, y + gauss(R) * 0.004, z, 0, height(a, b), 0]);
+    } else if (k === 1) {
+      // more samples early on, where it moves fast, so the path reads as a smooth line
+      const t = Math.pow(R(), 1.6);
+      const [a, b] = descent[Math.floor(t * (descent.length - 1))];
+      const [x, y, z] = surf(a, b);
+      land.push([x + gauss(R) * 0.006, y + 0.035 + gauss(R) * 0.006, z + gauss(R) * 0.006, 1, t, 0]);
+    } else {
+      const u = gauss(R), v = gauss(R), w = gauss(R), l = Math.hypot(u, v, w) || 1, r = 0.07 * Math.cbrt(R());
+      const [x, y, z] = surf(end[0], end[1]);
+      land.push([x + (u / l) * r, y + 0.07 + (v / l) * r, z + (w / l) * r, 2, 0, 0]);
+    }
   }
 
-  return [hole, bot, net, lor];
+  return [hole, bot, net, land];
 }
 
 export default function ShapeCloud({
@@ -346,10 +391,9 @@ export default function ShapeCloud({
       return;
     }
     gl.useProgram(prog);
-    const names = ['uRes', 'uOff', 'uFrame', 'uDpr', 'uScale', 'uShape', 'uPhase', 'uT', 'uFromName', 'uTime', 'uAng', 'uBlink', 'uPush', 'uBot', 'uBotHide', 'uBotC', 'uBotR', 'uTrail'] as const;
+    const names = ['uRes', 'uOff', 'uFrame', 'uDpr', 'uScale', 'uShape', 'uPhase', 'uT', 'uFromName', 'uTime', 'uAng', 'uBlink', 'uPush', 'uBot', 'uBotHide', 'uBotC', 'uBotR', 'uTrail', 'uLight'] as const;
     const u = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)])) as Record<(typeof names)[number], WebGLUniformLocation | null>;
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE); // additive: dense places glow
 
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const software = dbg ? /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))) : false;
@@ -462,7 +506,7 @@ export default function ShapeCloud({
     };
 
     // timeline
-    let shapeIdx = Math.floor(Math.random() * SHAPES.length);
+    let shapeIdx = 2; // always opens on the neural network; clicks cycle through the rest
     let phase: 0 | 1 = 0, T = 0, fromName = 0, ang = 0, time = 0;
     const HOLD = 3.3; // seconds from the start of a gather until the descent onto the name
     if (reduced) {
@@ -490,6 +534,11 @@ export default function ShapeCloud({
     const draw = () => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      const light = root.dataset.theme === 'light';
+      // dark: additive, dense places glow; light: ordinary alpha, points read like ink
+      if (light) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      else gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniform1f(u.uLight, light ? 1 : 0);
       gl.uniform1i(u.uShape, shapeIdx);
       gl.uniform1i(u.uPhase, phase);
       gl.uniform1f(u.uT, T);
@@ -596,6 +645,11 @@ export default function ShapeCloud({
     if (reduced) window.addEventListener('scroll', onScrollStatic, { passive: true });
 
     const onVis = () => kick();
+    // a theme switch: repaint even when the loop is resting
+    const mo = new MutationObserver(() => {
+      if (N) draw();
+    });
+    mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     document.addEventListener('visibilitychange', onVis);
     let rw = 0;
     const ro = new ResizeObserver(() => {
@@ -622,6 +676,7 @@ export default function ShapeCloud({
       alive = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      mo.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('scroll', onScrollStatic);
       window.removeEventListener('pointermove', onMove);

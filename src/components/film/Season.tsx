@@ -63,7 +63,7 @@ export default function Season() {
             return (
               <li key={p.slug} className="shrink-0 min-[900px]:w-[min(28vw,40svh)]">
                 <CutLink href={`/work/${p.slug}`} data-cursor="play" className="group block focus-visible:outline-offset-8">
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-[6px] bg-ink-2 ring-1 ring-line transition-[box-shadow,transform] duration-700 ease-[var(--ease-out-expo)] group-hover:-translate-y-1.5 group-hover:shadow-[0_40px_80px_-30px_rgb(255_173_66/0.35)] group-hover:ring-accent/50">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-[6px] bg-ink-2 ring-1 ring-line transition-[box-shadow,transform] duration-700 ease-[var(--ease-out-expo)] group-hover:-translate-y-1.5 group-hover:shadow-[0_40px_80px_-30px_color-mix(in_oklab,var(--accent)_35%,transparent)] group-hover:ring-accent/50">
                     <div
                       ref={(el) => {
                         arts.current[i] = el;

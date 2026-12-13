@@ -17,7 +17,7 @@ in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
 const FS = `#version 300 es
 precision highp float;
 uniform vec2 uRes; uniform float uTime; uniform vec2 uPtr; uniform float uScroll;
-uniform vec3 uA; uniform vec3 uB; uniform vec2 uFocus;
+uniform vec3 uA; uniform vec3 uB; uniform vec2 uFocus; uniform float uLight;
 out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -35,20 +35,36 @@ void main(){
   vec2 pc=uPtr; pc.x*=uRes.x/uRes.y;
   float key=exp(-dot(q-fc,q-fc)*1.6);
   float ptr=exp(-dot(q-pc,q-pc)*7.);
-  vec3 base=vec3(.024,.035,.043);
-  vec3 col=base;
-  col+=uA*smoothstep(.35,.95,f)*(.16+.22*key);
-  col+=uB*pow(smoothstep(.5,1.,f),2.)*key*.32;
-  col+=uA*ptr*.06+uB*ptr*f*.05;
+  float fog=smoothstep(.35,.95,f)*(.16+.22*key);
+  float core=pow(smoothstep(.5,1.,f),2.)*key*.32;
+  vec3 col;
+  if(uLight>.5){
+    // light: warm paper, the fog a cool tint and the core a soft amber wash
+    col=vec3(.953,.945,.925);
+    col=mix(col,uA*1.25,fog*.55);
+    col=mix(col,uB*.95+.04,core*.5);
+    col=mix(col,uA*1.3,ptr*.04);
+  } else {
+    col=vec3(.024,.035,.043);
+    col+=uA*fog;
+    col+=uB*core;
+    col+=uA*ptr*.06+uB*ptr*f*.05;
+  }
   // dust: sparse points drifting upward, a few catch the light
   vec2 g=gl_FragCoord.xy/(9.*max(1.,uRes.y/900.))+vec2(0.,uTime*1.2);
   vec2 id=floor(g); vec2 fr=fract(g)-.5;
   float r=h(id);
   float d=length(fr-vec2(h(id+3.1)-.5,h(id+7.7)-.5)*.6);
   float star=step(.985,r)*smoothstep(.09,0.,d)*(.45+.55*sin(uTime*.8+r*60.));
-  col+=mix(uA,vec3(1.),.5)*star*(.12+.35*key);
-  // vignette
-  vec2 vc=uv-.5; col*=1.-dot(vc,vc)*.9;
+  vec2 vc=uv-.5;
+  if(uLight>.5){
+    col-=vec3(.35,.3,.25)*star*(.08+.2*key);
+    col*=1.-dot(vc,vc)*.12;
+  } else {
+    col+=mix(uA,vec3(1.),.5)*star*(.12+.35*key);
+    // vignette
+    col*=1.-dot(vc,vc)*.9;
+  }
   // fine dither so the gradients never band
   col+=(h(gl_FragCoord.xy+fract(uTime))-.5)/255.;
   o=vec4(col,1.);
@@ -127,6 +143,7 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     a: U("uA"),
     b: U("uB"),
     focus: U("uFocus"),
+    light: U("uLight"),
   };
 
   const dbg = gl.getExtension("WEBGL_debug_renderer_info");
@@ -200,6 +217,7 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     gl.uniform3f(u.a, cur.a[0], cur.a[1], cur.a[2]);
     gl.uniform3f(u.b, cur.b[0], cur.b[1], cur.b[2]);
     gl.uniform2f(u.focus, cur.f[0], cur.f[1]);
+    gl.uniform1f(u.light, document.documentElement.dataset.theme === "light" ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     c.dataset.ready = "1";
   };
@@ -224,6 +242,9 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     };
     let prev = moodNow();
     snap();
+    // a theme switch repaints the still frame
+    const mo = new MutationObserver(() => draw(performance.now()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const onScroll = () => {
       const m = moodNow();
       if (m === prev) return;
@@ -234,6 +255,7 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
+      mo.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onPtr);
       window.removeEventListener("resize", resize);

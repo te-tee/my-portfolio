@@ -38,10 +38,10 @@ export default function Leader() {
     <div aria-hidden className="leader-veil fixed inset-0 z-[100] place-items-center bg-ink">
       <div className="relative aspect-square w-[min(56vmin,420px)]">
         <div className="leader-sweep absolute inset-0 rounded-full" />
-        <div className="absolute inset-[6%] rounded-full border border-white/25" />
-        <div className="absolute inset-[14%] rounded-full border border-white/15" />
-        <div className="absolute top-1/2 right-0 left-0 h-px bg-white/20" />
-        <div className="absolute top-0 bottom-0 left-1/2 w-px bg-white/20" />
+        <div className="absolute inset-[6%] rounded-full border border-paper/25" />
+        <div className="absolute inset-[14%] rounded-full border border-paper/15" />
+        <div className="absolute top-1/2 right-0 left-0 h-px bg-paper/20" />
+        <div className="absolute top-0 bottom-0 left-1/2 w-px bg-paper/20" />
         <div className="display absolute inset-0 grid place-items-center text-[min(26vmin,190px)] text-paper">
           <span className="leader-n leader-n3">3</span>
           <span className="leader-n leader-n2">2</span>

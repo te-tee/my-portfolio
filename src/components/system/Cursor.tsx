@@ -62,10 +62,10 @@ export default function Cursor() {
       <div
         className={`-translate-x-1/2 -translate-y-1/2 grid place-items-center rounded-full transition-[width,height,background-color,opacity] duration-500 ease-[var(--ease-out-expo)] ${
           state?.kind === 'link'
-            ? 'h-11 w-11 border border-paper/80 bg-paper/5 mix-blend-difference'
+            ? 'h-11 w-11 border border-white/80 bg-white/5 mix-blend-difference'
             : state
               ? 'h-[84px] w-[84px] bg-accent text-on-accent'
-              : 'h-2 w-2 bg-paper mix-blend-difference'
+              : 'h-2 w-2 bg-white mix-blend-difference'
         }`}
       >
         <span className={`slate !text-[11px] font-medium transition-opacity duration-300 ${state && state.kind !== 'link' ? 'opacity-100 delay-100' : 'opacity-0'}`}>

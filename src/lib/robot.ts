@@ -65,13 +65,13 @@ export const BOT_DOTS: BotDot[] = (() => {
 
 export const BOT_ASPECT = GH / GW;
 
-/** where the robot waits (css px, top-left of its box): bottom centre, small */
+/** where the robot waits (css px, top-left of its box): the bottom-right corner, small */
 export function botBox(vw: number, vh: number) {
   const small = vw < 768;
   const w = small ? 36 : 44;
   const h = w * BOT_ASPECT;
-  const bottom = small ? 16 : 20;
-  return { x: vw / 2 - w / 2, y: vh - bottom - h, w, h };
+  const right = small ? 16 : 28, bottom = small ? 18 : 24;
+  return { x: vw - right - w, y: vh - bottom - h, w, h };
 }
 
 /** dot radius for a given box width */

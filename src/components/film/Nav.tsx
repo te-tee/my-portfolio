@@ -2,7 +2,7 @@
 
 /**
  * Header: the name, the current section with a reading-progress line, the section links, EN/DE and
- * contact. Mobile: a full-screen sheet. Links to another page go through the shutter cut (Curtain).
+ * the light/dark switch. Mobile: a full-screen sheet. Links to another page go through the shutter cut (Curtain).
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -13,6 +13,8 @@ import { useLang, type Lang } from '@/lib/i18n';
 import { usePageProgress } from '@/lib/clock';
 import { smoothScrollTo } from '@/lib/scroll';
 import { cx } from '@/lib/utils';
+import { toggleTheme, useTheme } from '@/lib/theme';
+import Icon from '@/components/Icon';
 
 const SCENES = [
   { id: 'work', en: 'Projects', de: 'Projekte' },
@@ -36,6 +38,31 @@ function LangSwitch() {
         </span>
       ))}
     </div>
+  );
+}
+
+/** Sun on the dark theme (switch to light), moon on the light one; the new theme floods out from it. */
+function ThemeToggle() {
+  const { t } = useLang();
+  const theme = useTheme();
+  const dark = theme === 'dark';
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        toggleTheme({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      }}
+      aria-label={dark ? t('Switch to light mode', 'Zum hellen Modus wechseln') : t('Switch to dark mode', 'Zum dunklen Modus wechseln')}
+      className="group relative grid size-9 place-items-center rounded-full border border-line-2 text-paper transition-[border-color,transform] hover:scale-[1.06] hover:border-paper"
+    >
+      <span className={cx('col-start-1 row-start-1 transition-[opacity,transform] duration-500', dark ? 'rotate-0 opacity-100' : '-rotate-90 scale-50 opacity-0')}>
+        <Icon name="sun" size={17} />
+      </span>
+      <span className={cx('col-start-1 row-start-1 transition-[opacity,transform] duration-500', dark ? 'rotate-90 scale-50 opacity-0' : 'rotate-0 opacity-100')}>
+        <Icon name="moon" size={16} />
+      </span>
+    </button>
   );
 }
 
@@ -98,7 +125,7 @@ export default function Nav() {
   return (
     <>
     <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 h-24 bg-gradient-to-b from-ink via-ink/80 to-transparent" />
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 mix-blend-difference">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
       <nav aria-label={t('Main', 'Hauptnavigation')} className="pointer-events-auto mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center gap-6 px-[5vw] py-5 md:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"
@@ -108,45 +135,46 @@ export default function Nav() {
             history.replaceState(null, '', location.pathname);
             smoothScrollTo(0);
           }}
-          className="display w-fit text-[15px] tracking-[-0.02em] text-white uppercase"
+          className="display w-fit text-[15px] tracking-[-0.02em] text-paper uppercase"
           aria-label={t('Phyo Wai Lin, back to the start', 'Phyo Wai Lin, zurück zum Anfang')}
         >
           Phyo Wai Lin
         </Link>
 
-        <p aria-hidden className="slate hidden items-center gap-3 text-white/60 md:flex">
-          <span className="w-28 truncate text-right text-white">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : t('Project', 'Projekt')}</span>
-          <span className="relative h-px w-24 bg-white/20">
-            <span className="absolute inset-y-0 left-0 bg-white" style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
+        <p aria-hidden className="slate hidden items-center gap-3 text-paper/60 md:flex">
+          <span className="w-28 truncate text-right text-paper">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : t('Project', 'Projekt')}</span>
+          <span className="relative h-px w-24 bg-paper/20">
+            <span className="absolute inset-y-0 left-0 bg-paper" style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
           </span>
-          <span className="w-9 text-white tabular-nums">{String(Math.round(progress * 100)).padStart(2, '0')}%</span>
+          <span className="w-9 text-paper tabular-nums">{String(Math.round(progress * 100)).padStart(2, '0')}%</span>
         </p>
 
         <div className="hidden items-center justify-end gap-7 md:flex">
           <ul className="flex items-center gap-5 leading-none">
             {SCENES.slice(0, 4).map((s) => (
               <li key={s.id}>
-                <Link href={`/#${s.id}`} className={cx('slate block whitespace-nowrap transition-colors hover:text-white', active === s.id ? 'text-white' : 'text-white/55')}>
+                <Link href={`/#${s.id}`} className={cx('slate block whitespace-nowrap transition-colors hover:text-paper', active === s.id ? 'text-paper' : 'text-paper/55')}>
                   {t(s.en, s.de)}
                 </Link>
               </li>
             ))}
           </ul>
           <LangSwitch />
-          <Link href="/#contact" className="slate whitespace-nowrap rounded-full bg-white px-3.5 py-2 leading-none text-black transition-transform hover:scale-[1.04]">
-            {t('Contact', 'Kontakt')}
-          </Link>
+          <ThemeToggle />
         </div>
 
+        <div className="flex items-center gap-4 justify-self-end md:hidden">
+        <ThemeToggle />
         <button
           type="button"
           onClick={() => setMenu((m) => !m)}
           aria-expanded={menu}
           aria-controls="menu-sheet"
-          className="slate justify-self-end text-white md:hidden"
+          className="slate text-paper"
         >
           {menu ? t('Close', 'Schließen') : t('Menu', 'Menü')}
         </button>
+        </div>
       </nav>
     </header>
 
@@ -158,14 +186,14 @@ export default function Nav() {
             animate={{ clipPath: 'inset(0 0 0% 0)' }}
             exit={{ clipPath: 'inset(0 0 100% 0)' }}
             transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
-            className="fixed inset-0 z-[49] flex flex-col justify-end bg-[#06090b] px-[5vw] pt-24 pb-10 md:hidden"
+            className="fixed inset-0 z-[49] flex flex-col justify-end bg-ink px-[5vw] pt-24 pb-10 md:hidden"
           >
             <ul>
               {SCENES.filter((s) => s.id !== 'logline').map((s, i) => (
-                <li key={s.id} className="border-t border-white/10">
+                <li key={s.id} className="border-t border-line">
                   <Link href={`/#${s.id}`} onClick={() => setMenu(false)} className="flex items-baseline justify-between py-4">
-                    <span className="display text-[13vw] text-white uppercase">{t(s.en, s.de)}</span>
-                    <span className="slate text-white/50">0{i + 1}</span>
+                    <span className="display text-[13vw] text-paper uppercase">{t(s.en, s.de)}</span>
+                    <span className="slate text-faint">0{i + 1}</span>
                   </Link>
                 </li>
               ))}
@@ -178,7 +206,7 @@ export default function Nav() {
                   setMenu(false);
                   openRecruiter();
                 }}
-                className="slate rounded-full border border-white/30 px-4 py-2 text-white"
+                className="slate rounded-full border border-line-2 px-4 py-2 text-paper"
               >
                 {t('30-second overview', '30-Sekunden-Überblick')}
               </button>

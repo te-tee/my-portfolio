@@ -34,7 +34,7 @@ export default function Logline() {
       if (!el) return;
       const a = Math.min(1, Math.max(0, w - i));
       // dim words stay at ≥3:1 contrast (large text), lit words are full paper
-      el.style.color = `color-mix(in oklab, ${el.dataset.key ? 'var(--accent)' : 'var(--paper)'} ${Math.round(a * 100)}%, #5d686b)`;
+      el.style.color = `color-mix(in oklab, ${el.dataset.key ? 'var(--accent)' : 'var(--paper)'} ${Math.round(a * 100)}%, var(--dim))`;
     });
     const c = seg(k, 0.62, 0.95) * cueList.length;
     cues.current.forEach((el, i) => {
@@ -62,7 +62,7 @@ export default function Logline() {
                     if (el) words.current[i] = el;
                   }}
                   data-key={key.has(w) ? '1' : undefined}
-                  style={{ color: '#5d686b', transition: 'color 120ms linear' }}
+                  style={{ color: 'var(--dim)', transition: 'color 120ms linear' }}
                 >
                   {w}{' '}
                 </span>

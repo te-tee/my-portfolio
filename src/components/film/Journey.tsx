@@ -39,8 +39,8 @@ const STOPS: Stop[] = [
   { id: 'th', name: { en: 'Bangkok', de: 'Bangkok' }, country: { en: 'Thailand', de: 'Thailand' }, years: '2025', line: { en: 'A year in Bangkok, preparing the move to a master’s in Germany.', de: 'Ein Jahr in Bangkok, als Vorbereitung auf den Master in Deutschland.' }, p: at(100.5, 13.75), a: 0.52, b: 0.59 },
   { id: 'de', name: { en: 'Hildesheim', de: 'Hildesheim' }, country: { en: 'Germany', de: 'Deutschland' }, years: '2026 – ', line: { en: 'MSc Data Analytics, research, hackathons and shipped products.', de: 'M.Sc. Data Analytics, Forschung, Hackathons und fertige Produkte.' }, p: at(9.95, 52.15), a: 0.68, b: 1 },
 ];
-/** each country gets its own colour on the map and in the rail */
-const TINT: Record<Stop['id'], string> = { mm: '#f4c95d', sg: '#ff7d6e', th: '#5fd4b4', de: '#8fb2ff' };
+/** each country gets its own colour on the map and in the rail (per theme, in globals.css) */
+const TINT: Record<Stop['id'], string> = { mm: 'var(--t-mm)', sg: 'var(--t-sg)', th: 'var(--t-th)', de: 'var(--t-de)' };
 const ORDER = [...clips].sort((a, b) => a.start - b.start);
 const byStop = (id: Stop['id']) => ORDER.filter((c) => (c.place as string) === id);
 /** when (in section progress) each milestone of a stop lands */
@@ -277,12 +277,12 @@ export default function Journey() {
         <svg ref={svg} aria-hidden viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
           <defs>
             <radialGradient id="jr-glow">
-              <stop offset="0" stopColor="#ffad42" stopOpacity=".55" />
-              <stop offset="1" stopColor="#ffad42" stopOpacity="0" />
+              <stop offset="0" style={{ stopColor: 'var(--accent)', stopOpacity: 0.55 }} />
+              <stop offset="1" style={{ stopColor: 'var(--accent)', stopOpacity: 0 }} />
             </radialGradient>
           </defs>
           <g ref={cam}>
-            <path d={dots} fill="none" stroke="rgb(200 225 235 / .5)" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={dots} fill="none" style={{ stroke: 'rgb(var(--map) / var(--map-a))' }} strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             {/* the four countries of the route, denser and in their own colour; the live one is brightest */}
             {STOPS.map((s, i) =>
               lands[s.id] ? (
@@ -290,29 +290,27 @@ export default function Journey() {
                   key={s.id}
                   d={lands[s.id]}
                   fill="none"
-                  stroke={TINT[s.id]}
                   strokeWidth={s.id === 'sg' ? 3.6 : 3.4}
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
                   className="transition-opacity duration-700"
-                  style={{ opacity: i === stop ? 1 : i < stop ? 0.75 : 0.55 }}
+                  style={{ stroke: TINT[s.id], opacity: i === stop ? 1 : i < stop ? 0.75 : 0.55 }}
                 />
               ) : null,
             )}
             {ROUTES.map((rt, i) => (
               <g key={i}>
-                <path d={rt.d} fill="none" stroke="rgb(200 225 235 / .22)" pathLength={100} strokeDasharray=".35 .9" style={{ strokeWidth: 'calc(var(--u, .05) * 1.2)' }} />
+                <path d={rt.d} fill="none" pathLength={100} strokeDasharray=".35 .9" style={{ stroke: 'rgb(var(--map) / .3)', strokeWidth: 'calc(var(--u, .05) * 1.2)' }} />
                 <path
                   ref={(e) => {
                     routes.current[i] = e;
                   }}
                   d={rt.d}
                   fill="none"
-                  stroke="#ffad42"
                   strokeLinecap="round"
                   pathLength={1}
                   strokeDasharray="1 1"
-                  style={{ strokeDashoffset: 1, strokeWidth: 'calc(var(--u, .05) * 2)' }}
+                  style={{ stroke: 'var(--accent)', strokeDashoffset: 1, strokeWidth: 'calc(var(--u, .05) * 2)' }}
                 />
               </g>
             ))}
@@ -322,23 +320,23 @@ export default function Journey() {
               const award = c.track === 'award';
               return (
                 <g key={`${c.start}-${c.title.en}`} className="transition-opacity duration-700" style={{ opacity: on ? 1 : 0 }}>
-                  <line x1={s.p.x} y1={s.p.y} x2={x} y2={y} stroke={award ? 'rgb(255 173 66 / .5)' : 'rgb(200 225 235 / .3)'} strokeWidth=".8" vectorEffect="non-scaling-stroke" />
-                  {award && on && <circle cx={x} cy={y} r=".5" fill="none" stroke="#ffad42" strokeWidth="1" vectorEffect="non-scaling-stroke" className="jr-pulse" />}
-                  <circle cx={x} cy={y} r={award ? 0.2 : 0.14} fill={award ? '#ffad42' : '#edf0ee'} />
+                  <line x1={s.p.x} y1={s.p.y} x2={x} y2={y} style={{ stroke: award ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'rgb(var(--map) / .35)' }} strokeWidth=".8" vectorEffect="non-scaling-stroke" />
+                  {award && on && <circle cx={x} cy={y} r=".5" fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth="1" vectorEffect="non-scaling-stroke" className="jr-pulse" />}
+                  <circle cx={x} cy={y} r={award ? 0.2 : 0.14} style={{ fill: award ? 'var(--accent)' : 'var(--paper)' }} />
                 </g>
               );
             })}
             {STOPS.map((s, i) => (
               <g key={s.id}>
                 <circle cx={s.p.x} cy={s.p.y} r=".9" fill="url(#jr-glow)" style={{ opacity: i <= stop ? 1 : 0.25 }} />
-                <circle cx={s.p.x} cy={s.p.y} r=".5" fill="none" stroke={TINT[s.id]} strokeWidth="1.2" vectorEffect="non-scaling-stroke" style={{ opacity: i === stop ? 0.9 : 0.4 }} />
-                <circle cx={s.p.x} cy={s.p.y} r=".22" fill={i <= stop ? '#ffad42' : '#86918f'} />
+                <circle cx={s.p.x} cy={s.p.y} r=".5" fill="none" strokeWidth="1.2" vectorEffect="non-scaling-stroke" style={{ stroke: TINT[s.id], opacity: i === stop ? 0.9 : 0.4 }} />
+                <circle cx={s.p.x} cy={s.p.y} r=".22" style={{ fill: i <= stop ? 'var(--accent)' : 'var(--faint)' }} />
               </g>
             ))}
           </g>
         </svg>
         {/* readability: the panel side and the edges fall off into the fog */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_50%,transparent_45%,rgb(6_9_11/.85)_100%)] max-[899px]:bg-[radial-gradient(ellipse_at_50%_24%,transparent_35%,rgb(6_9_11/.85)_100%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_50%,transparent_45%,color-mix(in_oklab,var(--ink)_85%,transparent)_100%)] max-[899px]:bg-[radial-gradient(ellipse_at_50%_24%,transparent_35%,color-mix(in_oklab,var(--ink)_85%,transparent)_100%)]" />
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[58%] bg-gradient-to-r from-ink/90 via-ink/60 to-transparent max-[899px]:inset-x-0 max-[899px]:top-auto max-[899px]:h-[58%] max-[899px]:w-full max-[899px]:bg-gradient-to-t" />
 
         {/* panel */}

@@ -2,8 +2,9 @@
 
 /* ------------------------------------------------------------------
    v4 · Feature Presentation — design tokens
-   One dark theme. Cold steel-teal blacks, one warm amber accent; evidence green is
-   reserved for source chips. Token names are shared with the demos.
+   Dark: cold steel-teal blacks, one warm amber accent. Light: warm paper, near-black ink and a
+   deeper amber that keeps AA contrast. Evidence green is reserved for source chips. Token names
+   are shared with the demos and canvases (lib/theme.ts reads them).
    ------------------------------------------------------------------ */
 @theme inline {
   --color-ink: var(--ink);
@@ -32,8 +33,7 @@
 }
 
 :root,
-[data-theme='dark'],
-[data-theme='light'] {
+[data-theme='dark'] {
   color-scheme: dark;
   --ink: #06090b;
   --ink-2: #0b1013;
@@ -49,6 +49,42 @@
   --care: #ffc65c;
   --block: #ff5a67;
   --violet: #b69cff;
+  --cold: 127 169 181; /* steel-teal, as r g b for rgb(var(--cold) / a) */
+  --curtain: #030506;
+  --dim: #5d686b; /* unlit words, ≥3:1 on ink */
+  --map: 200 225 235;
+  --map-a: 0.5;
+  --t-mm: #f4c95d;
+  --t-sg: #ff7d6e;
+  --t-th: #5fd4b4;
+  --t-de: #8fb2ff;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --ink: #f3f1ec;
+  --ink-2: #ebe8e1;
+  --panel: #ffffff;
+  --line: rgb(20 30 35 / 0.1);
+  --line-2: rgb(20 30 35 / 0.18);
+  --paper: #0d1214;
+  --muted: #4c5659;
+  --faint: #5c6669;
+  --accent: #b25f00;
+  --on-accent: #ffffff;
+  --proof: #0f7a46;
+  --care: #8f5a00;
+  --block: #c42638;
+  --violet: #6b4fd8;
+  --cold: 52 98 112;
+  --curtain: #e3e0d8;
+  --dim: #8d9496;
+  --map: 30 48 58;
+  --map-a: 0.34;
+  --t-mm: #b07d00;
+  --t-sg: #d6402f;
+  --t-th: #0c8a70;
+  --t-de: #3559c4;
 }
 
 html {
@@ -314,7 +350,7 @@ html.leader-out .leader-veil {
   pointer-events: none;
 }
 .leader-sweep {
-  background: conic-gradient(from 0deg, rgb(127 169 181 / 0.2) 0deg, rgb(127 169 181 / 0.2) var(--a, 0deg), transparent var(--a, 0deg));
+  background: conic-gradient(from 0deg, rgb(var(--cold) / 0.2) 0deg, rgb(var(--cold) / 0.2) var(--a, 0deg), transparent var(--a, 0deg));
   animation: sweep 0.6s linear 3;
 }
 @property --a {
@@ -346,7 +382,7 @@ html.leader-out .leader-veil {
   left: 0;
   right: 0;
   height: 50.5vh;
-  background: #030506;
+  background: var(--curtain);
   z-index: 85;
   transform: scaleY(0);
   transition: transform 0.6s var(--ease-in-out-cubic);
@@ -357,8 +393,8 @@ html.cut .curtain-bar { transform: scaleY(1); }
 
 /* Post-credits: a slow anamorphic flare, steel-teal with a warm core */
 .flare {
-  background: linear-gradient(90deg, transparent, rgb(127 169 181 / 0.35) 20%, var(--accent) 50%, rgb(127 169 181 / 0.35) 80%, transparent);
-  box-shadow: 0 0 24px 2px rgb(255 173 66 / 0.35), 0 0 120px 30px rgb(127 169 181 / 0.08);
+  background: linear-gradient(90deg, transparent, rgb(var(--cold) / 0.35) 20%, var(--accent) 50%, rgb(var(--cold) / 0.35) 80%, transparent);
+  box-shadow: 0 0 24px 2px color-mix(in oklab, var(--accent) 35%, transparent), 0 0 120px 30px rgb(var(--cold) / 0.08);
   animation: flare 9s var(--ease-in-out-cubic) infinite alternate;
   transform-origin: 50% 50%;
 }
@@ -374,8 +410,8 @@ html.cut .curtain-bar { transform: scaleY(1); }
 .ambient[data-fallback='1'] {
   opacity: 1;
   background:
-    radial-gradient(60% 50% at 70% 30%, rgb(127 169 181 / 0.1), transparent 70%),
-    radial-gradient(40% 40% at 30% 70%, rgb(255 173 66 / 0.06), transparent 70%),
+    radial-gradient(60% 50% at 70% 30%, rgb(var(--cold) / 0.1), transparent 70%),
+    radial-gradient(40% 40% at 30% 70%, color-mix(in oklab, var(--accent) 6%, transparent), transparent 70%),
     var(--ink);
 }
 

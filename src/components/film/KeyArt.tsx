@@ -7,7 +7,7 @@ import { mulberry32 } from '@/lib/utils';
 
 const W = 400;
 const H = 500;
-const COLD = '#7fa9b5';
+const COLD = 'rgb(var(--cold))';
 const AMBER = 'var(--accent)';
 const PAPER = 'var(--paper)';
 const r2 = (n: number) => Math.round(n * 100) / 100;

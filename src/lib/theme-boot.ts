@@ -1,6 +1,6 @@
-/** Runs before first paint (inlined in <head>). One dark theme. */
+/** Runs before first paint (inlined in <head>). Dark unless the visitor chose light (lib/theme.ts). */
 export const THEME_KEY = 'theme-v2';
-export const themeBootScript = `document.documentElement.dataset.theme='dark';`;
+export const themeBootScript = `try{document.documentElement.dataset.theme=localStorage.getItem('${THEME_KEY}')==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`;
 
 /** English by default; a visitor's own choice is remembered under 'lang' (see lib/i18n.ts). */
 export const langBootScript = `try{if(localStorage.getItem('lang')==='de')document.documentElement.lang='de'}catch(e){}`;

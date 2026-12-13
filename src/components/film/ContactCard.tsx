@@ -84,7 +84,7 @@ export default function ContactCard() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       const cs = W / COLS;
-      ctx.fillStyle = 'rgba(237,240,238,.09)';
+      ctx.fillStyle = root.dataset.theme === 'light' ? 'rgba(13,18,20,.08)' : 'rgba(237,240,238,.09)';
       for (const p of cells) {
         ctx.beginPath();
         ctx.arc(p.u * W, p.v * H, cs * 0.16, 0, Math.PI * 2);
@@ -92,8 +92,14 @@ export default function ContactCard() {
       }
     };
 
-    const BOTCOL: Record<number, [number, number, number]> = { 0: [237, 240, 238], 1: [255, 173, 66], 2: [255, 173, 66], 3: [133, 199, 224], 4: [255, 173, 66], 5: [255, 140, 150], 6: [237, 240, 238], 7: [237, 240, 238] };
+    // the robot's colours, as Companion draws them on each theme
+    const BOTCOL: Record<'dark' | 'light', Record<number, [number, number, number]>> = {
+      dark: { 0: [237, 240, 238], 1: [255, 173, 66], 2: [255, 173, 66], 3: [133, 199, 224], 4: [255, 173, 66], 5: [255, 140, 150], 6: [237, 240, 238], 7: [237, 240, 238] },
+      light: { 0: [38, 46, 50], 1: [217, 122, 0], 2: [217, 122, 0], 3: [24, 110, 135], 4: [217, 122, 0], 5: [226, 96, 120], 6: [38, 46, 50], 7: [38, 46, 50] },
+    };
     const build = () => {
+      const light = root.dataset.theme === 'light';
+      const bc = BOTCOL[light ? 'light' : 'dark'];
       const b = botBox(window.innerWidth, window.innerHeight);
       const ox = W / 2 - b.w / 2, oy = H / 2 - b.h / 2;
       const cs = W / COLS, br = botDotR(b.w);
@@ -101,10 +107,12 @@ export default function ContactCard() {
       dots = cells.map((p, i) => {
         const s = BOT_DOTS[i % BOT_DOTS.length];
         const tx = p.u * W, ty = p.v * H;
-        // bright shirt → big dots, dark hair and tie → small ones, so the face reads on a dark card
-        const tr = cs * (0.2 + 0.36 * Math.sqrt(0.15 + p.lum * 0.85));
-        const bright = p.col.map((v) => Math.min(255, v * 0.85 + 40)) as [number, number, number];
-        return { tx, ty, tr, col: bright, delay: (Math.hypot(tx - W / 2, ty - H / 2) / far) * 0.9, sx: ox + s.x * b.w, sy: oy + s.y * b.h, sr: br, scol: BOTCOL[s.part] };
+        // dark card: bright shirt → big dots, dark hair and tie → small ones; light card: the reverse,
+        // like ink on paper, so the face reads either way
+        const ink = light ? 1 - p.lum : p.lum;
+        const tr = cs * (0.2 + 0.36 * Math.sqrt(0.15 + ink * 0.85));
+        const col = p.col.map((v) => (light ? Math.max(0, v * 0.78 - 8) : Math.min(255, v * 0.85 + 40))) as [number, number, number];
+        return { tx, ty, tr, col, delay: (Math.hypot(tx - W / 2, ty - H / 2) / far) * 0.9, sx: ox + s.x * b.w, sy: oy + s.y * b.h, sr: br, scol: bc[s.part] };
       });
     };
     const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -174,6 +182,18 @@ export default function ContactCard() {
       else drawWait();
     });
     ro.observe(el);
+    // a theme switch: recolour the dots
+    const mo = new MutationObserver(() => {
+      if (docked) {
+        build();
+        drawnAt = -1;
+        if (!raf) {
+          last = performance.now();
+          raf = requestAnimationFrame(loop);
+        }
+      } else drawWait();
+    });
+    mo.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
     // if the robot never makes it here (it was never released), show the photo anyway
     let timer = 0;
@@ -189,6 +209,7 @@ export default function ContactCard() {
       window.clearTimeout(timer);
       window.removeEventListener('bot:home', onHome);
       ro.disconnect();
+      mo.disconnect();
       io.disconnect();
     };
   }, []);

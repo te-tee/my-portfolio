@@ -5,8 +5,8 @@
  *
  * Break it sets lr = 10: the words diverge and fly apart, the loss climbs to NaN, errors stack up,
  * and the robot (Companion) gets dizzy. The page holds still until you press Fix it (or Esc): the
- * robot sweeps across, every letter descends back home with momentum, the loss converges and a
- * small diff shows what changed. The robot keeps its seat beside the first line.
+ * robot sweeps across, every letter descends back home with momentum, the loss converges and the
+ * page lets go. The robot keeps its seat beside the first line.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLang } from '@/lib/i18n';
@@ -291,23 +291,6 @@ export default function Motto() {
             </>
           ) : null}
         </div>
-
-        {/* what changed */}
-        <div
-          aria-hidden={state !== 'fixed'}
-          className={cx(
-            'mt-6 w-full max-w-md rounded-2xl border border-line-2 bg-ink/80 p-5 text-left font-mono text-[12.5px] leading-relaxed backdrop-blur transition-all duration-700',
-            state === 'fixed' ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0',
-          )}
-        >
-          <p className="text-faint">train.py</p>
-          <p className="mt-2 text-block">- lr = 10</p>
-          <p className="text-proof">+ lr = 3e-4</p>
-          <p className="text-block">- explain = False</p>
-          <p className="text-proof">+ explain = True</p>
-          <p className="text-block">- return prediction</p>
-          <p className="text-proof">+ return prediction, reasons</p>
-        </div>
       </div>
 
       {/* fix */}
@@ -317,7 +300,7 @@ export default function Motto() {
           type="button"
           onClick={doFix}
           tabIndex={broken ? 0 : -1}
-          className="btn inline-flex h-16 items-center gap-4 rounded-full bg-paper px-9 text-[1.35rem] font-semibold text-ink shadow-[0_20px_80px_-20px_rgb(255_173_66/.6)] hover:bg-accent"
+          className="btn inline-flex h-16 items-center gap-4 rounded-full bg-paper px-9 text-[1.35rem] font-semibold text-ink shadow-[0_20px_80px_-20px_var(--accent)] hover:bg-accent"
         >
           {t('Fix it', 'Reparieren')}
           <span className="font-mono text-[13px] font-normal text-ink/60">lr = 3e-4</span>
