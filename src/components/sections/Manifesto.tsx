@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { useMounted } from '@/lib/hooks';
+import ContourTrace from '@/components/descent/ContourTrace';
 
 const COPY = {
   en: {
@@ -49,7 +50,8 @@ export default function Manifesto() {
 
   return (
     <section ref={ref} id="manifesto" aria-label={t('About', 'Über mich')} className={reduce ? 'relative py-40' : 'relative h-[260svh]'}>
-      <div className={reduce ? '' : 'sticky top-0 flex h-[100svh] flex-col items-center justify-center'}>
+      <div className={reduce ? 'relative isolate' : 'sticky top-0 isolate flex h-[100svh] flex-col items-center justify-center'}>
+        <ContourTrace seed={3} at={0.1} className="top-1/2 left-1/2 w-[min(980px,130vw)] -translate-x-1/2 -translate-y-1/2 opacity-60" />
         <p className="mx-auto max-w-[20ch] px-5 text-center font-display text-[clamp(2.1rem,5.4vw,5rem)] leading-[1.04] text-balance md:max-w-[24ch]">
           {reduce ? TEXT : words.map((w, i) => <Word key={`${lang}-${i}`} word={w} i={i} n={words.length} progress={scrollYProgress} live={mounted} />)}
         </p>

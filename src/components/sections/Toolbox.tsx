@@ -7,6 +7,7 @@ import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
 import { MaskText, Reveal } from '@/components/ui';
 import { cx } from '@/lib/utils';
+import ContourTrace from '@/components/descent/ContourTrace';
 
 export default function Toolbox() {
   const [skill, setSkill] = useState<string | null>(null);
@@ -16,7 +17,8 @@ export default function Toolbox() {
   const used = new Set(skillGroups.flatMap((g) => g.skills).find((s) => s.name === skill)?.projects ?? []);
 
   return (
-    <section id="toolbox" className="relative mx-auto max-w-[1400px] px-5 pt-40 md:px-10 md:pt-56">
+    <section id="toolbox" className="relative isolate mx-auto max-w-[1400px] px-5 pt-40 md:px-10 md:pt-56">
+      <ContourTrace seed={19} at={0.8} className="top-20 -right-[6%] w-[600px] max-md:w-[420px]" />
       <MaskText key={lang} text={t('Skills, with receipts.', 'Skills, mit Belegen.')} accent={[2]} className="max-w-3xl font-display text-[clamp(2.4rem,5vw,4.5rem)] leading-[0.95]" />
       <Reveal delay={0.25}>
         <p className="mt-6 max-w-xl text-muted">{t(

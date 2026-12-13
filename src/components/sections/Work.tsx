@@ -10,6 +10,7 @@ import { Button, Evidence, MaskText, Reveal, ScrollGrow, SmartLink, SwapIcon, Ta
 import CountUp from '@/components/CountUp';
 import Demo from '@/demos';
 import { cx } from '@/lib/utils';
+import ContourTrace from '@/components/descent/ContourTrace';
 
 /* Stacked cards only where there is room: a wide and reasonably tall window. Phones keep the flowing list. */
 const STACK_QUERY = '(min-width: 1024px) and (min-height: 640px)';
@@ -148,7 +149,7 @@ function StackCard({
       <div style={{ transform: `scale(${fit})`, transformOrigin: 'top center' }}>
         <motion.article
           aria-labelledby={`t-${p.slug}`}
-          style={{ scale: shrink, transformOrigin: 'top center', minHeight: height || undefined }}
+          style={{ scale: shrink, transformOrigin: 'top center', minHeight: Number.isFinite(height) && height > 0 ? height : undefined }}
           className="relative isolate overflow-hidden rounded-[2rem] border border-line bg-panel shadow-[0_-24px_60px_-30px_rgb(0_0_0/0.35)]"
         >
           <div aria-hidden className="pointer-events-none absolute -top-40 -right-40 -z-10 h-[420px] w-[420px] rounded-full opacity-[0.16] blur-3xl" style={{ background: p.accent }} />
@@ -256,7 +257,8 @@ export default function Work() {
   const { t, lang } = useLang();
   const stack = useStackMode();
   return (
-    <section id="work" className="relative mx-auto max-w-[1400px] px-5 pt-32 md:px-10 md:pt-44">
+    <section id="work" className="relative isolate mx-auto max-w-[1400px] px-5 pt-32 md:px-10 md:pt-44">
+      <ContourTrace seed={7} at={0.3} className="-top-6 -right-[14%] w-[560px] max-md:w-[400px]" />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
         <MaskText key={lang} text={t('Don’t read about it. Play it.', 'Nicht nur lesen. Ausprobieren.')} accent={lang === 'de' ? [3] : [4, 5]} className="font-display text-[clamp(2.6rem,6vw,5.75rem)] leading-[0.95] md:col-span-8" />
         <Reveal delay={0.3} className="max-w-md self-end text-lg leading-relaxed text-muted text-pretty md:col-span-4">

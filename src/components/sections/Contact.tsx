@@ -9,6 +9,7 @@ import { useUI } from '@/components/UIProvider';
 
 import Icon from '@/components/Icon';
 import ModelCard from '@/components/ModelCard';
+import ContourTrace from '@/components/descent/ContourTrace';
 
 function LocalTime() {
   const [now, setNow] = useState<string | null>(null);
@@ -28,7 +29,8 @@ export default function Contact() {
   const { profile: p } = useContent();
   const { t, lang } = useLang();
   return (
-    <section id="contact" className="flip relative mt-40 rounded-t-[2rem] md:mt-56 md:rounded-t-[3rem]">
+    <section id="contact" className="flip relative isolate mt-40 rounded-t-[2rem] md:mt-56 md:rounded-t-[3rem]">
+      <ContourTrace seed={23} at={0.97} className="top-6 -left-[8%] w-[680px] max-md:w-[440px]" />
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-16 px-5 pt-28 pb-20 md:px-10 md:pt-40 lg:grid-cols-[1fr_auto] lg:gap-20">
       <div>
       <MaskText

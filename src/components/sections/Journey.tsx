@@ -17,6 +17,7 @@ import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
 import { MaskText, Reveal } from '@/components/ui';
 import { cx } from '@/lib/utils';
+import ContourTrace from '@/components/descent/ContourTrace';
 
 const KIND = {
   award: { en: 'Award', de: 'Auszeichnung', color: 'var(--care)' },
@@ -405,7 +406,8 @@ export default function Journey() {
 
   return (
     <section ref={section} id="journey" className="relative" style={m.desktop ? { height: m.vh + m.distance + m.vh * 0.2 } : undefined}>
-      <div className={m.desktop ? 'sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden pt-16' : 'pt-32'}>
+      <div className={m.desktop ? 'sticky top-0 isolate flex h-[100svh] flex-col justify-center overflow-hidden pt-16' : 'relative isolate pt-32'}>
+        <ContourTrace seed={11} at={0.55} className="top-10 right-[2%] w-[560px] max-md:top-16 max-md:w-[400px]" />
         <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 gap-6 px-5 md:grid-cols-12 md:px-10">
           <MaskText key={lang} text={t('Myanmar → Singapore → Germany.', 'Myanmar → Singapur → Deutschland.')} accent={[4]} className="font-display text-[clamp(2.3rem,4.6vw,4.4rem)] leading-[0.98] md:col-span-8" />
           <Reveal delay={0.2} className="self-end text-muted text-pretty md:col-span-4">
