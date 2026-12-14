@@ -28,6 +28,19 @@ export type Place = {
   /** Walkable test for the first-person controller. Returns ground height or null if blocked. */
   ground?: (x: number, z: number) => number | null;
   eye?: number;
+  /**
+   * Third-person "diorama" camera: high, pulled back, looking down at a fixed angle, following a
+   * visible walker. `clamp` keeps the camera inside open space (e.g. above the street, not in a house).
+   */
+  diorama?: {
+    start: [number, number];
+    distance: number;
+    /** Downward angle in degrees. */
+    pitch: number;
+    /** Camera heading in radians (0 = looking towards -z). */
+    yaw?: number;
+    clamp?: (cam: THREE.Vector3, walker: THREE.Vector3) => void;
+  };
   update?: (t: number, dt: number, camera: THREE.PerspectiveCamera) => void;
   dispose?: () => void;
 };

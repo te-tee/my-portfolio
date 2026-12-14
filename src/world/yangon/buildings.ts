@@ -179,15 +179,16 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   // --- interiors: back-faced boxes so openings show depth (rooms) instead of a flat dark plane
   windows.forEach((w) => {
     const lit = r() < 0.18;
-    const ib = mbox(winW + 0.6, winH + 0.4, gap + 0.02);
-    b.put(lit ? 'interiorLit' : 'interior', ib, w.x, w.y + winH / 2, -T - gap / 2, 0, lit ? '#ffffff' : new THREE.Color('#5a4a3c').multiplyScalar(0.6 + r() * 0.6));
+    // the room's back wall stays a few cm in front of the body behind it, so the two never fight for depth
+    const ib = mbox(winW + 0.6, winH + 0.4, gap - 0.04);
+    b.put(lit ? 'interiorLit' : 'interior', ib, w.x, w.y + winH / 2, -T + 0.01 - (gap - 0.04) / 2, 0, lit ? '#ffffff' : new THREE.Color('#5a4a3c').multiplyScalar(0.6 + r() * 0.6));
   });
   const shopLit = r() < 0.3;
-  b.put(shopLit ? 'interiorLit' : 'interior', mbox(shopX1 - shopX0 + 0.2, shopH + 0.2, 3.2), W / 2, shopH / 2 - 0.05, -T - 1.6, 0, shopLit ? '#ffffff' : '#6b5a48');
+  b.put(shopLit ? 'interiorLit' : 'interior', mbox(shopX1 - shopX0 + 0.2, shopH + 0.2, shopD - 0.08), W / 2, shopH / 2 - 0.05, -T + 0.01 - (shopD - 0.08) / 2, 0, shopLit ? '#ffffff' : '#6b5a48');
   // shop floor, a counter and shelves for silhouettes inside
-  b.put('concrete', mbox(shopX1 - shopX0, 0.05, 3.2), W / 2, 0.02, -T - 1.6, 0, '#7a6e62');
+  b.put('concrete', mbox(shopX1 - shopX0, 0.05, shopD - 0.1), W / 2, 0.02, -T - (shopD - 0.1) / 2, 0, '#7a6e62');
   b.put('wood', mbox((shopX1 - shopX0) * 0.5, 1.0, 0.6), W * 0.4, 0.5, -T - 2.2, 0, '#4a3426');
-  b.put('wood', mbox((shopX1 - shopX0) * 0.8, 2.2, 0.35), W / 2, 1.1, -T - 3.0, 0, '#3a2a1e');
+  b.put('wood', mbox((shopX1 - shopX0) * 0.8, 2.2, 0.35), W / 2, 1.1, -T - shopD + 0.3, 0, '#3a2a1e');
 
   // --- floor cornices, main cornice and pilasters
   for (let f = 0; f <= s.floors; f++) {
@@ -347,10 +348,10 @@ function sideFacade(b: Builder, s: BuildingSpec, c: SideCtx) {
   b.put('plaster', slab, 0, 0, 0, 0, base);
   windows.forEach((w) => {
     const lit = r() < 0.18;
-    b.put(lit ? 'interiorLit' : 'interior', mbox(winW + 0.6, winH + 0.4, gap + 0.02), w.x, w.y + winH / 2, -T - gap / 2, 0, lit ? '#ffffff' : '#8a7a68');
+    b.put(lit ? 'interiorLit' : 'interior', mbox(winW + 0.6, winH + 0.4, gap - 0.04), w.x, w.y + winH / 2, -T + 0.01 - (gap - 0.04) / 2, 0, lit ? '#ffffff' : '#8a7a68');
   });
   doors.forEach((d) => {
-    b.put('interior', mbox(1.7, 3.0, gap + 0.02), d.x, 1.4, -T - gap / 2, 0, '#7a6a58');
+    b.put('interior', mbox(1.7, 3.0, gap - 0.04), d.x, 1.4, -T + 0.01 - (gap - 0.04) / 2, 0, '#7a6a58');
     b.put('shutter', new THREE.BoxGeometry(0.72, 2.7, 0.04).translate(0.36, 0, 0), d.x - 0.75, 1.35, -0.05, -0.35, shutterCol);
     b.put('shutter', new THREE.BoxGeometry(0.72, 2.7, 0.04).translate(-0.36, 0, 0), d.x + 0.75, 1.35, -0.05, 0.35, shutterCol);
   });

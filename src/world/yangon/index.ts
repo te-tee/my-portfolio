@@ -26,6 +26,19 @@ export function yangonPlace(): Place {
     bloom: { strength: 0.25, radius: 0.55, threshold: 0.85 },
     grade: { contrast: 1.1, saturation: 1.12, shadows: [-0.01, 0.0, 0.03], highlights: [0.035, 0.012, -0.025], vignette: 0.4, grain: 0.03 },
     eye: 1.65,
+    diorama: {
+      start: [-2.2, 22],
+      distance: 17,
+      pitch: 40,
+      yaw: 0,
+      // keep the camera above open street, never inside a house
+      clamp: (cam, w) => {
+        const inCrossStreet = Math.abs(w.x) > edge && w.z < crossZ0 && w.z > crossZ1;
+        if (inCrossStreet) cam.z = THREE.MathUtils.clamp(cam.z, crossZ1 + 1.5, crossZ0 - 1.5);
+        else cam.x = THREE.MathUtils.clamp(cam.x, -halfRoad + 0.5, halfRoad - 0.5);
+        cam.z = Math.min(cam.z, 40);
+      },
+    },
     ground: (x, z) => {
       const inCross = z < crossZ0 && z > crossZ1;
       if (!inCross && Math.abs(x) > edge) return null;

@@ -11,10 +11,14 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 import { GradeShader } from './grade';
 import type { Place, Shot } from './types';
+import { makeWalker, type Walker } from './walker';
 
 export type Quality = 'high' | 'low';
+export type ViewMode = 'diorama' | 'street';
 
 const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap', 'aoMap'] as const;
 
@@ -40,20 +44,24 @@ function disposeTree(root: THREE.Object3D) {
 
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
-  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 6000);
+  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.25, 6000);
   readonly scene = new THREE.Scene();
   private composer: EffectComposer;
   private renderPass: RenderPass;
   private aoPass: GTAOPass | null = null;
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
+  // tilt-shift blur at the top and bottom of the frame, only in the diorama view: it reads as a miniature
+  private tiltH = new ShaderPass(HorizontalTiltShiftShader);
+  private tiltV = new ShaderPass(VerticalTiltShiftShader);
   private sky = new Sky();
   private sun = new THREE.DirectionalLight(0xffffff, 3);
   private place: Place | null = null;
   private pmrem: THREE.PMREMGenerator;
   private envRT: THREE.WebGLRenderTarget | null = null;
   private skyEnvRT: THREE.WebGLRenderTarget | null = null;
-  private clock = new THREE.Clock();
+  private elapsed = 0;
+  private last = 0;
   private raf = 0;
   private running = false;
   private quality: Quality;
@@ -63,8 +71,16 @@ export class Engine {
   private keys = new Set<string>();
   private walkForward = false;
   private drag: { x: number; y: number } | null = null;
-  private bob = 0;
   walking = false;
+  // diorama camera state: a visible walker, a fixed downward camera that only translates to follow
+  mode: ViewMode = 'diorama';
+  private walker: Walker = makeWalker();
+  private vel = new THREE.Vector3();
+  private camYaw = 0;
+  private camYawTarget = 0;
+  private move = 0; // 0..1, smoothed, drives the motion vignette
+  private baseVignette = 0.4;
+  private snapCam = true;
 
   constructor(private canvas: HTMLCanvasElement, opts: { quality?: Quality } = {}) {
     this.quality = opts.quality ?? 'high';
@@ -87,6 +103,9 @@ export class Engine {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), 0.3, 0.6, 0.9);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.tiltH);
+    this.composer.addPass(this.tiltV);
+    this.tiltH.uniforms.r.value = this.tiltV.uniforms.r.value = 0.45;
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.resize();
@@ -106,6 +125,8 @@ export class Engine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.grade.uniforms.uAspect.value = w / h;
+    this.tiltH.uniforms.h.value = 2.2 / w;
+    this.tiltV.uniforms.v.value = 2.2 / h;
   };
 
   /** Swap in a place: sky, sun, fog, environment probe and post settings follow it. */
@@ -190,10 +211,60 @@ export class Engine {
     if (gr.shadows) g.uShadows.value.set(...gr.shadows);
     if (gr.highlights) g.uHighlights.value.set(...gr.highlights);
     if (gr.vignette !== undefined) g.uVignette.value = gr.vignette;
+    this.baseVignette = g.uVignette.value;
     if (gr.grain !== undefined) g.uGrain.value = gr.grain;
 
     this.buildEnvironment(p);
     if (p.shots[0]) this.setShot(p.shots[0]);
+    this.vel.set(0, 0, 0);
+    if (p.diorama) {
+      const [x, z] = p.diorama.start;
+      this.walker.position.set(x, p.ground?.(x, z) ?? 0, z);
+      this.walker.rotation.y = p.diorama.yaw ?? 0;
+      this.camYaw = this.camYawTarget = p.diorama.yaw ?? 0;
+      this.snapCam = true;
+    }
+    this.applyMode();
+  }
+
+  /** Diorama (third person, fixed angle, no spin, no bob) or street (first person). */
+  setMode(m: ViewMode) {
+    if (m === this.mode) return;
+    const p = this.place;
+    if (p?.diorama && p.ground) {
+      if (m === 'street') {
+        // step into the walker's shoes, facing the way they face
+        const w = this.walker.position;
+        this.camera.position.set(w.x, w.y + (p.eye ?? 1.65), w.z);
+        this.yaw = this.walker.rotation.y;
+        this.pitch = -0.05;
+        this.applyLook();
+      } else {
+        const c = this.camera.position;
+        const g = p.ground(c.x, c.z);
+        if (g !== null) this.walker.position.set(c.x, g, c.z);
+        this.walker.rotation.y = this.yaw;
+        // nearest 45° heading, so the view does not jump far
+        this.camYaw = this.camYawTarget = Math.round(this.yaw / (Math.PI / 4)) * (Math.PI / 4);
+        this.snapCam = true;
+      }
+    }
+    this.mode = m;
+    this.vel.set(0, 0, 0);
+    this.applyMode();
+  }
+
+  private applyMode() {
+    const on = this.mode === 'diorama' && !!this.place?.diorama;
+    this.tiltH.enabled = this.tiltV.enabled = on;
+    if (on && !this.walker.parent) this.scene.add(this.walker);
+    if (!on && this.walker.parent) this.scene.remove(this.walker);
+    if (on) this.stepDiorama(0);
+  }
+
+  /** Turn the diorama camera by 45° steps (Q/E or the on-screen buttons). */
+  rotateView(dir: -1 | 1) {
+    this.camYawTarget += dir * (Math.PI / 4);
   }
 
   /** Sky → PMREM for image-based light, then (for streets) a cube capture of the real surroundings. */
@@ -266,7 +337,7 @@ export class Engine {
       c.setPointerCapture(e.pointerId);
     });
     c.addEventListener('pointermove', (e) => {
-      if (!this.drag) return;
+      if (!this.drag || this.mode === 'diorama') return;
       const k = 0.0032 * (60 / this.camera.fov);
       this.yaw -= (e.clientX - this.drag.x) * k;
       this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - (e.clientY - this.drag.y) * k));
@@ -283,6 +354,9 @@ export class Engine {
 
   private onKey = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
+    const typing = e.target instanceof HTMLElement && /input|textarea|select/i.test(e.target.tagName);
+    if (typing) return;
+    if (e.type === 'keydown' && !e.repeat && this.mode === 'diorama' && (k === 'q' || k === 'e')) this.rotateView(k === 'q' ? 1 : -1);
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
       if (e.type === 'keydown') this.keys.add(k);
       else this.keys.delete(k);
@@ -294,45 +368,121 @@ export class Engine {
     this.walkForward = on;
   }
 
-  private stepWalk(dt: number) {
-    const p = this.place;
-    if (!p?.ground) return;
+  private input() {
+    const k = this.keys;
     let f = 0;
     let s = 0;
-    if (this.keys.has('w') || this.keys.has('arrowup') || this.walkForward) f += 1;
-    if (this.keys.has('s') || this.keys.has('arrowdown')) f -= 1;
-    if (this.keys.has('a')) s -= 1;
-    if (this.keys.has('d')) s += 1;
+    if (k.has('w') || k.has('arrowup') || this.walkForward) f += 1;
+    if (k.has('s') || k.has('arrowdown')) f -= 1;
+    if (k.has('a')) s -= 1;
+    if (k.has('d')) s += 1;
+    return { f, s, run: k.has('shift') };
+  }
+
+  /** Move a point over the ground, sliding along walls; returns the ground height or null. */
+  private slide(pos: THREE.Vector3, dx: number, dz: number) {
+    const p = this.place;
+    if (!p?.ground) return null;
+    for (const [mx, mz] of [
+      [dx, dz],
+      [dx, 0],
+      [0, dz],
+    ]) {
+      const g = p.ground(pos.x + mx, pos.z + mz);
+      if (g !== null) {
+        pos.x += mx;
+        pos.z += mz;
+        return g;
+      }
+    }
+    return p.ground(pos.x, pos.z);
+  }
+
+  /** Eased velocity towards the wished direction: smooth starts and stops, never a jolt. */
+  private ease(wish: THREE.Vector3, dt: number) {
+    const rate = wish.lengthSq() > 0 ? 5 : 7;
+    this.vel.lerp(wish, 1 - Math.exp(-dt * rate));
+    if (this.vel.lengthSq() < 1e-5) this.vel.set(0, 0, 0);
+  }
+
+  /** First person: drag or arrow keys to turn, no head bob. */
+  private stepStreet(dt: number) {
+    const p = this.place;
+    if (!p?.ground) return;
+    const { f, s, run } = this.input();
     if (this.keys.has('arrowleft')) this.yaw += dt * 1.6;
     if (this.keys.has('arrowright')) this.yaw -= dt * 1.6;
     this.applyLook();
-    this.walking = f !== 0 || s !== 0;
-    if (!this.walking) return;
-    const speed = this.keys.has('shift') ? 6.5 : 2.6;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    const move = fwd.multiplyScalar(f).add(right.multiplyScalar(s)).normalize().multiplyScalar(speed * dt);
+    const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
+    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(run ? 6.5 : 2.6);
+    this.ease(wish, dt);
     const pos = this.camera.position;
-    const eye = p.eye ?? 1.65;
-    for (const [dx, dz] of [
-      [move.x, move.z],
-      [move.x, 0],
-      [0, move.z],
-    ]) {
-      const g = p.ground(pos.x + dx, pos.z + dz);
-      if (g !== null) {
-        pos.x += dx;
-        pos.z += dz;
-        this.bob += dt * speed * 2.2;
-        pos.y = THREE.MathUtils.lerp(pos.y, g + eye + Math.sin(this.bob) * 0.035, 0.25);
-        break;
-      }
+    const g = this.slide(pos, this.vel.x * dt, this.vel.z * dt);
+    if (g !== null) pos.y = THREE.MathUtils.lerp(pos.y, g + (p.eye ?? 1.65), 1 - Math.exp(-dt * 10));
+    this.walking = this.vel.length() > 0.2;
+  }
+
+  /**
+   * Diorama: the camera sits high and back at a fixed downward angle and only translates to follow
+   * the walker (lerp 0.08 per frame at 60 fps). Movement never turns the view; Q/E turn it in 45° steps.
+   */
+  private stepDiorama(dt: number) {
+    const p = this.place;
+    const d = p?.diorama;
+    if (!p?.ground || !d) return;
+    const { f, s, run } = this.input();
+    // arrows walk too here, since there is nothing to turn
+    const sx = s + (this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('arrowleft') ? 1 : 0);
+    this.camYaw += (this.camYawTarget - this.camYaw) * (1 - Math.exp(-dt * 5));
+    const fwd = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(Math.sign(sx)));
+    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(run ? 5.5 : 2.4);
+    this.ease(wish, dt);
+
+    const w = this.walker.position;
+    const g = this.slide(w, this.vel.x * dt, this.vel.z * dt);
+    if (g !== null) w.y += (g - w.y) * (1 - Math.exp(-dt * 12));
+    const speed = this.vel.length();
+    if (speed > 0.15) {
+      const want = Math.atan2(-this.vel.x, -this.vel.z);
+      let diff = want - this.walker.rotation.y;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      this.walker.rotation.y += diff * (1 - Math.exp(-dt * 9));
     }
+    this.walker.step(dt, speed);
+    this.walking = speed > 0.2;
+
+    const pitch = THREE.MathUtils.degToRad(d.pitch);
+    const h = d.distance * Math.cos(pitch);
+    const target = new THREE.Vector3(w.x + Math.sin(this.camYaw) * h, w.y + 0.9 + d.distance * Math.sin(pitch), w.z + Math.cos(this.camYaw) * h);
+    d.clamp?.(target, w);
+    if (this.snapCam) {
+      this.camera.position.copy(target);
+      this.snapCam = false;
+    } else {
+      this.camera.position.lerp(target, 1 - Math.pow(1 - 0.08, dt * 60));
+    }
+    this.camera.quaternion.setFromEuler(new THREE.Euler(-pitch, this.camYaw, 0, 'YXZ'));
+    // keep the sharp band of the tilt-shift on the walker, wherever the clamp has put them on screen
+    this.camera.updateMatrixWorld();
+    const sy = new THREE.Vector3(w.x, w.y + 0.9, w.z).project(this.camera).y;
+    const r = THREE.MathUtils.clamp((sy + 1) / 2, 0.2, 0.8);
+    this.tiltH.uniforms.r.value += (r - this.tiltH.uniforms.r.value) * (dt > 0 ? 1 - Math.exp(-dt * 6) : 1);
+    this.tiltV.uniforms.r.value = this.tiltH.uniforms.r.value;
   }
 
   renderOnce(dt = 1 / 60) {
-    const t = this.clock.elapsedTime;
-    this.stepWalk(dt);
+    this.elapsed += dt;
+    const t = this.elapsed;
+    const max = this.mode === 'diorama' ? 2.4 : 2.6;
+    if (this.mode === 'diorama' && this.place?.diorama) this.stepDiorama(dt);
+    else this.stepStreet(dt);
+    // a soft vignette fades in only while moving, to calm the optic flow at the edges
+    this.move += (Math.min(1, this.vel.length() / max) - this.move) * (1 - Math.exp(-dt * 4));
+    this.grade.uniforms.uVignette.value = this.baseVignette + 0.32 * this.move;
     this.place?.update?.(t, dt, this.camera);
     this.grade.uniforms.uTime.value = t;
     this.composer.render(dt);
@@ -341,10 +491,12 @@ export class Engine {
   start() {
     if (this.running) return;
     this.running = true;
-    this.clock.start();
+    this.last = performance.now();
     const loop = () => {
       if (!this.running) return;
-      const dt = Math.min(0.05, this.clock.getDelta());
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
       this.renderOnce(dt);
       this.raf = requestAnimationFrame(loop);
     };
@@ -362,6 +514,7 @@ export class Engine {
     window.removeEventListener('keyup', this.onKey);
     window.removeEventListener('resize', this.resize);
     this.place?.dispose?.();
+    this.scene.add(this.walker);
     disposeTree(this.scene);
     this.envRT?.dispose();
     this.skyEnvRT?.dispose();

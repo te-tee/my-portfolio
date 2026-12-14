@@ -4,71 +4,12 @@
  */
 import * as THREE from 'three';
 import { fbm, rng } from '../core/noise';
+import { SUN, hazeUniforms, heightAt, land, pondE, RIVER, RIVER_PTS, riverDist, riverWidth } from './land';
 import type { Place } from '../core/types';
 import { HAZE, NOISE } from './shaders';
+import { lightShafts, pond, woods } from './forest';
 import { clouds, skyDome } from './sky';
 
-const SUN = new THREE.Vector3(0.22, 0.075, -0.97).normalize();
-const HAZE_COL = new THREE.Color('#c9dcef');
-const HAZE_SUN = new THREE.Color('#ffd2a1');
-
-// --- river path (x, z), and distance to it
-const RIVER = new THREE.CatmullRomCurve3(
-  [
-    [-70, 60],
-    [-34, 16],
-    [-15, -20],
-    [6, -50],
-    [-6, -92],
-    [22, -160],
-    [64, -260],
-    [44, -420],
-    [120, -700],
-    [250, -1100],
-    [330, -1500],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z)),
-);
-const RIVER_PTS = RIVER.getSpacedPoints(600);
-
-function riverDist(x: number, z: number) {
-  let best = 1e9;
-  for (let i = 0; i < RIVER_PTS.length; i++) {
-    const p = RIVER_PTS[i];
-    const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-    if (d < best) best = d;
-  }
-  return Math.sqrt(best);
-}
-
-function riverWidth(z: number) {
-  return z > -120 ? 4.2 + Math.max(0, (z + 120) / 180) * 1.2 : 5.4 + Math.min(1, (-120 - z) / 700) * 16;
-}
-
-/** Ground height before the river is carved. */
-function land(x: number, z: number) {
-  const u = x / 2400 + 0.5;
-  const v = z / 2400 + 0.5;
-  let h = (fbm(u, v, 9, 4, 5) - 0.5) * 26;
-  h += 5.5 * Math.exp(-((x - 4) ** 2 + (z - 10) ** 2) / (26 * 26));
-  h += 7 * Math.exp(-((x + 62) ** 2 + (z + 70) ** 2) / (30 * 30));
-  // flatten the near-ground slightly so the grass reads as a field
-  const near = Math.exp(-(x * x + z * z) / (90 * 90));
-  return h * (1 - near * 0.55) + 1.5 * near;
-}
-
-export function heightAt(x: number, z: number) {
-  const d = riverDist(x, z);
-  const w = riverWidth(z);
-  const carve = 1.3 * Math.exp(-((d / (w * 1.2)) ** 2));
-  return land(x, z) - carve;
-}
-
-const hazeUniforms = () => ({
-  uHaze: { value: HAZE_COL },
-  uHazeSun: { value: HAZE_SUN },
-  uSunDir: { value: SUN },
-  uHazeDist: { value: 1400 },
-});
 
 /** Polar grid: dense under the viewer, coarse far away. */
 function terrain(time: { value: number }) {
@@ -117,14 +58,17 @@ function terrain(time: { value: number }) {
         vec3 n = normalize(vN);
         float patchN = fbm3(vPos.xz * 0.018);
         float fine = fbm3(vPos.xz * vec2(0.9, 0.25));
-        vec3 deep = vec3(0.07, 0.2, 0.08);
-        vec3 mid = vec3(0.2, 0.42, 0.1);
-        vec3 lite = vec3(0.42, 0.6, 0.14);
+        vec3 deep = vec3(0.05, 0.17, 0.14);
+        vec3 mid = vec3(0.18, 0.4, 0.15);
+        vec3 lite = vec3(0.42, 0.6, 0.18);
         float ndl = dot(n, uSunDir);
         float band = smoothstep(-0.05, 0.12, ndl + (patchN - 0.5) * 0.15);
         vec3 col = mix(deep, mid, 0.45 + 0.55 * band);
         col = mix(col, lite, smoothstep(0.55, 0.85, patchN) * 0.6 * band);
         col *= 0.88 + fine * 0.24;
+        // long brush strokes across the ground
+        float stroke = vn(vec2(vPos.x * 0.08 + vPos.z * 0.03, vPos.z * 0.9 - vPos.x * 0.2));
+        col *= 0.93 + stroke * 0.14;
         col *= cloudShade(vPos.xz);
         // backlit glow across the field towards the sun
         vec3 v = normalize(vPos - cameraPosition);
@@ -184,7 +128,7 @@ function grass(count: number, time: { value: number }) {
     const ang = -Math.PI / 2 + (r() - 0.5) * (r() < 0.65 ? 2.6 : Math.PI * 2);
     const x = Math.cos(ang) * rad;
     const z = Math.sin(ang) * rad + 6;
-    if (riverDist(x, z) < riverWidth(z) * 1.05) continue;
+    if (riverDist(x, z) < riverWidth(z) * 1.05 || pondE(x, z) < 1.02) continue;
     off[n * 4] = x;
     off[n * 4 + 1] = heightAt(x, z);
     off[n * 4 + 2] = z;
@@ -234,11 +178,14 @@ function grass(count: number, time: { value: number }) {
       uniform float uTime;
       varying float vT; varying float vVar; varying vec3 vPos; varying float vLean;
       void main() {
-        vec3 root = vec3(0.04, 0.14, 0.05);
-        vec3 tipA = vec3(0.25, 0.5, 0.1);
-        vec3 tipB = vec3(0.5, 0.64, 0.16);
-        vec3 tipC = vec3(0.16, 0.38, 0.14);
+        vec3 root = vec3(0.03, 0.12, 0.09);
+        vec3 tipA = vec3(0.2, 0.46, 0.17);
+        vec3 tipB = vec3(0.44, 0.62, 0.2);
+        vec3 tipC = vec3(0.11, 0.33, 0.22);
+        // painted patches: cool blue-green drifts among the warm yellow-green
+        float patchN = fbm3(vPos.xz * 0.045);
         vec3 tip = vVar < 0.15 ? tipC : mix(tipA, tipB, vVar * vVar);
+        tip = mix(tip, tipC * 1.15, smoothstep(0.45, 0.7, patchN) * 0.6);
         vec3 col = mix(root, tip, smoothstep(0.0, 0.9, vT));
         // gusts brighten the grass as it bends (the classic silver wave), cloud shadows drift over
         col *= 0.78 + vLean * 0.42;
@@ -269,7 +216,7 @@ function flowers(count: number) {
     const x = (r() - 0.5) * 70;
     const z = 8 - r() * 45;
     if (fbm(x / 400 + 0.5, z / 400 + 0.5, 12, 3, 4) < 0.52) continue;
-    if (riverDist(x, z) < riverWidth(z) + 0.5) continue;
+    if (riverDist(x, z) < riverWidth(z) + 0.5 || pondE(x, z) < 1.1) continue;
     if (Math.hypot(x, z - 6) < 3) continue;
     const y = heightAt(x, z) + 0.2 + r() * 0.25;
     m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + (r() - 0.5) * 0.8, r() * 6, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + r() * 0.8));
@@ -287,6 +234,7 @@ function river(time: { value: number }) {
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
+  const inPond: number[] = [];
   const pts = RIVER.getSpacedPoints(N);
   let along = 0;
   for (let i = 0; i <= N; i++) {
@@ -299,6 +247,7 @@ function river(time: { value: number }) {
     const y = land(p.x, p.z) - 0.42;
     for (const s of [-1, 1]) {
       pos.push(p.x + side.x * w * s, y, p.z + side.z * w * s);
+      inPond.push(pondE(p.x + side.x * w * s, p.z + side.z * w * s));
       uv.push((s + 1) / 2, along);
     }
     if (i > 0) along += p.distanceTo(pr);
@@ -310,19 +259,22 @@ function river(time: { value: number }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aPond', new THREE.Float32BufferAttribute(inPond, 1));
   g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...hazeUniforms(), uTime: time, uSun: { value: new THREE.Color('#fff0c8') } },
     vertexShader: /* glsl */ `
-      varying vec3 vPos; varying vec2 vUv;
-      void main() { vUv = uv; vPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); }
+      attribute float aPond;
+      varying vec3 vPos; varying vec2 vUv; varying float vPond;
+      void main() { vPond = aPond; vUv = uv; vPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); }
     `,
     fragmentShader: /* glsl */ `
       ${NOISE}
       ${HAZE}
       uniform float uTime; uniform vec3 uSun;
-      varying vec3 vPos; varying vec2 vUv;
+      varying vec3 vPos; varying vec2 vUv; varying float vPond;
       void main() {
+        if (vPond < 1.0) discard; // the pond takes over here
         vec3 v = normalize(vPos - cameraPosition);
         vec3 r = reflect(v, vec3(0.0, 1.0, 0.0));
         float fres = pow(1.0 - max(-v.y, 0.0), 4.0);
@@ -333,7 +285,7 @@ function river(time: { value: number }) {
         vec3 col = mix(deep, refl, 0.22 + 0.5 * fres);
         // flowing streaks and ripples
         float flow = vn(vec2(vUv.x * 6.0, vUv.y * 0.35 - uTime * 0.9));
-        float streak = smoothstep(0.72, 0.78, flow) * 0.35;
+        float streak = smoothstep(0.72, 0.78, flow) * 0.12;
         col += streak * vec3(0.9, 0.95, 1.0);
         // sun glitter: sparkle where the reflection points at the sun
         float sp = pow(max(dot(r, uSunDir), 0.0), 60.0);
@@ -341,7 +293,7 @@ function river(time: { value: number }) {
         col += uSun * (sp * 0.8 + sp * tw * 3.0);
         // bright foam where the water meets the bank
         float edge = smoothstep(0.42, 0.5, abs(vUv.x - 0.5));
-        col = mix(col, vec3(0.85, 0.9, 0.92), edge * 0.25 * (0.6 + 0.4 * flow));
+        col = mix(col, vec3(0.75, 0.84, 0.86), edge * 0.18 * (0.6 + 0.4 * flow));
         gl_FragColor = vec4(haze(col, vPos), 1.0);
       }
     `,
@@ -387,46 +339,6 @@ function toon(lit: string, mid: string, dark: string, rimAmt = 0.8) {
       }
     `,
   });
-}
-
-function loneTree() {
-  const g = new THREE.Group();
-  const x = -60;
-  const z = -72;
-  const y = heightAt(x, z) - 0.3;
-  const trunk = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.4, 3, 0.2), new THREE.Vector3(-0.3, 6.5, -0.1), new THREE.Vector3(0.6, 9.5, 0.3)]);
-  const bark = toon('#8a6a4a', '#5b4434', '#3a2c26', 0.6);
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(trunk, 20, 0.7, 8, false), bark));
-  const r = rng(12);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + r();
-    const s = new THREE.Vector3(0, 6 + r() * 3, 0);
-    const e = s.clone().add(new THREE.Vector3(Math.cos(a) * 5, 2.5 + r() * 2, Math.sin(a) * 5));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(s, e), 1, 0.25, 6, false), bark));
-  }
-  const leaf = toon('#b7d65a', '#5f9a3a', '#2c5a3a', 1.2);
-  const blobs: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 90; i++) {
-    const a = r() * Math.PI * 2;
-    const d = Math.sqrt(r()) * 8.5;
-    const by = 10 + (1 - (d / 8) ** 2) * 4 + (r() - 0.5) * 2.5;
-    const geo = new THREE.IcosahedronGeometry(1.5 + r() * 1.6, 2);
-    const pa = geo.attributes.position as THREE.BufferAttribute;
-    for (let k = 0; k < pa.count; k++) {
-      const vx = pa.getX(k);
-      const vy = pa.getY(k);
-      const vz = pa.getZ(k);
-      const nn = 1 + (fbm(vx * 0.05 + 0.5, vy * 0.05 + 0.5, 4, 2, i) - 0.5) * 0.5;
-      pa.setXYZ(k, vx * nn, vy * nn * 0.8, vz * nn);
-    }
-    geo.computeVertexNormals();
-    geo.translate(Math.cos(a) * d, by, Math.sin(a) * d);
-    blobs.push(geo);
-  }
-  for (const b of blobs) g.add(new THREE.Mesh(b, leaf));
-  g.position.set(x, y, z);
-  g.scale.setScalar(1.15);
-  return g;
 }
 
 /** Far ridges: banded toon light, cold haze, snow on the highest. */
@@ -579,7 +491,7 @@ function birds(time: { value: number }) {
   return g;
 }
 
-export function meadowPlace(): Place {
+export function meadowPlace(opts: { reflect?: boolean } = {}): Place {
   const root = new THREE.Group();
   root.name = 'meadow';
   const time = { value: 0 };
@@ -589,10 +501,14 @@ export function meadowPlace(): Place {
   root.add(terrain(time));
   root.add(river(time));
   root.add(rocks());
-  root.add(loneTree());
-  root.add(grass(150000, time));
+  root.add(woods(time));
+  root.add(pond(time, opts.reflect ?? true));
+  root.add(grass(opts.reflect === false ? 90000 : 150000, time));
   root.add(flowers(2600));
   root.add(motes(time));
+  root.add(lightShafts(time));
+  // only the walker uses standard materials here; this gives them sky light from above
+  root.add(new THREE.HemisphereLight('#cfe2ff', '#4d6b3c', 2.2));
   const flock = birds(time);
   root.add(flock);
   const eyeY = heightAt(0, 6) + 1.05;
@@ -613,7 +529,8 @@ export function meadowPlace(): Place {
     bloom: { strength: 0.35, radius: 0.7, threshold: 0.92 },
     grade: { contrast: 1.04, saturation: 1.1, shadows: [0.0, 0.01, 0.03], highlights: [0.02, 0.01, -0.01], vignette: 0.28, grain: 0.012 },
     eye: 1.05,
-    ground: (x, z) => (Math.hypot(x, z - 6) < 30 && riverDist(x, z) > riverWidth(z) ? heightAt(x, z) : null),
+    ground: (x, z) => (Math.hypot(x, z - 6) < 30 && riverDist(x, z) > riverWidth(z) && pondE(x, z) > 1.05 ? heightAt(x, z) : null),
+    diorama: { start: [0.5, 1], distance: 13, pitch: 38, yaw: 0 },
     update: (t) => {
       time.value = t;
       flock.userData.update?.();
