@@ -4,6 +4,7 @@
  * Contact. Availability and every way to reach me, under a slow flare, beside the contact card where
  * the robot ends its trip and becomes the photo. Then the footer.
  */
+import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { useUI } from '@/components/UIProvider';
@@ -63,6 +64,9 @@ export default function PostCredits() {
               <button type="button" onClick={openRecruiter} className="btn slate inline-flex h-11 items-center rounded-full bg-paper px-5 text-ink hover:bg-accent">
                 {t('30-second overview', '30-Sekunden-Überblick')}
               </button>
+              <Link href="/world/" className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 text-paper hover:border-paper">
+                {t('Walk my world', 'Durch meine Welt gehen')} <span aria-hidden>→</span>
+              </Link>
             </div>
           </div>
           {/* the robot's last stop */}
