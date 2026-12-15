@@ -6,7 +6,7 @@ export type Poi = { id: string; x: number; z: number; r: number };
 
 /** Everything the engine needs to show one place. */
 export type Place = {
-  id: 'yangon' | 'meadow' | 'room';
+  id: 'yangon' | 'meadow' | 'room' | 'hildesheim';
   root: THREE.Object3D;
   shots: Shot[];
   /** Direction towards the sun (normalised). */

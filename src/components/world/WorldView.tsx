@@ -2,8 +2,9 @@
 
 /**
  * The 3D world, first look. A street in Yangon at golden hour with my room hidden in it (a quest:
- * find the teak door), and the meadow you step into through the painting on my wall. three.js loads
- * only on this page, after the portfolio itself has loaded.
+ * find the teak door), the meadow you step into through the painting on my wall, and Hildesheim's
+ * Christmas market behind the laptop on my desk. three.js loads only on this page, after the
+ * portfolio itself has loaded.
  */
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,8 +14,8 @@ import type { Engine, ViewMode } from '@/world/core/engine';
 import type { YangonHome } from '@/world/yangon';
 import ResumePaper from './ResumePaper';
 
-type PlaceId = 'yangon' | 'room' | 'meadow';
-type From = 'start' | 'home' | 'door' | 'painting';
+type PlaceId = 'yangon' | 'room' | 'meadow' | 'hildesheim';
+type From = 'start' | 'home' | 'door' | 'painting' | 'laptop';
 type Status = 'loading' | 'ready' | 'unsupported' | 'error';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -29,7 +30,8 @@ function hasWebGL2() {
 
 async function buildPlace(id: PlaceId, small: boolean, from: From, view: THREE.Texture | null) {
   if (id === 'meadow') return (await import('@/world/meadow')).meadowPlace({ reflect: !small });
-  if (id === 'room') return (await import('@/world/room')).roomPlace({ view, from: from === 'painting' ? 'painting' : 'door' });
+  if (id === 'hildesheim') return (await import('@/world/hildesheim')).hildesheimPlace();
+  if (id === 'room') return (await import('@/world/room')).roomPlace({ view, from: from === 'painting' || from === 'laptop' ? from : 'door' });
   return (await import('@/world/yangon')).yangonPlace({ from: from === 'home' ? 'home' : undefined });
 }
 
@@ -53,6 +55,8 @@ export default function WorldView() {
   // where Phyo's door is in the street, and the photo of the street from the room's window
   const homeRef = useRef<YangonHome | null>(null);
   const viewRef = useRef<THREE.Texture | null>(null);
+  // what a click on a thing in the scene does (kept current as the place changes)
+  const pickRef = useRef<(id: string) => void>(() => {});
 
   // start the renderer once
   useEffect(() => {
@@ -73,7 +77,7 @@ export default function WorldView() {
       const engine = new Engine(canvas, { quality: small ? 'low' : 'high' });
       engineRef.current = engine;
       engine.onPoi = setPoi;
-      engine.onPick = (id) => id === 'resume' && setPaper(true);
+      engine.onPick = (id) => pickRef.current(id);
       const first = await buildPlace('yangon', small, 'start', null);
       homeRef.current = 'home' in first ? (first.home as YangonHome) : null;
       engine.setPlace(first);
@@ -130,7 +134,7 @@ export default function WorldView() {
   );
 
   // what the visitor can do where they stand
-  type Action = 'enter' | 'painting' | 'street' | 'resume';
+  type Action = 'enter' | 'painting' | 'street' | 'resume' | 'laptop';
   const action: Action | null =
     place === 'yangon' && poi === 'home' ? 'enter' : place === 'room' && poi === 'painting' ? 'painting' : place === 'room' && poi === 'door' ? 'street' : place === 'room' && poi === 'desk' ? 'resume' : null;
   const actionLabel: Record<Action, string> = {
@@ -138,16 +142,25 @@ export default function WorldView() {
     painting: t('Step into the painting', 'Ins Bild steigen'),
     street: t('Back to the street', 'Zurück auf die Straße'),
     resume: t('Read my résumé', 'Meinen Lebenslauf lesen'),
+    laptop: t('Open the laptop', 'Laptop aufklappen'),
   };
   const run = useCallback(
     (a: Action) => {
       if (a === 'enter') void go('room', 'door');
       else if (a === 'painting') void go('meadow', 'start');
       else if (a === 'street') void go('yangon', 'home');
+      else if (a === 'laptop') void go('hildesheim', 'start');
       else setPaper(true);
     },
     [go],
   );
+
+  useEffect(() => {
+    pickRef.current = (id) => {
+      if (id === 'resume') setPaper(true);
+      else if (id === 'laptop') run('laptop');
+    };
+  }, [run]);
 
   // while the résumé is up, the keys are its own
   useEffect(() => engineRef.current?.setInputBlocked(paper), [paper]);
@@ -188,7 +201,9 @@ export default function WorldView() {
               ? 'radial-gradient(120% 90% at 50% 100%, #f3c9a0 0%, #9bb8c9 38%, #29434f 100%)'
               : loadingFor === 'room'
                 ? 'radial-gradient(120% 90% at 80% 40%, #f2b56e 0%, #7a4622 40%, #1a110b 100%)'
-                : 'radial-gradient(120% 90% at 50% 100%, #d98b4a 0%, #6b3f2c 45%, #120c0a 100%)',
+                : loadingFor === 'hildesheim'
+                  ? 'radial-gradient(120% 90% at 50% 100%, #f0b060 0%, #3a4a78 42%, #0a1228 100%)'
+                  : 'radial-gradient(120% 90% at 50% 100%, #d98b4a 0%, #6b3f2c 45%, #120c0a 100%)',
         }}
       >
         <div className="flex max-w-[34ch] flex-col items-center px-6 text-center">
@@ -198,7 +213,9 @@ export default function WorldView() {
               ? t('Stepping into the painting…', 'Ins Bild hinein…')
               : loadingFor === 'room'
                 ? t('Up the stairs to my room…', 'Die Treppe hinauf in mein Zimmer…')
-                : t('Yangon, golden hour…', 'Yangon, goldene Stunde…')}
+                : loadingFor === 'hildesheim'
+                  ? t('Hildesheim, a December evening…', 'Hildesheim, ein Dezemberabend…')
+                  : t('Yangon, golden hour…', 'Yangon, goldene Stunde…')}
           </p>
           {status === 'loading' && (
             <>
@@ -210,7 +227,9 @@ export default function WorldView() {
                   ? t('Wind, grass, a pond and a quiet sunset', 'Wind, Gras, ein Teich und ein stiller Sonnenuntergang')
                   : loadingFor === 'room'
                     ? t('Teak floors, late sun and a painting on the wall', 'Teakboden, späte Sonne und ein Bild an der Wand')
-                    : t('Shophouses, tea stalls and the Shwedagon at the end of the street', 'Ladenhäuser, Teestuben und die Shwedagon am Ende der Straße')}
+                    : loadingFor === 'hildesheim'
+                      ? t('Snow, half-timbered guild houses and the Christmas market on the Marktplatz', 'Schnee, Fachwerk-Gildehäuser und der Weihnachtsmarkt auf dem Marktplatz')
+                      : t('Shophouses, tea stalls and the Shwedagon at the end of the street', 'Ladenhäuser, Teestuben und die Shwedagon am Ende der Straße')}
               </p>
             </>
           )}
@@ -227,7 +246,9 @@ export default function WorldView() {
               ? t('Yangon, golden hour', 'Yangon, goldene Stunde')
               : place === 'room'
                 ? t('My room', 'Mein Zimmer')
-                : t('The meadow behind the painting', 'Die Wiese hinter dem Bild')}
+                : place === 'hildesheim'
+                  ? t('Hildesheim, the Christmas market', 'Hildesheim, der Weihnachtsmarkt')
+                  : t('The meadow behind the painting', 'Die Wiese hinter dem Bild')}
           </p>
           {ready && (
             <p className="slate mt-2 max-w-[38ch] text-white/75 drop-shadow">
@@ -237,9 +258,11 @@ export default function WorldView() {
                   : t('My room is somewhere on this street. Look for a teak door with a lantern.', 'Mein Zimmer ist irgendwo in dieser Straße. Such nach einer Teaktür mit Laterne.')
                 : place === 'room'
                   ? poi === 'desk'
-                    ? t('Click the top paper to read my résumé. The laptop opens onto Hildesheim, coming next.', 'Klick auf das obere Blatt für meinen Lebenslauf. Der Laptop zeigt Hildesheim, das als Nächstes kommt.')
+                    ? t('Click the top paper to read my résumé, or the laptop to go to Hildesheim, where I study now.', 'Klick auf das obere Blatt für meinen Lebenslauf oder auf den Laptop, um nach Hildesheim zu gehen, wo ich jetzt studiere.')
                     : t('Walk to the painting, the desk or the door.', 'Geh zum Bild, zum Schreibtisch oder zur Tür.')
-                  : null}
+                  : place === 'hildesheim'
+                    ? t('The Marktplatz, where I live and study now. The town hall is on the east side, the butchers’ guild hall faces it.', 'Der Marktplatz, wo ich jetzt lebe und studiere. Das Rathaus steht auf der Ostseite, ihm gegenüber das Knochenhauer-Amtshaus.')
+                    : null}
             </p>
           )}
         </div>
@@ -290,11 +313,16 @@ export default function WorldView() {
           >
             {t('Hold to walk', 'Halten zum Gehen')}
           </button>
-          {place === 'meadow' && (
+          {place === 'room' && poi === 'desk' && (
+            <button type="button" disabled={!ready} onClick={() => run('laptop')} className={`${pill} disabled:opacity-50`}>
+              {actionLabel.laptop}
+            </button>
+          )}
+          {(place === 'meadow' || place === 'hildesheim') && (
             <button
               type="button"
               disabled={!ready}
-              onClick={() => go('room', 'painting')}
+              onClick={() => go('room', place === 'meadow' ? 'painting' : 'laptop')}
               className="slate h-11 rounded-full bg-white px-5 text-black hover:bg-white/85 disabled:opacity-50"
             >
               {t('Back to my room', 'Zurück in mein Zimmer')}

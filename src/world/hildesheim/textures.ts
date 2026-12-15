@@ -10,7 +10,7 @@ import { fbm, rng, smooth } from '../core/noise';
 export function cobbleSnow(size = 512) {
   const n = 10;
   const r = rng(33);
-  const tones = Array.from({ length: n * n * 2 }, () => 0.22 + r() * 0.16);
+  const tones = Array.from({ length: n * n * 2 }, () => 0.3 + r() * 0.16);
   return makePBR(size, (u, v) => {
     const row = Math.floor(v * n);
     const off = (row % 2) * 0.5 + ((row * 7) % 3) * 0.13;
@@ -22,9 +22,9 @@ export function cobbleSnow(size = 512) {
     const stone = smooth(0.02, 0.16, edge);
     const tone = tones[(((row % n) * n + (((col % n) + n) % n)) % tones.length)] * (0.85 + fbm(u, v, 24, 3, 5) * 0.3);
     // drifts of snow, thin where people walk; snow always fills the joints
-    const drift = smooth(0.38, 0.62, fbm(u, v, 3, 4, 71));
+    const drift = smooth(0.5, 0.8, fbm(u, v, 4, 4, 71)) * 0.35;
     const dust = smooth(0.45, 0.75, fbm(u, v, 18, 3, 13)) * 0.5;
-    const snow = Math.max(1 - stone, Math.min(1, drift * 0.95 + dust));
+    const snow = Math.max((1 - stone) * 0.55, Math.min(1, drift + dust));
     const s = 0.88 + fbm(u, v, 40, 2, 3) * 0.1;
     const l = tone * (1 - snow) + s * snow;
     return { r: l * (snow > 0.5 ? 0.97 : 1.0), g: l * (snow > 0.5 ? 0.99 : 0.98), b: l * (snow > 0.5 ? 1.04 : 0.96), h: stone * 0.5 * (1 - drift) + snow * 0.55, rough: 0.55 * (1 - snow) + 0.88 * snow };
@@ -271,4 +271,23 @@ export function clockFace() {
     g.lineTo(64 + Math.sin(0.75 * Math.PI * 2) * 44, 64 - Math.cos(0.75 * Math.PI * 2) * 44);
     g.stroke();
   });
+}
+
+/** Big soft drifts of snow across the square, sampled in world space (one tile is about 48 m). */
+export function driftMap(size = 256) {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const v = fbm(x / size, y / size, 5, 5, 404);
+      data[i] = data[i + 1] = data[i + 2] = Math.round(v * 255);
+      data[i + 3] = 255;
+    }
+  const t = new THREE.DataTexture(data, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
 }

@@ -83,7 +83,7 @@ export function stall(b: Builder, bulbs: Bulbs, m: THREE.Matrix4, sign: number, 
   // sign board above the opening
   b.put('sign', signPlane(2.3, 0.46, sign, rows), 0, Hw - 0.05, D / 2 + 0.03);
   // star or garland ornament
-  b.put('tree', new THREE.TorusGeometry(0.28, 0.07, 6, 16), -1.25, Hw - 0.35, D / 2 + 0.06, 0, '#2c4a2c');
+  b.put('tree', new THREE.TorusGeometry(0.28, 0.07, 6, 16), -1.25, Hw - 0.35, D / 2 + 0.06, 0, '#ffffff');
   b.put('goldOrn', new THREE.SphereGeometry(0.06, 8, 6), -1.25, Hw - 0.63, D / 2 + 0.1, 0, '#ffffff');
   b.parent = saved;
   // bulbs along the front eave
@@ -115,15 +115,15 @@ export function christmasTree(b: Builder, bulbs: Bulbs, x: number, z: number, H 
   // a fence of planks round the foot
   b.put('timber', new THREE.CylinderGeometry(1.6, 1.6, 0.7, 12, 1, true), x, 0.35, z, 0, '#6e4a2a');
   b.put('snow', new THREE.CylinderGeometry(1.55, 1.55, 0.1, 12), x, 0.66, z, 0, '#ffffff');
-  const tiers = 7;
+  const tiers = 10;
   for (let i = 0; i < tiers; i++) {
     const t = i / tiers;
-    const y = 1.6 + t * (H - 2.6);
-    const rad = (1 - t) * 4.2 + 0.5;
-    const h = (H - 2.6) / tiers + 1.6;
-    b.put('tree', new THREE.ConeGeometry(rad, h, 14), x, y + h / 2, z, r() * 3, '#ffffff');
-    // snow lying on the top of each tier
-    b.put('snow', new THREE.ConeGeometry(rad * 0.55, h * 0.32, 14), x, y + h * 0.66, z, r() * 3, '#ffffff');
+    const y = 1.6 + t * (H - 3);
+    const rad = (1 - t) * 4.3 + 0.45;
+    const h = (H - 3) / tiers + 2.4;
+    b.put('tree', ragged(rad, h, r), x, y + h / 2, z, r() * 3, '#ffffff');
+    // snow lying on the boughs of every other tier
+    if (i % 2 === 0) b.put('snow', ragged(rad * 0.7, h * 0.45, r, 0.6), x, y + h * 0.62, z, r() * 3, '#ffffff');
   }
   b.put('goldOrn', new THREE.OctahedronGeometry(0.55), x, H + 0.4, z, 0, '#ffffff');
   const pal = ['#ffc477', '#ffc477', '#ffc477', '#ff5a4a', '#ffd86a', '#ffffff'].map((c) => new THREE.Color(c));
@@ -139,12 +139,33 @@ export function christmasTree(b: Builder, bulbs: Bulbs, x: number, z: number, H 
   }
 }
 
+/** A cone with uneven, drooping bough tips round its rim. */
+function ragged(rad: number, h: number, r: () => number, amp = 1) {
+  const g = new THREE.ConeGeometry(rad, h, 18, 2);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const py = p.getY(i);
+    if (py > h / 2 - 1e-3) continue;
+    const k = 1 + (r() - 0.5) * 0.28 * amp;
+    p.setX(i, p.getX(i) * k);
+    p.setZ(i, p.getZ(i) * k);
+    if (py < -h / 2 + 1e-3) p.setY(i, py - r() * 0.35 * amp);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** The market fountain: an octagonal basin frozen over, a column carrying a small gilded figure. */
 export function fountain(b: Builder, x: number, z: number) {
   const trim = '#efe3c6';
-  b.put('stone', new THREE.CylinderGeometry(3.4, 3.5, 0.75, 8), x, 0.37, z, Math.PI / 8, '#ffffff');
-  b.put('ice', new THREE.CylinderGeometry(3.05, 3.05, 0.04, 8), x, 0.72, z, Math.PI / 8, '#ffffff');
-  b.put('snow', new THREE.TorusGeometry(3.25, 0.16, 4, 8), x, 0.78, z, Math.PI / 8, '#ffffff', Math.PI / 2);
+  // an octagonal stone rim, the basin inside frozen over
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const side = 2 * 3.3 * Math.tan(Math.PI / 8) + 0.02;
+    b.put('stone', mbox(side, 0.8, 0.4), x + Math.sin(a) * 3.3, 0.4, z + Math.cos(a) * 3.3, a, '#ffffff');
+    b.put('snow', mbox(side - 0.02, 0.1, 0.42), x + Math.sin(a) * 3.3, 0.83, z + Math.cos(a) * 3.3, a, '#ffffff');
+  }
+  b.put('ice', new THREE.CylinderGeometry(3.15, 3.15, 0.5, 8), x, 0.3, z, Math.PI / 8, '#ffffff');
   b.put('stone', new THREE.CylinderGeometry(0.8, 1.0, 0.9, 8), x, 1.1, z, 0, trim);
   b.put('stone', new THREE.CylinderGeometry(0.3, 0.34, 3.6, 12), x, 3.3, z, 0, '#ffffff');
   b.put('stone', new THREE.CylinderGeometry(0.62, 0.42, 0.45, 8), x, 5.3, z, 0, trim);
@@ -154,11 +175,6 @@ export function fountain(b: Builder, x: number, z: number) {
   b.put('gold', new THREE.SphereGeometry(0.17, 10, 8), x, 6.88, z, 0, '#ffffff');
   b.put('gold', mbox(0.42, 0.6, 0.06), x + 0.2, 6.2, z + 0.25, 0.4, '#ffffff');
   b.put('gold', mbox(0.05, 1.3, 0.05), x - 0.3, 6.4, z + 0.1, 0, '#ffffff', 0, 0.15);
-  // little water spouts, frozen
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2;
-    b.put('ice', new THREE.ConeGeometry(0.08, 0.6, 6), x + Math.cos(a) * 0.95, 1.2, z + Math.sin(a) * 0.95, 0, '#ffffff', Math.PI);
-  }
 }
 
 /** An old street lantern: iron post, glass head glowing warm, a little snow on its hat. */
@@ -196,7 +212,7 @@ export function bulbMesh(bulbs: Bulbs) {
   bulbs.pos.forEach((p, i) => {
     m.makeTranslation(p.x, p.y, p.z);
     mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, c.copy(bulbs.col[i]).multiplyScalar(5));
+    mesh.setColorAt(i, c.copy(bulbs.col[i]).multiplyScalar(3.5));
   });
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

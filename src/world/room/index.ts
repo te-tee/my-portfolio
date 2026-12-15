@@ -93,8 +93,8 @@ function rectPath(x: number, y: number, w: number, h: number) {
 export type RoomOptions = {
   /** Photo of the street from the window (from the engine's capture), linear HDR. */
   view?: THREE.Texture | null;
-  /** Arriving from the meadow: start in front of the painting instead of at the door. */
-  from?: 'door' | 'painting';
+  /** Arriving from the meadow (in front of the painting) or back from Hildesheim (at the desk), instead of at the door. */
+  from?: 'door' | 'painting' | 'laptop';
 };
 
 export function roomPlace(opts: RoomOptions = {}): Place {
@@ -290,6 +290,8 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.195), new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: laptopScreen(), emissiveIntensity: 1.4, roughness: 0.2 }));
   screen.position.set(0, 0.118, 0.0);
   lid.add(lidBack, screen);
+  // click the laptop to go to Hildesheim
+  lid.userData.pick = 'laptop';
   lidBack.castShadow = true;
   root.add(lid);
   // the résumé: two sheets, page two half under page one; click the top one to read it
@@ -493,7 +495,8 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   };
 
   // arriving through the door, a step inside it, so the way back out is offered only once you turn to it
-  const start: [number, number] = opts.from === 'painting' ? [PAINTING.x, -hz + 1.1] : [-hx + 1.3, DOOR.z];
+  const start: [number, number] = opts.from === 'painting' ? [PAINTING.x, -hz + 1.1] : opts.from === 'laptop' ? [dx - 0.1, chz + 0.55] : [-hx + 1.3, DOOR.z];
+  const face = opts.from === 'painting' ? Math.PI : opts.from === 'laptop' ? 0 : -Math.PI / 2;
   return {
     id: 'room',
     root,
@@ -515,8 +518,8 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     bloom: { strength: 0.2, radius: 0.45, threshold: 0.9 },
     grade: { contrast: 1.08, saturation: 1.1, shadows: [0.01, -0.005, -0.015], highlights: [0.03, 0.012, -0.02], vignette: 0.45, grain: 0.035 },
     eye: 1.6,
-    diorama: { start, distance: 8.6, pitch: 50, yaw: 0, tilt: 0.35, face: opts.from === 'painting' ? Math.PI : -Math.PI / 2 },
-    pickables: [papers],
+    diorama: { start, distance: 8.6, pitch: 50, yaw: 0, tilt: 0.35, face },
+    pickables: [papers, lid],
     ground,
     pois: [
       { id: 'door', x: -hx + 0.45, z: DOOR.z, r: 0.75 },
