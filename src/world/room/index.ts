@@ -189,14 +189,14 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   const makeWall = (L: number, holes: THREE.Path[], pos: THREE.Vector3, ry: number, dress?: (wb: Builder) => void) => {
     const group = new THREE.Group();
     const wb = new Builder().material('cap', capMat).material('wall', wallMat).material('wood', woodMat).material('metal', metalMat).material('glass', glassMat);
-    wb.put('wall', wallSlab(L, h + 0.1, t, holes), 0, 0, 0, 0, '#ffffff');
+    wb.put('wall', wallSlab(L, h, t, holes), 0, 0, 0, 0, '#ffffff');
     // teak skirting and a picture rail
     wb.put('wood', mbox(L, 0.16, 0.03), L / 2, 0.08, 0.015, 0, '#4b2a14');
     wb.put('wood', mbox(L, 0.05, 0.04), L / 2, 2.62, 0.02, 0, '#4b2a14');
     // a dark cap on the cut top, seen only from above when the ceiling is lifted away
-    wb.put('cap', mbox(L, 0.02, t), L / 2, h + 0.11, -t / 2, 0, '#ffffff');
+    wb.put('cap', mbox(L, 0.02, t + 0.02), L / 2, h + 0.011, -t / 2, 0, '#ffffff');
     // and on its ends, which face the sun once the wall beside them is lifted away
-    for (const x of [-0.011, L + 0.011]) wb.put('cap', mbox(0.02, h + 0.32, t + 0.02), x, (h + 0.1 - 0.2) / 2, -t / 2, 0, '#ffffff');
+    for (const x of [-0.011, L + 0.011]) wb.put('cap', mbox(0.02, h + 0.22, t + 0.02), x, (h - 0.2) / 2, -t / 2, 0, '#ffffff');
     dress?.(wb);
     wb.build(group, { castShadow: (k) => k !== 'glass' && k !== 'cap' });
     group.position.copy(pos);
@@ -501,7 +501,7 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     ground,
     pois: [
       { id: 'door', x: -hx + 0.45, z: DOOR.z, r: 0.75 },
-      { id: 'painting', x: PAINTING.x, z: -hz + 0.75, r: 0.9 },
+      { id: 'painting', x: PAINTING.x, z: -hz + 0.75, r: 1.1 },
       { id: 'desk', x: dx - 0.1, z: chz + 0.25, r: 0.85 },
     ],
     cutaway: (cam) => {
