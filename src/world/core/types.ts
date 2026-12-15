@@ -47,6 +47,12 @@ export type Place = {
     /** Which way the visitor faces on arrival (radians, 0 = towards -z); defaults to `yaw`. */
     face?: number;
   };
+  /**
+   * The minimap: the ground rectangle [x0, z0, x1, z1] photographed from above, how many metres
+   * around the visitor it shows, and the colour beyond the rectangle. Objects with `userData.noMap`
+   * (people, traffic) are left out of the photo.
+   */
+  map?: { bounds: [number, number, number, number]; radius?: number; base?: string; ppm?: number; top?: number; exposure?: number };
   /** Things the visitor can click on (each with `userData.pick` set to an id). */
   pickables?: THREE.Object3D[];
   /** Spots that offer an action (enter a door, step into a painting) when the visitor stands close. */

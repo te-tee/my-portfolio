@@ -495,8 +495,10 @@ export function meadowPlace(opts: { reflect?: boolean } = {}): Place {
   const root = new THREE.Group();
   root.name = 'meadow';
   const time = { value: 0 };
-  root.add(skyDome(SUN));
-  root.add(clouds(SUN));
+  // the minimap's photo from above leaves out the sky, clouds, light shafts, motes and birds
+  const air = [skyDome(SUN), clouds(SUN)];
+  for (const o of air) o.userData.noMap = true;
+  root.add(...air);
   root.add(mountains());
   root.add(terrain(time));
   root.add(river(time));
@@ -505,11 +507,13 @@ export function meadowPlace(opts: { reflect?: boolean } = {}): Place {
   root.add(pond(time, opts.reflect ?? true));
   root.add(grass(opts.reflect === false ? 90000 : 150000, time));
   root.add(flowers(2600));
-  root.add(motes(time));
-  root.add(lightShafts(time));
+  const glow = [motes(time), lightShafts(time)];
+  for (const o of glow) o.userData.noMap = true;
+  root.add(...glow);
   // only the walker uses standard materials here; this gives them sky light from above
   root.add(new THREE.HemisphereLight('#cfe2ff', '#4d6b3c', 2.2));
   const flock = birds(time);
+  flock.userData.noMap = true;
   root.add(flock);
   const eyeY = heightAt(0, 6) + 1.05;
   return {
@@ -531,6 +535,7 @@ export function meadowPlace(opts: { reflect?: boolean } = {}): Place {
     eye: 1.05,
     ground: (x, z) => (Math.hypot(x, z - 6) < 30 && riverDist(x, z) > riverWidth(z) && pondE(x, z) > 1.05 ? heightAt(x, z) : null),
     diorama: { start: [0.5, 1], distance: 13, pitch: 38, yaw: 0 },
+    map: { bounds: [-40, -34, 40, 46], radius: 24, base: '#4f6b3c', ppm: 8 },
     update: (t) => {
       time.value = t;
       flock.userData.update?.();

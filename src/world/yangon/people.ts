@@ -314,12 +314,40 @@ export function pavementWalkers(r: () => number, opts: { hr: number; curb: numbe
   return out;
 }
 
-/** Move walkers along their lanes. The tea shops fill the pavement, so walkers pass them in the gutter, as people do. */
-export function stepWalkers(list: Person[], dt: number, opts: { hr: number; curb: number; crossZ0: number; crossZ1: number; teaSpots: [number, number][] }) {
+/**
+ * Move walkers along their lanes. The tea shops fill the pavement, so walkers pass them in the gutter,
+ * as people do. They also step round the visitor (and wait a moment when there is no room), so nobody
+ * walks through you at eye level.
+ */
+export function stepWalkers(
+  list: Person[],
+  dt: number,
+  opts: { hr: number; curb: number; crossZ0: number; crossZ1: number; teaSpots: [number, number][]; front?: number },
+  visitor?: { x: number; z: number },
+) {
+  const outer = (opts.front ?? opts.hr + 3.6) - 0.45;
   for (const p of list) {
     const l = p.lane;
     if (!l) continue;
-    p.z += l.dir * p.speed * dt;
+    // is the visitor in the way, on this pavement, just ahead?
+    let dodge: number | null = null;
+    let wait = false;
+    if (visitor && dt > 0) {
+      const ahead = (visitor.z - p.z) * l.dir;
+      if (ahead > -0.8 && ahead < 3 && Math.abs(visitor.x - p.x) < 1.3) {
+        const lo = opts.hr + 0.35;
+        const vx = visitor.x * l.side;
+        const left = vx - 1.05;
+        const right = vx + 1.05;
+        // pass on whichever side has room, the nearer one first
+        const fits = (x: number) => x >= lo && x <= outer;
+        const near = Math.abs(left - p.x * l.side) < Math.abs(right - p.x * l.side) ? [left, right] : [right, left];
+        const pick = near.find(fits);
+        if (pick !== undefined) dodge = pick * l.side;
+        else wait = ahead > 0.6;
+      }
+    }
+    if (!wait) p.z += l.dir * p.speed * dt;
     if (p.z < l.z1) l.dir = 1;
     if (p.z > l.z0) l.dir = -1;
     let lx = l.x;
@@ -330,8 +358,8 @@ export function stepWalkers(list: Person[], dt: number, opts: { hr: number; curb
         road = true;
       }
     }
-    const want = l.side * lx;
-    p.x += (want - p.x) * (1 - Math.exp(-dt * 3));
+    const want = dodge ?? l.side * lx;
+    p.x += (want - p.x) * (1 - Math.exp(-dt * (dodge !== null ? 5 : 3)));
     if (Math.abs(p.x - want) > 3 || dt === 0) p.x = want;
     const onCross = p.z < opts.crossZ0 && p.z > opts.crossZ1;
     const gy = onCross || road ? 0 : opts.curb;

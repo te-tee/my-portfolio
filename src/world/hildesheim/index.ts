@@ -283,7 +283,10 @@ export function buildHildesheim() {
 
   b.build(root, { castShadow: (k) => !['winLit', 'winDark', 'frieze', 'sign', 'stallLit', 'hall', 'clock', 'lamp', 'goldOrn', 'snow'].includes(k) });
   root.add(bulbMesh(bulbs));
-  root.add(skyDome());
+  // the minimap's photo from above leaves out the sky and the falling snow
+  const dome = skyDome();
+  dome.userData.noMap = true;
+  root.add(dome);
 
   // --- lights: the warm glow of the market against the cold evening
   root.add(new THREE.HemisphereLight('#4a5f8f', '#2a2a30', 0.55));
@@ -303,6 +306,7 @@ export function buildHildesheim() {
   }
 
   const snow = snowfall(9000);
+  snow.points.userData.noMap = true;
   root.add(snow.points);
 
   const shots = [
@@ -337,6 +341,7 @@ export function hildesheimPlace(): Place {
     bloom: { strength: 0.55, radius: 0.5, threshold: 0.8 },
     grade: { contrast: 1.08, saturation: 1.05, shadows: [0.0, 0.01, 0.04], highlights: [0.03, 0.01, -0.02], vignette: 0.45, grain: 0.03 },
     eye: 1.65,
+    map: { bounds: [SQ.x0 - 10, NORTH_ST.z, SQ.x1 + 10, SOUTH_ST.z], radius: 30, base: '#1c2436', ppm: 7, exposure: 1.4 },
     diorama: {
       // by the fountain, looking north across the market
       start: [0, 9.5],

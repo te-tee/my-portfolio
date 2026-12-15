@@ -7,15 +7,16 @@
  * portfolio itself has loaded.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as THREE from 'three';
 import { useLang } from '@/lib/i18n';
-import type { Engine, ViewMode } from '@/world/core/engine';
+import type { Engine, MapShot, ViewMode } from '@/world/core/engine';
 import type { YangonHome } from '@/world/yangon';
 import { onWorldSound, setWorldSound, worldSoundOn } from '@/world/core/audio';
 import { stopMusic } from '@/lib/sound';
 import ResumePaper from './ResumePaper';
 import InfoCard from './InfoCard';
+import MiniMap, { type MapMark } from './MiniMap';
 
 type PlaceId = 'yangon' | 'room' | 'meadow' | 'hildesheim';
 type From = 'start' | 'home' | 'door' | 'painting' | 'laptop';
@@ -50,7 +51,10 @@ export default function WorldView() {
   const [place, setPlace] = useState<PlaceId>('yangon');
   const [status, setStatus] = useState<Status>('loading');
   const [loadingFor, setLoadingFor] = useState<PlaceId>('yangon');
-  const [mode, setMode] = useState<ViewMode>('diorama');
+  // eye level first: you arrive standing in the street; the view from above is one tap away
+  const [mode, setMode] = useState<ViewMode>('street');
+  const [mapShot, setMapShot] = useState<MapShot | null>(null);
+  const [door, setDoor] = useState<YangonHome | null>(null);
   const smallRef = useRef(false);
   const [poi, setPoi] = useState<string | null>(null);
   const [found, setFound] = useState(false);
@@ -86,10 +90,15 @@ export default function WorldView() {
       engine.onPick = (id) => pickRef.current(id);
       const first = await buildPlace('yangon', small, 'start', null);
       homeRef.current = 'home' in first ? (first.home as YangonHome) : null;
+      setDoor(homeRef.current);
       engine.setPlace(first);
       await engine.warm();
       if (cancelled) return engine.dispose();
+      setMapShot(engine.captureMap());
       engine.start();
+      // lift the loading screen only once the first, slow frames are behind us
+      await engine.settled();
+      if (cancelled) return;
       setStatus('ready');
     })().catch(() => !cancelled && setStatus('error'));
     return () => {
@@ -126,12 +135,17 @@ export default function WorldView() {
         // nothing is drawn while the next place builds: the old one is hidden behind the loading screen anyway
         engine.stop();
         const next = await buildPlace(id, smallRef.current, from, viewRef.current);
-        if ('home' in next) homeRef.current = next.home as YangonHome;
+        if ('home' in next) {
+          homeRef.current = next.home as YangonHome;
+          setDoor(homeRef.current);
+        }
         engine.setPlace(next);
         await engine.warm();
+        setMapShot(engine.captureMap());
         engine.start();
         setPlace(id);
         if (id === 'room') setFound(true);
+        await engine.settled();
         setStatus('ready');
       } catch {
         engine.start();
@@ -194,6 +208,9 @@ export default function WorldView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [action, status, run, paper]);
 
+  // once found, Phyo's door glows on the map
+  const marks = useMemo<MapMark[]>(() => (place === 'yangon' && found && door ? [{ x: door.doorX, z: door.doorZ, color: '#ffb35c' }] : []), [place, found, door]);
+
   const walk = (on: boolean) => engineRef.current?.setWalkForward(on);
   const switchMode = (m: ViewMode) => {
     engineRef.current?.setMode(m);
@@ -212,7 +229,7 @@ export default function WorldView() {
       `}</style>
       <div
         aria-live="polite"
-        className={`absolute inset-0 z-10 grid place-items-center transition-opacity duration-700 ${ready ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+        className={`absolute inset-0 z-10 grid place-items-center transition-opacity duration-1000 ease-out will-change-[opacity] ${ready ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
         style={{
           background:
             loadingFor === 'meadow'
@@ -238,9 +255,9 @@ export default function WorldView() {
           {status === 'loading' && (
             <>
               <div className="mt-6 h-[3px] w-56 overflow-hidden rounded-full bg-white/20">
-                <div className="h-full w-2/5 rounded-full bg-white/90" style={{ animation: 'world-bar 1.4s ease-in-out infinite' }} />
+                <div className="h-full w-2/5 rounded-full bg-white/90" style={{ animation: 'world-bar 1.4s ease-in-out infinite', willChange: 'transform' }} />
               </div>
-              <p className="slate mt-5 text-white/60" style={{ animation: 'world-breathe 2.4s ease-in-out infinite' }}>
+              <p className="slate mt-5 text-white/60" style={{ animation: 'world-breathe 2.4s ease-in-out infinite', willChange: 'opacity' }}>
                 {loadingFor === 'meadow'
                   ? t('Wind, grass, a pond and a quiet sunset', 'Wind, Gras, ein Teich und ein stiller Sonnenuntergang')
                   : loadingFor === 'room'
@@ -291,8 +308,9 @@ export default function WorldView() {
 
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 transition-opacity duration-300 md:p-7 ${paper ? 'invisible opacity-0' : ''}`}>
         <div className="pointer-events-auto flex flex-col items-start gap-3">
+          <MiniMap shot={ready ? mapShot : null} engine={engineRef} marks={marks} hidden={paper} />
           <div role="group" aria-label={t('Camera', 'Kamera')} className="flex rounded-full border border-white/40 bg-black/30 p-1 backdrop-blur">
-            {(['diorama', 'street'] as const).map((m) => (
+            {(['street', 'diorama'] as const).map((m) => (
               <button
                 key={m}
                 type="button"

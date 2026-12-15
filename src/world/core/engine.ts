@@ -20,6 +20,9 @@ import { makeWalker, type Walker } from './walker';
 export type Quality = 'high' | 'low';
 export type ViewMode = 'diorama' | 'street';
 
+/** The minimap's picture of a place: a 2D canvas of the ground rectangle [x0, z0, x1, z1] seen from above. */
+export type MapShot = { image: HTMLCanvasElement; bounds: [number, number, number, number]; radius: number; base: string };
+
 const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap', 'aoMap'] as const;
 
 /** Free the GPU memory of everything under a node: geometry, materials and their textures. */
@@ -141,7 +144,7 @@ export class Engine {
   private drag: { x: number; y: number } | null = null;
   walking = false;
   // diorama camera state: a visible walker, a fixed downward camera that only translates to follow
-  mode: ViewMode = 'diorama';
+  mode: ViewMode = 'street';
   private walker: Walker = makeWalker();
   private vel = new THREE.Vector3();
   private camYaw = 0;
@@ -716,6 +719,8 @@ export class Engine {
       this.resize();
     }
     this.renderOnce(dt);
+    this.frames++;
+    this.lastRaw = raw;
     this.adapt(raw, now);
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -735,6 +740,133 @@ export class Engine {
     this.slowWindows = 0;
     this.lastScale = now;
     this.pendingRatio = Math.max(0.75, Math.round((this.ratio - 0.25) * 100) / 100);
+  }
+
+  private frames = 0;
+  private lastRaw = 1;
+
+  /**
+   * Resolves once a new place's first frames are drawn. Those are the slow ones (the shadow map, the
+   * first ambient-occlusion pass, late shader variants), so the loading screen lifts only after them,
+   * over a picture that is already moving smoothly.
+   */
+  settled(frames = 6, maxMs = 1800) {
+    const t0 = performance.now();
+    const target = this.frames + frames;
+    return new Promise<void>((done) => {
+      const tick = () => {
+        const waited = performance.now() - t0;
+        if (!this.running || waited > maxMs || (this.frames >= target && this.lastRaw < 1 / 30)) done();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  /** Where the visitor stands, which way they face and which way the view looks (radians, 0 = towards -z). */
+  pose() {
+    const dio = this.mode === 'diorama' && !!this.place?.diorama;
+    const at = dio ? this.walker.position : this.camera.position;
+    const o = this.poseOut;
+    o.x = at.x;
+    o.z = at.z;
+    o.facing = dio ? this.walker.rotation.y : this.yaw;
+    o.view = dio ? this.camYaw : this.yaw;
+    return o;
+  }
+  private poseOut = { x: 0, z: 0, facing: 0, view: 0 };
+
+  /**
+   * A picture of the place straight from above, for the minimap: rendered once per place, toned the
+   * way the place is, read back into a small 2D canvas. Moving things (people, traffic) are left out.
+   */
+  captureMap(): MapShot | null {
+    const m = this.place?.map;
+    if (!m) return null;
+    const [x0, z0, x1, z1] = m.bounds;
+    const wm = x1 - x0;
+    const hm = z1 - z0;
+    let ppm = m.ppm ?? 6;
+    // at most about a megapixel, whatever the size of the place
+    if (wm * hm * ppm * ppm > 1.1e6) ppm = Math.sqrt(1.1e6 / (wm * hm));
+    const W = Math.max(1, Math.round(wm * ppm));
+    const H = Math.max(1, Math.round(hm * ppm));
+    const top = m.top ?? 160;
+    const cam = new THREE.OrthographicCamera(-wm / 2, wm / 2, hm / 2, -hm / 2, 1, top + 60);
+    cam.position.set((x0 + x1) / 2, top, (z0 + z1) / 2);
+    // screen up is -z, screen right is +x: the top row of the picture is z0
+    cam.up.set(0, 0, -1);
+    cam.lookAt((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    cam.updateMatrixWorld();
+
+    const hidden: THREE.Object3D[] = [];
+    this.place!.root.traverse((o) => {
+      if (o.userData.noMap && o.visible) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    const fog = this.scene.fog;
+    const bg = this.scene.background;
+    const hadSky = this.sky.parent === this.scene;
+    const hadWalker = this.walker.parent === this.scene;
+    this.scene.fog = null;
+    this.scene.remove(this.sky, this.walker);
+    this.scene.background = new THREE.Color(m.base ?? '#222');
+    this.place!.cutaway?.(null);
+
+    const hdr = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+    const ldr = new THREE.WebGLRenderTarget(W, H);
+    const quad = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: { tex: { value: hdr.texture }, exposure: { value: this.renderer.toneMappingExposure * (m.exposure ?? 1) }, aces: { value: this.renderer.toneMapping === THREE.NoToneMapping ? 0 : 1 } },
+        vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+        // filmic curve, then sRGB, and the rows flipped so the picture reads top-down in a 2D canvas
+        fragmentShader: /* glsl */ `
+          uniform sampler2D tex; uniform float exposure; uniform float aces; varying vec2 vUv;
+          vec3 filmic(vec3 x) { x *= 0.6; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+          void main() {
+            vec3 c = texture2D(tex, vec2(vUv.x, 1.0 - vUv.y)).rgb * exposure;
+            c = aces > 0.5 ? filmic(c) : clamp(c, 0.0, 1.0);
+            c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+            gl_FragColor = vec4(c, 1.0);
+          }`,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    const quadScene = new THREE.Scene();
+    quadScene.add(quad);
+    const prev = this.renderer.getRenderTarget();
+    const prevTone = this.renderer.toneMapping;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.renderer.setRenderTarget(hdr);
+    this.renderer.render(this.scene, cam);
+    this.renderer.setRenderTarget(ldr);
+    this.renderer.render(quadScene, cam);
+    const px = new Uint8Array(W * H * 4);
+    this.renderer.readRenderTargetPixels(ldr, 0, 0, W, H, px);
+    this.renderer.setRenderTarget(prev);
+    this.renderer.toneMapping = prevTone;
+
+    hdr.dispose();
+    ldr.dispose();
+    quad.geometry.dispose();
+    (quad.material as THREE.Material).dispose();
+    for (const o of hidden) o.visible = true;
+    this.scene.fog = fog;
+    this.scene.background = bg;
+    if (hadSky) this.scene.add(this.sky);
+    if (hadWalker) this.scene.add(this.walker);
+    // the next frame redraws the shadow map from the sun again
+    this.shadowFrames = Math.max(this.shadowFrames, 1);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), W, H), 0, 0);
+    return { image: canvas, bounds: m.bounds, radius: m.radius ?? 32, base: m.base ?? '#222' };
   }
 
   stop() {

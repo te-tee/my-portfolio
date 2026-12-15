@@ -22,11 +22,17 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
   const goods = makeGoods({ front, curb: curbH, shopfronts, teaSpots, teaTables, avoid: [...treeSpots, { x: home.doorX, z: home.doorZ, r: 3.5 }] });
   root.add(goods.root);
   const crowd = makeCrowd(140);
+  // people and traffic move, so the minimap's photo from above leaves them out
+  crowd.group.userData.noMap = true;
   root.add(crowd.group);
-  const walkOpts = { hr: halfRoad, curb: curbH, crossZ0, crossZ1, teaSpots };
+  const walkOpts = { hr: halfRoad, curb: curbH, crossZ0, crossZ1, teaSpots, front };
   const walkers = pavementWalkers(r, walkOpts);
+  // where the visitor arrives
+  const [sx, sz] = opts.from === 'home' ? [home.doorX + 1.6, home.doorZ] : [-6.4, 22];
   // settle everyone where they should stand before the first frame
   stepWalkers(walkers, 0, walkOpts);
+  // nobody stands where the visitor arrives: move them a few steps down the street
+  for (const p of walkers) if (Math.abs(p.x - sx) < 3 && Math.abs(p.z - sz) < 4) p.z = sz - 5 - r() * 5;
   // two or three at each tea table, on the stools, facing the table
   const seated: Person[] = [];
   for (const tt of teaTables) {
@@ -43,6 +49,7 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
   }
   const sounds = yangonSounds({ voices: teaSpots.map(([x, z]) => new THREE.Vector3(x, 1.1, z - 2.5)) });
   const traffic = makeTraffic({ hr: halfRoad, end, crossZ0, crossZ1, onHorn: (at, kind) => sounds.horn(at, kind) });
+  traffic.group.userData.noMap = true;
   root.add(traffic.group);
   crowd.people.push(...walkers, ...seated, ...goods.vendors, ...traffic.riders);
   return {
@@ -65,7 +72,7 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
     grade: { contrast: 1.1, saturation: 1.12, shadows: [-0.01, 0.0, 0.03], highlights: [0.035, 0.012, -0.025], vignette: 0.4, grain: 0.03 },
     eye: 1.65,
     diorama: {
-      start: opts.from === 'home' ? [home.doorX + 1.6, home.doorZ] : [-6.4, 22],
+      start: [sx, sz],
       distance: 17,
       pitch: 40,
       yaw: 0,
@@ -79,13 +86,15 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
         cam.z = Math.min(cam.z, 40);
       },
     },
+    // the street from above: the long road, a little of the cross street, and the pagoda at the end
+    map: { bounds: [-30, end - 12, 30, 64], radius: 34, base: '#3a2d26', ppm: 6, exposure: 2.4 },
     // the quest: Phyo's teak door, a short walk down the left pavement
     pois: [{ id: 'home', x: home.doorX + 1.1, z: home.doorZ, r: 1.6 }],
     pickables: [...crowd.pickables, ...goods.pickables, ...traffic.pickables, pagoda],
     update: (t, dt, camera, visitor) => {
       // big frame gaps (a hidden tab) shouldn't send everyone flying
       const step = Math.min(dt, 0.1);
-      stepWalkers(walkers, step, walkOpts);
+      stepWalkers(walkers, step, walkOpts, visitor);
       traffic.step(step, visitor, walkers);
       goods.update(t);
       crowd.draw(t);
