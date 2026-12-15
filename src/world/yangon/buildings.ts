@@ -10,6 +10,11 @@ import { signPlane, type SignRect } from './signs';
 
 export const PLASTER_COLORS = ['#e6c27a', '#d98a68', '#9fc4a2', '#8db0c6', '#eadcbc', '#d6a19b', '#c99a4b', '#b9a8c8', '#d7d1c4', '#e0b38c', '#a9c3b9'];
 const SHUTTER_COLORS = ['#3f6b4e', '#2f6c70', '#3b5b88', '#6a4a32', '#8b3a2e', '#4e5d3a', '#2d4d5c'];
+/**
+ * Openings start at the pavement's height, never at y=0: the road plane runs under the whole block
+ * at y=0, and a threshold lying on it flickers. The shop floor is flush with the pavement.
+ */
+const SILL = 0.18;
 const FABRIC = ['#b3261e', '#1f5fa8', '#e2a400', '#2e7d32', '#c2185b', '#ef6c00', '#455a64'];
 
 export type BuildingSpec = {
@@ -138,7 +143,7 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   const shopX0 = 0.55;
   const shopX1 = W - 0.55;
   const shopH = 3.35;
-  shape.holes.push(windowPath(shopX0, 0, shopX1 - shopX0, shopH, false));
+  shape.holes.push(windowPath(shopX0, SILL, shopX1 - shopX0, shopH - SILL, false));
   const windows: { x: number; y: number; floor: number }[] = [];
   for (let f = 0; f < s.floors; f++) {
     for (let i = 0; i < bays; i++) {
@@ -186,9 +191,9 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   const shopLit = r() < 0.3;
   b.put(shopLit ? 'interiorLit' : 'interior', mbox(shopX1 - shopX0 + 0.2, shopH + 0.2, shopD - 0.08), W / 2, shopH / 2 - 0.05, -T + 0.01 - (shopD - 0.08) / 2, 0, shopLit ? '#ffffff' : '#6b5a48');
   // shop floor, a counter and shelves for silhouettes inside
-  b.put('concrete', mbox(shopX1 - shopX0, 0.05, shopD - 0.1), W / 2, 0.02, -T - (shopD - 0.1) / 2, 0, '#7a6e62');
-  b.put('wood', mbox((shopX1 - shopX0) * 0.5, 1.0, 0.6), W * 0.4, 0.5, -T - 2.2, 0, '#4a3426');
-  b.put('wood', mbox((shopX1 - shopX0) * 0.8, 2.2, 0.35), W / 2, 1.1, -T - shopD + 0.3, 0, '#3a2a1e');
+  b.put('concrete', mbox(shopX1 - shopX0 + 0.1, SILL, shopD - 0.1), W / 2, SILL / 2, -T - (shopD - 0.1) / 2, 0, '#7a6e62');
+  b.put('wood', mbox((shopX1 - shopX0) * 0.5, 1.0, 0.6), W * 0.4, SILL + 0.5, -T - 2.2, 0, '#4a3426');
+  b.put('wood', mbox((shopX1 - shopX0) * 0.8, 2.2, 0.35), W / 2, SILL + 1.1, -T - shopD + 0.3, 0, '#3a2a1e');
 
   // --- floor cornices, main cornice and pilasters
   for (let f = 0; f <= s.floors; f++) {
@@ -334,7 +339,7 @@ function sideFacade(b: Builder, s: BuildingSpec, c: SideCtx) {
   for (let i = 0; i < bays; i++) {
     const cx = off + bayW * (i + 0.5);
     if (i % 2 === 0) {
-      shape.holes.push(windowPath(cx - 0.75, 0, 1.5, 2.8, false));
+      shape.holes.push(windowPath(cx - 0.75, SILL, 1.5, 2.8 - SILL, false));
       doors.push({ x: cx });
     }
     for (let f = 0; f < s.floors; f++) {

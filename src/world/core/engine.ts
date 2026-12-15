@@ -77,9 +77,16 @@ export class Engine {
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
   private sanitize = new ShaderPass(SanitizeShader);
-  // resolution follows the frame rate: it steps down on slow machines and back up when there is room
+  // resolution steps down on machines that can't keep up; it never climbs back, so it can't oscillate
   private maxRatio = 1;
   private ratio = 1;
+  private pendingRatio = 0;
+  private needsResize = false;
+  private onWindowResize = () => {
+    if (this.running) this.needsResize = true;
+    else this.resize();
+  };
+  private slowWindows = 0;
   private frameTimes: number[] = [];
   private lastScale = 0;
   private shadowFrames = 0;
@@ -396,7 +403,7 @@ export class Engine {
     c.addEventListener('pointercancel', up);
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('keyup', this.onKey);
-    window.addEventListener('resize', this.resize);
+    window.addEventListener('resize', this.onWindowResize);
     document.addEventListener('visibilitychange', this.onVisibility);
   }
 
@@ -555,6 +562,7 @@ export class Engine {
     this.running = true;
     this.last = performance.now();
     this.frameTimes.length = 0;
+    this.lastScale = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
 
@@ -564,27 +572,39 @@ export class Engine {
     const raw = (now - this.last) / 1000;
     const dt = Math.min(0.05, raw);
     this.last = now;
+    // resizing clears the canvas, so it happens just before a frame is drawn, never just after one
+    if (this.pendingRatio) {
+      this.ratio = this.pendingRatio;
+      this.pendingRatio = 0;
+      this.renderer.setPixelRatio(this.ratio);
+      this.needsResize = true;
+    }
+    if (this.needsResize) {
+      this.needsResize = false;
+      this.lastScale = now;
+      this.frameTimes.length = 0;
+      this.resize();
+    }
     this.renderOnce(dt);
     this.adapt(raw, now);
     this.raf = requestAnimationFrame(this.loop);
   };
 
-  /** Lower the render resolution when frames run slow, raise it again when they are quick. */
+  /** Lower the render resolution, a step at a time, when frames keep running slow. */
   private adapt(raw: number, now: number) {
     if (raw <= 0 || raw > 0.25) return; // tab switches and hitches say nothing about speed
+    if (now - this.lastScale < 4000) return; // let a new place or size settle first
     this.frameTimes.push(raw);
-    if (this.frameTimes.length < 45 || now - this.lastScale < 1500) return;
+    if (this.frameTimes.length < 90) return;
     const sorted = [...this.frameTimes].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     this.frameTimes.length = 0;
-    let next = this.ratio;
-    if (median > 1 / 42) next = Math.max(0.7, this.ratio - 0.15);
-    else if (median < 1 / 56 && this.ratio < this.maxRatio) next = Math.min(this.maxRatio, this.ratio + 0.1);
-    if (Math.abs(next - this.ratio) < 0.01) return;
-    this.ratio = next;
+    // under about 38 fps twice in a row: one step down, never below 0.75 of a CSS pixel
+    this.slowWindows = median > 1 / 38 ? this.slowWindows + 1 : 0;
+    if (this.slowWindows < 2 || this.ratio <= 0.75) return;
+    this.slowWindows = 0;
     this.lastScale = now;
-    this.renderer.setPixelRatio(next);
-    this.resize();
+    this.pendingRatio = Math.max(0.75, Math.round((this.ratio - 0.25) * 100) / 100);
   }
 
   stop() {
@@ -596,7 +616,7 @@ export class Engine {
     this.stop();
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKey);
-    window.removeEventListener('resize', this.resize);
+    window.removeEventListener('resize', this.onWindowResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.place?.dispose?.();
     this.scene.add(this.walker);
