@@ -115,7 +115,10 @@ export default function ResumePaper({ open, onClose, pdf }: { open: boolean; onC
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  useEffect(() => scrollRef.current?.scrollTo({ top: 0 }), [top]);
+  useEffect(() => {
+    // braces matter: newer browsers return a promise from scrollTo, and an effect may only return a cleanup
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [top]);
 
   const under = 1 - top;
   const sheet = 'absolute inset-0 overflow-hidden rounded-[3px] shadow-[0_30px_60px_-20px_rgba(20,10,0,0.6),0_2px_6px_rgba(20,10,0,0.25)]';

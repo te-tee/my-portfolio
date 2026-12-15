@@ -163,7 +163,9 @@ export default function WorldView() {
   }, [run]);
 
   // while the résumé is up, the keys are its own
-  useEffect(() => engineRef.current?.setInputBlocked(paper), [paper]);
+  useEffect(() => {
+    engineRef.current?.setInputBlocked(paper);
+  }, [paper]);
   const closePaper = useCallback(() => setPaper(false), []);
 
   // Enter does the action at hand
