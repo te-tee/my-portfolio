@@ -80,7 +80,7 @@ export default function TitleSequence() {
           <h1
             ref={title}
             id="title"
-            className="display pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-[4vw] text-center text-[clamp(4.5rem,24vw,9rem)] md:text-[clamp(3.6rem,12.4vw,14rem)] transition-colors duration-1000 data-[gl='1']:text-transparent data-[formed='1']:text-paper/[0.06]"
+            className="display pointer-events-none absolute inset-x-0 top-[41%] -translate-y-1/2 px-[4vw] text-center text-[clamp(3.2rem,min(24vw,12svh),9rem)] md:top-1/2 md:text-[clamp(3.6rem,12.4vw,14rem)] transition-colors duration-1000 data-[gl='1']:text-transparent data-[formed='1']:text-paper/[0.06]"
           >
             <span className="sr-only">{profile.name}</span>
             {/* one line on wide screens, stacked on narrow ones; it is one name either way */}
@@ -126,22 +126,22 @@ export default function TitleSequence() {
 
           <div className="grid items-end gap-6 md:grid-cols-[1fr_auto]">
             <div className="pointer-events-auto max-w-xl">
-              <p className="text-[clamp(1.05rem,1.4vw,1.3rem)] leading-snug text-paper">
+              <p className="text-[clamp(1rem,1.4vw,1.3rem)] leading-snug text-paper">
                 {t(
                   'Machine learning and security systems that explain their decisions. Every claim here links to its evidence.',
                   'Machine-Learning- und Sicherheitssysteme, die ihre Entscheidungen erklären. Jede Aussage hier verlinkt ihren Beleg.',
                 )}
               </p>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <a href="#work" className="btn slate inline-flex h-11 items-center gap-3 rounded-full bg-paper px-5 !text-[11.5px] font-medium text-ink hover:bg-accent">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5 md:gap-3">
+                <a href="#work" className="btn slate inline-flex h-11 items-center gap-2 rounded-full bg-paper px-5 !text-[11.5px] font-medium text-ink hover:bg-accent max-md:h-10 max-md:px-4 max-md:!text-[10.5px]">
                   {t('View projects', 'Projekte ansehen')} ↓
                 </a>
-                <button type="button" onClick={openRecruiter} className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 !text-[11.5px] text-paper hover:border-paper">
+                <button type="button" onClick={openRecruiter} className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 !text-[11.5px] text-paper hover:border-paper max-md:h-10 max-md:px-4 max-md:!text-[10.5px]">
                   {t('30-second overview', '30-Sekunden-Überblick')}
                 </button>
               </div>
             </div>
-            <div className="slate flex items-center gap-2.5 text-faint md:text-right">
+            <div className="slate flex items-center gap-2.5 text-faint max-md:!text-[11px] md:text-right">
               <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-proof text-proof" aria-hidden />
               <span className="text-paper/90">{p.availability}</span>
             </div>

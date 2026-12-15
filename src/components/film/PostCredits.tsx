@@ -12,6 +12,7 @@ import { smoothScrollTo } from '@/lib/scroll';
 import { asset } from '@/lib/utils';
 import { Heading } from './Reveal';
 import ContactCard from './ContactCard';
+import { WORLD } from '@/lib/shutter';
 
 export default function PostCredits() {
   const { t } = useLang();
@@ -65,7 +66,7 @@ export default function PostCredits() {
                 {t('30-second overview', '30-Sekunden-Überblick')}
               </button>
               <Link href="/world/" className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 text-paper hover:border-paper">
-                {t('Walk my world', 'Durch meine Welt gehen')} <span aria-hidden>→</span>
+                {t(WORLD.en, WORLD.de)} <span aria-hidden>→</span>
               </Link>
             </div>
           </div>

@@ -76,6 +76,7 @@ export default function WorldView() {
     (async () => {
       if (!hasWebGL2()) {
         setStatus('unsupported');
+        window.dispatchEvent(new Event('world:ready'));
         return;
       }
       const [{ Engine }, { loadMyanmarFont }] = await Promise.all([import('@/world/core/engine'), import('@/world/yangon/signs')]);
@@ -100,7 +101,12 @@ export default function WorldView() {
       await engine.settled();
       if (cancelled) return;
       setStatus('ready');
-    })().catch(() => !cancelled && setStatus('error'));
+      // the site's shutter (lib/shutter.ts) stays shut until this, then opens on the world
+      window.dispatchEvent(new Event('world:ready'));
+    })().catch(() => {
+      window.dispatchEvent(new Event('world:ready'));
+      if (!cancelled) setStatus('error');
+    });
     return () => {
       cancelled = true;
       setWorldSound(false);

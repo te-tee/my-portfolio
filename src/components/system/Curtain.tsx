@@ -1,28 +1,34 @@
 'use client';
 
 /**
- * Page cuts: letterbox bars close over the page, the route changes behind them, and they open on
- * the new page. Triggered by <CutLink>; instant under reduced motion.
+ * Page cuts: the shutter (lib/shutter.ts) closes over the page with the name of where you are, rolls
+ * over to the name of where you are going, the route changes behind the bars, and they open on the new
+ * page. Going into the 3D world, the bars stay shut until the world has been built. Triggered by
+ * <CutLink> and by any internal link (see below); instant under reduced motion.
  */
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { atMost, labelFor, shutter, WORLD } from '@/lib/shutter';
 
 let pending: string | null = null;
+let arrived: (() => void) | null = null;
 
 export function cutTo(router: ReturnType<typeof useRouter>, href: string) {
-  const root = document.documentElement;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    router.push(href);
-    return;
-  }
+  const url = new URL(href, location.href);
+  const toWorld = /\/world\/?$/.test(url.pathname);
+  const de = document.documentElement.lang === 'de';
   pending = href;
-  root.classList.add('cut');
-  window.setTimeout(() => {
-    router.push(href);
-    // safety: never leave the bars closed
-    window.setTimeout(() => root.classList.remove('cut'), 1400);
-  }, 620);
+  const here = new Promise<void>((r) => (arrived = r));
+  // the world tells the page when its first place is built (components/world/WorldView.tsx)
+  const built = toWorld ? new Promise<void>((r) => window.addEventListener('world:ready', () => r(), { once: true })) : null;
+  void shutter({
+    from: labelFor(location.pathname),
+    to: labelFor(url.pathname),
+    meta: toWorld ? (de ? WORLD.de : WORLD.en) : 'Phyo Wai Lin · Portfolio',
+    mid: () => router.push(href),
+    until: atMost(built ? Promise.all([here, built]).then(() => {}) : here, toWorld ? 20000 : 4000),
+  });
 }
 
 export function CutLink({ href, children, ...rest }: { href: string; children: React.ReactNode } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
@@ -79,8 +85,10 @@ export default function Curtain() {
     const top = target ? target.getBoundingClientRect().top + window.scrollY : 0;
     window.__lenis?.scrollTo(top, { immediate: true, force: true });
     window.scrollTo(0, top);
-    const id = window.setTimeout(() => document.documentElement.classList.remove('cut'), 120);
-    return () => window.clearTimeout(id);
+    // one more frame so the new page has painted before the bars open
+    const done = arrived;
+    arrived = null;
+    window.setTimeout(() => done?.(), 120);
   }, [path]);
   return (
     <>

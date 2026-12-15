@@ -170,6 +170,10 @@ html.lenis body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grain 0.9s steps(6) infinite;
 }
+/* phones: a fixed layer twice the screen, animated, costs memory and battery for little */
+@media (pointer: coarse), (max-width: 899px) {
+  .grain { display: none; }
+}
 @keyframes grain {
   0% { transform: translate(0, 0); }
   20% { transform: translate(-6%, 4%); }
@@ -208,6 +212,11 @@ html.lenis body {
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+/* Theme flood (lib/theme.ts): the new theme starts fully clipped, so no frame of it can show before
+   the flood animation takes over (Safari painted one, which read as a flicker). */
+html.vt-theme::view-transition-new(root) {
+  clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0));
 }
 /* Transition overlays (lib/transitions.ts): drawn live above the snapshots, no default fade. */
 ::view-transition-group(vt-overlay),
@@ -349,22 +358,43 @@ html.leader-out .leader-veil {
   transition: opacity 0.55s var(--ease-in-out-cubic);
   pointer-events: none;
 }
+/* The sweep is a soft wedge turning on the compositor (transform only), so it keeps time even while the
+   page is still busy loading behind the veil. An animated @property angle repaints on the main thread
+   and stuttered exactly then. */
 .leader-sweep {
-  background: conic-gradient(from 0deg, rgb(var(--cold) / 0.2) 0deg, rgb(var(--cold) / 0.2) var(--a, 0deg), transparent var(--a, 0deg));
-  animation: sweep 0.6s linear 3;
+  overflow: hidden;
+  contain: strict;
 }
-@property --a {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
+.leader-sweep::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, rgb(var(--cold) / 0.08) 300deg, rgb(var(--cold) / 0.32) 359.5deg, rgb(var(--cold) / 0) 360deg);
+  will-change: transform;
+  animation: sweep 0.6s linear 3 both;
+}
+.leader-sweep::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 50%;
+  margin-left: -0.5px;
+  background: rgb(var(--cold) / 0.55);
+  transform-origin: 50% 100%;
+  will-change: transform;
+  animation: sweep 0.6s linear 3 both;
 }
 @keyframes sweep {
-  from { --a: 0deg; }
-  to { --a: 360deg; }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 .leader-n {
   grid-area: 1 / 1;
   opacity: 0;
+  will-change: opacity;
   animation: leader-n 0.6s linear forwards;
 }
 .leader-n3 { animation-delay: 0s; }
@@ -385,6 +415,7 @@ html.leader-out .leader-veil {
   background: var(--curtain);
   z-index: 85;
   transform: scaleY(0);
+  will-change: transform;
   transition: transform 0.6s var(--ease-in-out-cubic);
 }
 .curtain-top { top: 0; transform-origin: top; }
@@ -450,6 +481,7 @@ html.cut .curtain-bar { transform: scaleY(1); }
 
 /* ---------- Language switch: shutter + rolling word ---------- */
 .lang-swap {
+  will-change: opacity;
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -466,17 +498,46 @@ html.cut .curtain-bar { transform: scaleY(1); }
 .lang-swap-line { display: block; overflow: hidden; padding-bottom: 0.1em; }
 .lang-swap-word {
   display: block;
+  will-change: transform;
+  white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 800;
   font-stretch: 125%;
   letter-spacing: -0.04em;
   line-height: 0.9;
-  font-size: clamp(3rem, 11vw, 11rem);
+  font-size: clamp(2.6rem, 11vw, 11rem);
   color: var(--paper);
   transition: transform 0.5s var(--ease-out-expo);
 }
 .lang-swap-word.out { transform: translateY(-110%); transition: transform 0.28s var(--ease-in-out-cubic); }
 .lang-swap-word.from-below { transform: translateY(110%); transition: none; }
+/* the slow loading line under the word, only while the next place is still being built */
+.lang-swap-load {
+  position: relative;
+  display: block;
+  width: 9rem;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--paper) 14%, transparent);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.lang-swap-load::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  will-change: transform;
+  animation: swap-load 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.lang-swap.wait .lang-swap-load { opacity: 1; transition-delay: 0.9s; }
+@keyframes swap-load {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
 .lang-swap-meta {
   font-family: var(--font-mono);
   font-size: 12px;

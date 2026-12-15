@@ -6,7 +6,7 @@
  * project to see what it took. While nobody is pointing, it walks through the skills by itself.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
 import { season } from '@/content/film';
@@ -39,7 +39,9 @@ export default function Credits() {
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (!auto || !inView || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // only where the graph's edges are drawn (wide screens with a mouse): on a phone the tour just
+    // dimmed chips at random, with nothing to show where they were used
+    if (!auto || !inView || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !window.matchMedia('(min-width: 1024px) and (hover: hover)').matches) return;
     let i = 0;
     const step = () => {
       setSel({ kind: 'skill', id: used[i % used.length].name });
@@ -111,7 +113,7 @@ export default function Credits() {
           </p>
         </div>
 
-        <div ref={root} className="relative mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,30%)] lg:gap-[8vw]" onMouseLeave={() => setSel(null)}>
+        <div ref={root} className="relative mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,30%)] lg:gap-[8vw]" onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}>
           <svg aria-hidden className="pointer-events-none absolute inset-0 hidden h-full w-full overflow-visible lg:block">
             {edges.map((e, i) => (
               <motion.path
@@ -132,10 +134,11 @@ export default function Credits() {
             {skillGroups.map((g, gi) => (
               <motion.div
                 key={g.name}
-                initial={{ y: 30, filter: 'blur(10px)' }}
-                whileInView={{ y: 0, filter: 'blur(0px)' }}
-                viewport={{ once: true, margin: '-10% 0px' }}
-                transition={{ duration: 1, delay: gi * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                // opacity and movement only: a blur filter over dozens of chips was heavy on phones and Safari
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '0px 0px -8% 0px' }}
+                transition={{ duration: 0.8, delay: gi * 0.06, ease: [0.16, 1, 0.3, 1] }}
               >
                 <h3 className="slate text-accent">{g.label}</h3>
                 <ul className="mt-4 flex flex-wrap gap-2">
@@ -174,6 +177,30 @@ export default function Credits() {
                     );
                   })}
                 </ul>
+                {/* phones and tablets: where the picked skill was used, right under it (no graph edges there) */}
+                <AnimatePresence initial={false}>
+                  {sel?.kind === 'skill' && g.skills.some((s) => s.name === sel.id) && (
+                    <motion.div
+                      key={sel.id}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                      className="overflow-hidden lg:hidden"
+                    >
+                      <p className="slate mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-faint">
+                        <span>{t('Used in', 'Genutzt in')}</span>
+                        {ordered
+                          .filter((p) => litProjects.has(p.slug))
+                          .map((p) => (
+                            <CutLink key={p.slug} href={`/work/${p.slug}`} className="inline-flex min-h-9 items-center rounded-full border border-accent px-3 text-paper">
+                              {p.title} <span aria-hidden className="ml-1.5 text-accent">→</span>
+                            </CutLink>
+                          ))}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             ))}
           </div>
@@ -181,7 +208,7 @@ export default function Credits() {
           {/* projects */}
           <div>
             <h3 className="slate text-faint">{t('Projects', 'Projekte')}</h3>
-            <ol className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-1">
+            <ol className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {ordered.map((p, i) => {
                 const lit = litProjects.has(p.slug);
                 return (
@@ -204,7 +231,7 @@ export default function Credits() {
                       <span className={cx('slate tabular-nums', lit ? 'text-accent' : 'text-faint')}>0{i + 1}</span>
                       <span className="min-w-0">
                         <span className="display-md block truncate text-[1.05rem] text-paper">{p.title}</span>
-                        <span className="slate hidden truncate !text-[11px] text-faint sm:block">{p.kicker}</span>
+                        <span className="slate block truncate !text-[11px] text-faint">{p.kicker}</span>
                       </span>
                     </CutLink>
                   </li>
