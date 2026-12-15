@@ -90,44 +90,6 @@ function rectPath(x: number, y: number, w: number, h: number) {
   return p;
 }
 
-/** A shaft of sunlight through one window: the window outline swept along the sun's rays. */
-function lightShaft(zc: number, len: number) {
-  const pts: THREE.Vector3[] = [];
-  const n = 14;
-  const r = WIN.w / 2 - 0.05;
-  const y0 = WIN.sill + 0.05;
-  const yA = WIN.sill + WIN.h - WIN.w / 2;
-  // outline on the window plane (x = hx): up one side, round the arch, down the other
-  pts.push(new THREE.Vector3(ROOM.hx, y0, zc - r));
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI * (1 - i / n);
-    pts.push(new THREE.Vector3(ROOM.hx, yA + Math.sin(a) * r, zc + Math.cos(a) * r));
-  }
-  pts.push(new THREE.Vector3(ROOM.hx, y0, zc + r));
-  const m = pts.length;
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
-  const back = SUN.clone().multiplyScalar(-len);
-  for (let i = 0; i < m; i++) {
-    const p = pts[i];
-    const q = p.clone().add(back);
-    pos.push(p.x, p.y, p.z, q.x, q.y, q.z);
-    const e = i / (m - 1);
-    uv.push(e, 0, e, 1);
-  }
-  for (let i = 0; i < m - 1; i++) {
-    const a = i * 2;
-    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
 export type RoomOptions = {
   /** Photo of the street from the window (from the engine's capture), linear HDR. */
   view?: THREE.Texture | null;
@@ -148,7 +110,7 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   wallMat.normalScale.set(0.35, 0.35);
   const tk = teakBoards();
   for (const tx of [tk.map, tk.normalMap, tk.roughnessMap]) tx.repeat.set(1 / 1.6, 1 / 2.4);
-  const floorMat = new THREE.MeshStandardMaterial({ map: tk.map, normalMap: tk.normalMap, roughnessMap: tk.roughnessMap, envMapIntensity: 1.2 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: tk.map, normalMap: tk.normalMap, roughnessMap: tk.roughnessMap, envMapIntensity: 0.9 });
   const woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
   const fabricMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.85 });
@@ -180,8 +142,12 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   const cb = new Builder().material('wall', wallMat).material('wood', woodMat);
   cb.put('wall', mbox(2 * (hx + t), 0.2, 2 * (hz + t)), 0, h + 0.1, 0, 0, '#ffffff');
   for (let i = -2; i <= 2; i++) cb.put('wood', mbox(0.18, 0.24, 2 * hz), i * 1.45, h - 0.12, 0, 0, '#5a3418');
-  cb.build(ceiling, { castShadow: () => true });
   root.add(ceiling);
+
+  // plaster beads in the corners hide the seams between the walls
+  for (const [x, z] of [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]])
+    cb.put('wall', mbox(0.08, h, 0.08), x - Math.sign(x) * 0.02, h / 2, z - Math.sign(z) * 0.02, 0, '#ffffff');
+  cb.build(ceiling, { castShadow: () => true });
 
   // --- walls: each its own group so the diorama view can cut away the ones facing the camera
   type Wall = { group: THREE.Group; outside: (c: THREE.Vector3) => boolean };
@@ -193,6 +159,8 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     // teak skirting and a picture rail
     wb.put('wood', mbox(L, 0.16, 0.03), L / 2, 0.08, 0.015, 0, '#4b2a14');
     wb.put('wood', mbox(L, 0.05, 0.04), L / 2, 2.62, 0.02, 0, '#4b2a14');
+    // a teak cornice where wall meets ceiling: covers the seam, where sunlight could leak through
+    wb.put('wood', mbox(L, 0.12, 0.07), L / 2, h - 0.06, 0.035, 0, '#4b2a14');
     // a dark cap on the cut top, seen only from above when the ceiling is lifted away
     wb.put('cap', mbox(L, 0.02, t + 0.02), L / 2, h + 0.011, -t / 2, 0, '#ffffff');
     // and on its ends, which face the sun once the wall beside them is lifted away
@@ -243,14 +211,42 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     }
   });
 
-  // the street beyond the windows: a photo on a wide card outside, angled as it was taken
+  // the street beyond the windows: the photo taken from the window, projected back onto a big dome
+  // around the room exactly as it was taken, so every glance out of a window finds the street,
+  // looking down to the pavement included (a flat card left a black gap below its bottom edge)
   const view = opts.view ?? fallbackView();
   const VIEW = viewFrame();
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(VIEW.w, VIEW.h), new THREE.MeshBasicMaterial({ map: view, fog: false }));
-  backdrop.position.copy(VIEW.center);
-  backdrop.lookAt(VIEW.eye);
-  backdrop.name = 'view';
-  windowWall.attach(backdrop);
+  const viewMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uView: { value: view },
+      uProj: { value: VIEW.viewProj },
+      uSrgb: { value: opts.view ? 0 : 1 },
+      uDark: { value: new THREE.Color('#15100c') },
+    },
+    vertexShader: /* glsl */ `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uView; uniform mat4 uProj; uniform float uSrgb; uniform vec3 uDark; varying vec3 vW;
+      void main(){
+        vec4 c = uProj * vec4(vW, 1.0);
+        vec2 uv = c.w > 0.0 ? c.xy / c.w * 0.5 + 0.5 : vec2(0.5, 1.0);
+        // past the photo's edges, carry its edge on (sky above, street below) instead of going black
+        vec3 col = texture2D(uView, clamp(uv, vec2(0.002), vec2(0.998))).rgb;
+        if (uSrgb > 0.5) col = pow(col, vec3(2.2));
+        // only the window side looks out on the street; the stair side stays dim
+        col = mix(uDark, col, smoothstep(${(ROOM.hx - 1).toFixed(2)}, ${(ROOM.hx + 0.5).toFixed(2)}, vW.x));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const surround = new THREE.Mesh(new THREE.SphereGeometry(40, 48, 24), viewMat);
+  surround.position.copy(VIEW.eye);
+  surround.frustumCulled = false;
+  surround.renderOrder = -1;
+  surround.name = 'view';
+  root.add(surround);
   walls.push({ group: windowWall, outside: (c) => c.x > hx - 0.05 });
 
   // --- the painting of the meadow, in a gilt frame, catching the low sun
@@ -296,13 +292,19 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   lid.add(lidBack, screen);
   lidBack.castShadow = true;
   root.add(lid);
-  // résumé page, a little askew
-  const resume = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: resumePage(), roughness: 0.9 }));
-  resume.position.set(dx + 0.25, DESK.h + 0.003, dz + 0.08);
-  resume.rotation.y = 0.18;
-  resume.receiveShadow = true;
-  root.add(resume);
-  b.put('wood', mbox(0.24, 0.008, 0.31), dx + 0.25, DESK.h + 0.001, dz + 0.08, 0.05, '#e9e3d5');
+  // the résumé: two sheets, page two half under page one; click the top one to read it
+  const papers = new THREE.Group();
+  papers.userData.pick = 'resume';
+  const page = (tex: THREE.Texture, x: number, y: number, z: number, ry: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    m.receiveShadow = true;
+    papers.add(m);
+  };
+  page(resumePage(2), dx + 0.31, DESK.h + 0.002, dz + 0.04, -0.12);
+  page(resumePage(1), dx + 0.24, DESK.h + 0.004, dz + 0.1, 0.18);
+  root.add(papers);
   // mug and a brass desk lamp with a glowing shade
   b.put('pot', new THREE.CylinderGeometry(0.04, 0.035, 0.1, 12), dx + 0.6, DESK.h + 0.05, dz - 0.1, 0, '#2f5d7c');
   b.put('metal', new THREE.CylinderGeometry(0.07, 0.08, 0.02, 14), DESK.x0 + 0.15, DESK.h + 0.01, dz - 0.18, 0, '#c9a052');
@@ -407,37 +409,53 @@ export function roomPlace(opts: RoomOptions = {}): Place {
   const fill = new THREE.HemisphereLight('#ffe2c0', '#4a3020', 0.55);
   root.add(fill);
 
-  // sunbeams: swept window outlines, additive, fading along their length and at their edges
+  // sunbeams as light in the air, not as sheets: a box filling the room, marched through per pixel,
+  // adding a little warm haze wherever a point in the air can see the sun through a window
+  const yA = WIN.sill + WIN.h - WIN.w / 2;
   const shaftMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color('#ffc788') }, uTime: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; varying vec3 vPos; varying vec3 vN; void main(){ vUv = uv; vPos = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    side: THREE.BackSide,
+    fog: false,
+    uniforms: { uColor: { value: new THREE.Color('#ffc07a') }, uTime: { value: 0 }, uSun: { value: SUN.clone() } },
+    vertexShader: /* glsl */ `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uTime; varying vec2 vUv; varying vec3 vPos; varying vec3 vN;
+      uniform vec3 uColor; uniform float uTime; uniform vec3 uSun; varying vec3 vW;
+      const float HX = ${hx.toFixed(3)}; const float H = ${h.toFixed(3)};
+      const float Y0 = ${(WIN.sill + 0.05).toFixed(3)}; const float YA = ${yA.toFixed(3)}; const float R = ${(WIN.w / 2 - 0.05).toFixed(3)};
+      float win(vec2 q, float zc){
+        float dz = q.x - zc;
+        float d = q.y < YA ? max(abs(dz) - R, Y0 - q.y) : length(vec2(dz, q.y - YA)) - R;
+        return 1.0 - smoothstep(-0.08, 0.06, d);
+      }
+      float lit(vec3 p){
+        if (p.y < 0.0 || p.y > H) return 0.0;
+        float t = (HX - p.x) / uSun.x;
+        if (t < 0.0) return 0.0;
+        vec3 q = p + uSun * t;
+        float w = ${WINDOWS.map((zc) => `win(q.zy, ${zc.toFixed(3)})`).join(' + ')};
+        // the beam thins as it crosses the room, and moves a little with drifting dust
+        return w * exp(-t * 0.35) * (0.8 + 0.2 * sin(p.y * 6.0 + p.z * 4.0 + uTime * 0.25));
+      }
       void main(){
-        float along = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.25, 0.9, vUv.y));
-        float edge = smoothstep(0.0, 0.2, vUv.x) * smoothstep(0.0, 0.2, 1.0 - vUv.x);
-        // a sheet seen edge-on is the beam's outline: fade it, so the beam has no hard border
-        vec3 v = normalize(cameraPosition - vPos);
-        float faceOn = abs(dot(normalize(vN), v));
-        float flicker = 0.85 + 0.15 * sin(vPos.y * 7.0 + vPos.z * 5.0 + uTime * 0.3);
-        float a = along * edge * faceOn * faceOn * flicker * 0.035;
-        // stay above the floor: no beam below it
-        a *= smoothstep(-0.02, 0.06, vPos.y);
+        vec3 ro = cameraPosition;
+        vec3 rd = vW - ro;
+        float L = length(rd);
+        rd /= L;
+        const int N = 28;
+        float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        float sum = 0.0;
+        for (int i = 0; i < N; i++) sum += lit(ro + rd * (L * (float(i) + j) / float(N)));
+        float a = sum / float(N) * min(L, 7.0) * 0.045;
         gl_FragColor = vec4(uColor * a, 1.0);
       }
     `,
   });
-  const shafts = new THREE.Group();
-  for (const zc of WINDOWS) {
-    const m = new THREE.Mesh(lightShaft(zc, 7.5), shaftMat);
-    m.frustumCulled = false;
-    m.renderOrder = 2;
-    shafts.add(m);
-  }
+  const shafts = new THREE.Mesh(new THREE.BoxGeometry(hx * 2 - 0.04, h - 0.02, hz * 2 - 0.04), shaftMat);
+  shafts.position.y = h / 2;
+  shafts.renderOrder = 2;
+  shafts.frustumCulled = false;
   root.add(shafts);
 
   // dust drifting in the light
@@ -494,10 +512,11 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     probe: new THREE.Vector3(0, 1.5, 0),
     envIntensity: 1.1,
     ao: { radius: 0.35, intensity: 1 },
-    bloom: { strength: 0.32, radius: 0.5, threshold: 0.8 },
+    bloom: { strength: 0.2, radius: 0.45, threshold: 0.9 },
     grade: { contrast: 1.08, saturation: 1.1, shadows: [0.01, -0.005, -0.015], highlights: [0.03, 0.012, -0.02], vignette: 0.45, grain: 0.035 },
     eye: 1.6,
-    diorama: { start, distance: 8.6, pitch: 50, yaw: 0, tilt: 0.35 },
+    diorama: { start, distance: 8.6, pitch: 50, yaw: 0, tilt: 0.35, face: opts.from === 'painting' ? Math.PI : -Math.PI / 2 },
+    pickables: [papers],
     ground,
     pois: [
       { id: 'door', x: -hx + 0.45, z: DOOR.z, r: 0.75 },
@@ -506,10 +525,10 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     ],
     cutaway: (cam) => {
       ceiling.visible = !cam || cam.position.y < h - 0.02;
-      // the beams read as haze at eye level; from above they would only look like panes of glass
+      // the haze is drawn from inside the room only
       shafts.visible = !!cam && cam.position.y < h - 0.02;
-      // the street photo only works from inside; from above it would stand there like a billboard
-      backdrop.visible = !cam || cam.position.y < h - 0.02;
+      // the street photo only works from inside the room
+      surround.visible = !!cam && cam.position.y < h - 0.02;
       for (const w of walls) w.group.visible = !cam || !w.outside(cam.position);
     },
     update: (tt, dt) => {
@@ -529,7 +548,7 @@ export function roomPlace(opts: RoomOptions = {}): Place {
     },
     dispose: () => {
       // the window photo belongs to whoever took it
-      if (opts.view) (backdrop.material as THREE.MeshBasicMaterial).map = null;
+      if (opts.view) viewMat.uniforms.uView.value = null;
     },
   };
 }
@@ -581,15 +600,18 @@ function rugTexture() {
 }
 
 /**
- * Where the window photo is taken from and shown: the camera stands just outside the middle of the
- * window wall looking across the street, and the card stands 9 m further on, filling that view.
+ * Where the window photo is taken from: just outside the middle of the window wall, looking across
+ * and down into the street, wide enough that the dome around the room is covered from the windows.
  */
-export const VIEW_SHOT = { fov: 70, aspect: 16 / 9, yaw: -0.42, pitch: -0.1, dist: 9 };
+export const VIEW_SHOT = { fov: 90, aspect: 16 / 9, yaw: -0.25, pitch: -0.38 };
 
 function viewFrame() {
   const eye = new THREE.Vector3(ROOM.hx + 0.3, 1.7, 0.55);
   const dir = new THREE.Vector3(Math.cos(VIEW_SHOT.yaw) * Math.cos(VIEW_SHOT.pitch), Math.sin(VIEW_SHOT.pitch), Math.sin(VIEW_SHOT.yaw) * Math.cos(VIEW_SHOT.pitch));
-  const center = eye.clone().addScaledVector(dir, VIEW_SHOT.dist);
-  const hgt = 2 * VIEW_SHOT.dist * Math.tan(THREE.MathUtils.degToRad(VIEW_SHOT.fov / 2));
-  return { eye, center, w: hgt * VIEW_SHOT.aspect, h: hgt };
+  const cam = new THREE.PerspectiveCamera(VIEW_SHOT.fov, VIEW_SHOT.aspect, 0.25, 6000);
+  cam.position.copy(eye);
+  cam.lookAt(eye.clone().add(dir));
+  cam.updateMatrixWorld(true);
+  const viewProj = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  return { eye, viewProj };
 }

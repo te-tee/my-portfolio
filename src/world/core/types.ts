@@ -44,7 +44,11 @@ export type Place = {
     clamp?: (cam: THREE.Vector3, walker: THREE.Vector3) => void;
     /** Strength of the miniature (tilt-shift) blur, 1 = the street's. */
     tilt?: number;
+    /** Which way the visitor faces on arrival (radians, 0 = towards -z); defaults to `yaw`. */
+    face?: number;
   };
+  /** Things the visitor can click on (each with `userData.pick` set to an id). */
+  pickables?: THREE.Object3D[];
   /** Spots that offer an action (enter a door, step into a painting) when the visitor stands close. */
   pois?: Poi[];
   /** Hide what stands between an outside camera and the interior; called with null to show everything. */

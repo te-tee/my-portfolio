@@ -151,6 +151,10 @@ export class Engine {
   private snapCam = true;
   /** Called when the visitor walks up to (or away from) one of the place's points of interest. */
   onPoi: ((id: string | null) => void) | null = null;
+  /** Called when the visitor clicks something in `place.pickables`. */
+  onPick: ((id: string) => void) | null = null;
+  private ray = new THREE.Raycaster();
+  private downAt: { x: number; y: number } | null = null;
   private poi: string | null = null;
 
   constructor(private canvas: HTMLCanvasElement, opts: { quality?: Quality } = {}) {
@@ -299,9 +303,16 @@ export class Engine {
     if (p.diorama) {
       const [x, z] = p.diorama.start;
       this.walker.position.set(x, p.ground?.(x, z) ?? 0, z);
-      this.walker.rotation.y = p.diorama.yaw ?? 0;
+      this.walker.rotation.y = p.diorama.face ?? p.diorama.yaw ?? 0;
       this.camYaw = this.camYawTarget = p.diorama.yaw ?? 0;
       this.snapCam = true;
+      // at eye level, arrive where the walker would stand, not at the place's opening view
+      if (this.mode === 'street' && p.ground) {
+        this.camera.position.set(x, this.walker.position.y + (p.eye ?? 1.65), z);
+        this.yaw = this.walker.rotation.y;
+        this.pitch = -0.05;
+        this.applyLook();
+      }
     }
     this.applyMode();
     this.poi = null;
@@ -415,23 +426,52 @@ export class Engine {
     this.camera.quaternion.setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
   }
 
+  /** The id of the clickable thing under a screen point, if any is in plain view. */
+  private pickAt(cx: number, cy: number): string | null {
+    const list = this.place?.pickables;
+    if (!list?.length) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const hit = this.ray.intersectObjects(list, true)[0];
+    let o: THREE.Object3D | null = hit?.object ?? null;
+    while (o && !o.userData.pick) o = o.parent;
+    return o && o.visible ? (o.userData.pick as string) : null;
+  }
+
   private bindInput() {
     const c = this.canvas;
     c.addEventListener('pointerdown', (e) => {
       this.drag = { x: e.clientX, y: e.clientY };
+      this.downAt = { x: e.clientX, y: e.clientY };
       c.setPointerCapture(e.pointerId);
     });
     c.addEventListener('pointermove', (e) => {
-      if (!this.drag || this.mode === 'diorama') return;
+      if (!this.drag) {
+        if (e.pointerType === 'mouse') c.style.cursor = this.pickAt(e.clientX, e.clientY) ? 'pointer' : 'grab';
+        return;
+      }
+      if (this.mode === 'diorama') return;
       const k = 0.0032 * (60 / this.camera.fov);
       this.yaw -= (e.clientX - this.drag.x) * k;
       this.pitch = Math.max(-1.2, Math.min(1.2, this.pitch - (e.clientY - this.drag.y) * k));
       this.drag = { x: e.clientX, y: e.clientY };
       this.applyLook();
     });
-    const up = () => (this.drag = null);
-    c.addEventListener('pointerup', up);
-    c.addEventListener('pointercancel', up);
+    c.addEventListener('pointerup', (e) => {
+      this.drag = null;
+      const d = this.downAt;
+      this.downAt = null;
+      // a click, not a look-around drag
+      if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) {
+        const id = this.pickAt(e.clientX, e.clientY);
+        if (id) this.onPick?.(id);
+      }
+    });
+    c.addEventListener('pointercancel', () => {
+      this.drag = null;
+      this.downAt = null;
+    });
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('keyup', this.onKey);
     window.addEventListener('resize', this.onWindowResize);
@@ -441,13 +481,23 @@ export class Engine {
   private onKey = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     const typing = e.target instanceof HTMLElement && /input|textarea|select/i.test(e.target.tagName);
-    if (typing) return;
+    if (typing || (this.inputBlocked && e.type === 'keydown')) return;
     if (e.type === 'keydown' && !e.repeat && this.mode === 'diorama' && (k === 'q' || k === 'e')) this.rotateView(k === 'q' ? 1 : -1);
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
       if (e.type === 'keydown') this.keys.add(k);
       else this.keys.delete(k);
     }
   };
+
+  /** While a page or paper is open over the world, keys belong to it, not to walking. */
+  setInputBlocked(on: boolean) {
+    this.inputBlocked = on;
+    if (on) {
+      this.keys.clear();
+      this.walkForward = false;
+    }
+  }
+  private inputBlocked = false;
 
   /** Touch: hold a button to walk forward. */
   setWalkForward(on: boolean) {

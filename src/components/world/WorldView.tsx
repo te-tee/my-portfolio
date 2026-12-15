@@ -11,6 +11,7 @@ import type * as THREE from 'three';
 import { useLang } from '@/lib/i18n';
 import type { Engine, ViewMode } from '@/world/core/engine';
 import type { YangonHome } from '@/world/yangon';
+import ResumePaper from './ResumePaper';
 
 type PlaceId = 'yangon' | 'room' | 'meadow';
 type From = 'start' | 'home' | 'door' | 'painting';
@@ -48,6 +49,7 @@ export default function WorldView() {
   const smallRef = useRef(false);
   const [poi, setPoi] = useState<string | null>(null);
   const [found, setFound] = useState(false);
+  const [paper, setPaper] = useState(false);
   // where Phyo's door is in the street, and the photo of the street from the room's window
   const homeRef = useRef<YangonHome | null>(null);
   const viewRef = useRef<THREE.Texture | null>(null);
@@ -71,6 +73,7 @@ export default function WorldView() {
       const engine = new Engine(canvas, { quality: small ? 'low' : 'high' });
       engineRef.current = engine;
       engine.onPoi = setPoi;
+      engine.onPick = (id) => id === 'resume' && setPaper(true);
       const first = await buildPlace('yangon', small, 'start', null);
       homeRef.current = 'home' in first ? (first.home as YangonHome) : null;
       engine.setPlace(first);
@@ -141,20 +144,24 @@ export default function WorldView() {
       if (a === 'enter') void go('room', 'door');
       else if (a === 'painting') void go('meadow', 'start');
       else if (a === 'street') void go('yangon', 'home');
-      else window.open(RESUME, '_blank', 'noopener');
+      else setPaper(true);
     },
     [go],
   );
 
+  // while the résumé is up, the keys are its own
+  useEffect(() => engineRef.current?.setInputBlocked(paper), [paper]);
+  const closePaper = useCallback(() => setPaper(false), []);
+
   // Enter does the action at hand
   useEffect(() => {
-    if (!action || status !== 'ready') return;
+    if (!action || status !== 'ready' || paper) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) run(action);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [action, status, run]);
+  }, [action, status, run, paper]);
 
   const walk = (on: boolean) => engineRef.current?.setWalkForward(on);
   const switchMode = (m: ViewMode) => {
@@ -212,7 +219,7 @@ export default function WorldView() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-5 md:p-7">
+      <div className={`pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-5 transition-opacity duration-300 md:p-7 ${paper ? 'opacity-0' : ''}`}>
         <div>
           <p className="slate text-white/60">{t('First look', 'Erster Blick')}</p>
           <p className="display-md mt-1 text-[clamp(1.2rem,2.4vw,2rem)] drop-shadow">
@@ -230,7 +237,7 @@ export default function WorldView() {
                   : t('My room is somewhere on this street. Look for a teak door with a lantern.', 'Mein Zimmer ist irgendwo in dieser Straße. Such nach einer Teaktür mit Laterne.')
                 : place === 'room'
                   ? poi === 'desk'
-                    ? t('The laptop opens onto Hildesheim. That city is coming next.', 'Der Laptop zeigt Hildesheim. Diese Stadt kommt als Nächstes.')
+                    ? t('Click the top paper to read my résumé. The laptop opens onto Hildesheim, coming next.', 'Klick auf das obere Blatt für meinen Lebenslauf. Der Laptop zeigt Hildesheim, das als Nächstes kommt.')
                     : t('Walk to the painting, the desk or the door.', 'Geh zum Bild, zum Schreibtisch oder zur Tür.')
                   : null}
             </p>
@@ -241,7 +248,7 @@ export default function WorldView() {
         </Link>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-7">
+      <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 transition-opacity duration-300 md:p-7 ${paper ? 'invisible opacity-0' : ''}`}>
         <div className="pointer-events-auto flex flex-col items-start gap-3">
           <div role="group" aria-label={t('Camera', 'Kamera')} className="flex rounded-full border border-white/40 bg-black/30 p-1 backdrop-blur">
             {(['diorama', 'street'] as const).map((m) => (
@@ -305,6 +312,8 @@ export default function WorldView() {
           )}
         </div>
       </div>
+
+      <ResumePaper open={paper && place === 'room'} onClose={closePaper} pdf={RESUME} />
     </div>
   );
 }

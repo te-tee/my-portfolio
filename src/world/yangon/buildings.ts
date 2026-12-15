@@ -17,6 +17,9 @@ const SHUTTER_COLORS = ['#3f6b4e', '#2f6c70', '#3b5b88', '#6a4a32', '#8b3a2e', '
 const SILL = 0.18;
 const FABRIC = ['#b3261e', '#1f5fa8', '#e2a400', '#2e7d32', '#c2185b', '#ef6c00', '#455a64'];
 
+/** Width of Phyo's street door. */
+export const HOME_DOOR_W = 1.3;
+
 export type BuildingSpec = {
   w: number;
   d: number;
@@ -145,7 +148,7 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   shape.lineTo(0, 0);
   const shopX0 = 0.55;
   // the home keeps a bay on the right for its own street door
-  const doorW = 1.3;
+  const doorW = HOME_DOOR_W;
   const doorX = W - 0.55 - 0.35 - doorW / 2;
   const shopX1 = s.home ? doorX - doorW / 2 - 0.45 : W - 0.55;
   const shopH = 3.35;
@@ -356,8 +359,8 @@ function homeDoor(b: Builder, cx: number, dw: number, T: number, gap: number) {
     knob.translate(-side * (leafW - 0.09), 0, 0.06);
     b.put('iron', knob, hx, SILL + 1.05, -T + 0.12, ang, '#d6a84b');
   }
-  // brass plate beside the door
-  b.put('iron', mbox(0.32, 0.2, 0.02), cx + dw / 2 + 0.32, 1.55, 0.01, 0, '#d4a64a');
+  // brass plate beside the door, on the strip of wall between door and shop (the number is added in street.ts)
+  b.put('iron', mbox(0.34, 0.22, 0.02), cx - dw / 2 - 0.225, 1.55, 0.01, 0, '#d4a64a');
   // hanging lantern on an iron bracket
   b.put('iron', mbox(0.04, 0.04, 0.5), cx - dw / 2 - 0.32, 2.95, 0.25, 0, '#2a2622');
   b.put('iron', mbox(0.02, 0.18, 0.02), cx - dw / 2 - 0.32, 2.85, 0.48, 0, '#2a2622');

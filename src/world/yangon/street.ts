@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Builder, mbox } from '../core/builder';
 import { rng } from '../core/noise';
 import { asphalt, bark, concrete, corrugated, interior, leafCard, louvre, paving, plaster, type PBRSet } from '../core/textures';
-import { shophouse, PLASTER_COLORS } from './buildings';
+import { shophouse, PLASTER_COLORS, HOME_DOOR_W } from './buildings';
 import { pagoda } from './pagoda';
 import { signAtlas } from './signs';
 
@@ -356,5 +356,35 @@ export function buildYangon() {
     { name: 'balcony', pos: [-6.8, 9.5, 8], look: [2, 3.5, -120], fov: 50 },
   ];
   if (!home) throw new Error('Yangon: no building was chosen as the home');
+  root.add(houseNumber(home as { doorX: number; doorZ: number }));
   return { root, shots, home: home as { doorX: number; doorZ: number; topY: number } };
+}
+
+/** No. 33, engraved on the brass plate beside Phyo's door, in English and Burmese numerals. */
+function houseNumber(home: { doorX: number; doorZ: number }) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 160;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c99a3f';
+  g.fillRect(0, 0, 256, 160);
+  g.strokeStyle = '#7a5418';
+  g.lineWidth = 6;
+  g.strokeRect(10, 10, 236, 140);
+  g.fillStyle = '#3a2610';
+  g.textAlign = 'center';
+  g.font = 'bold 76px Georgia, serif';
+  g.fillText('No. 33', 128, 92);
+  g.font = '700 34px WorldMyanmar, sans-serif';
+  g.fillText('၃၃', 128, 138);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.6 }));
+  // the plate stands just left of the door (seen from the street), on the facade facing +x
+  m.position.set(home.doorX + 0.024, 1.55, home.doorZ + HOME_DOOR_W / 2 + 0.225);
+  m.rotation.y = Math.PI / 2;
+  m.receiveShadow = true;
+  m.name = 'house-number';
+  return m;
 }

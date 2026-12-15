@@ -35,6 +35,8 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
       distance: 17,
       pitch: 40,
       yaw: 0,
+      // out of the door: facing the street
+      face: opts.from === 'home' ? -Math.PI / 2 : undefined,
       // keep the camera above open street, never inside a house
       clamp: (cam, w) => {
         const inCrossStreet = Math.abs(w.x) > edge && w.z < crossZ0 && w.z > crossZ1;

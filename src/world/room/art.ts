@@ -143,34 +143,40 @@ export function meadowPainting() {
 }
 
 /** One page of a résumé seen from a desk's distance: a name, a rule and lines of text. */
-export function resumePage() {
+export function resumePage(n: 1 | 2 = 1) {
   const W = 360;
   const H = 510;
   const { c, g } = canvas(W, H);
-  const r = rng(5);
+  const r = rng(n === 1 ? 5 : 9);
   g.fillStyle = '#f6f2e8';
   g.fillRect(0, 0, W, H);
-  g.fillStyle = '#1e2a3a';
-  g.font = 'bold 30px Georgia, serif';
-  g.fillText('Phyo Wai Lin', 30, 58);
-  g.fillStyle = '#8a5a2b';
-  g.fillRect(30, 72, W - 60, 3);
-  g.fillStyle = '#5a5a5a';
-  g.font = '14px sans-serif';
-  g.fillText('Résumé', 30, 96);
-  let y = 128;
-  for (let s = 0; s < 4; s++) {
+  let y = 60;
+  if (n === 1) {
+    g.fillStyle = '#1e2a3a';
+    g.font = 'bold 30px Georgia, serif';
+    g.fillText('Phyo Wai Lin', 30, 58);
+    g.fillStyle = '#8a5a2b';
+    g.fillRect(30, 72, W - 60, 3);
+    g.fillStyle = '#5a5a5a';
+    g.font = '14px sans-serif';
+    g.fillText('Résumé', 30, 96);
+    y = 128;
+  }
+  for (let s = 0; s < (n === 1 ? 4 : 5); s++) {
     g.fillStyle = '#1e2a3a';
     g.fillRect(30, y, 90 + r() * 40, 9);
     y += 20;
-    const n = 3 + Math.floor(r() * 3);
-    for (let i = 0; i < n; i++) {
+    const k = 3 + Math.floor(r() * 3);
+    for (let i = 0; i < k; i++) {
       g.fillStyle = '#9a968e';
       g.fillRect(30, y, (W - 60) * (0.6 + r() * 0.4), 5);
       y += 14;
     }
     y += 16;
   }
+  g.fillStyle = '#9a968e';
+  g.font = '12px sans-serif';
+  g.fillText(`${n} / 2`, W - 52, H - 20);
   return tex(c);
 }
 
