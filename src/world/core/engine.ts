@@ -67,6 +67,9 @@ const SanitizeShader = {
 };
 
 /** Ambient occlusion at half resolution: a quarter of the cost, and the soft result looks the same. */
+/** The layer of meshes that draw their own normals for ambient occlusion (see HalfGTAOPass). */
+export const AO_OWN = 7;
+
 class HalfGTAOPass extends GTAOPass {
   constructor(scene: THREE.Scene, camera: THREE.Camera, w: number, h: number) {
     super(scene, camera, w, h);
@@ -84,6 +87,39 @@ class HalfGTAOPass extends GTAOPass {
         gl_FragColor = vec4(vec3(mix(1.0, ao, intensity)), 1.0);
       }`;
     this.blendMaterial.needsUpdate = true;
+    // Bodies posed in their own vertex shader (the street's people) would show in their rest pose under
+    // the pass's plain normal material, so they're left out of it and drawn again with their own
+    // posed normal material (`userData.aoMaterial`), on layer AO_OWN, into the same buffers.
+    type Render = (r: THREE.WebGLRenderer, m: THREE.Material, t: THREE.WebGLRenderTarget, c?: number, a?: number) => void;
+    const self = this as unknown as { _renderOverride: Render; normalMaterial: THREE.Material };
+    const base = self._renderOverride.bind(this);
+    const own: THREE.Mesh[] = [];
+    self._renderOverride = (r, m, t, c, a) => {
+      own.length = 0;
+      if (m === self.normalMaterial) {
+        scene.traverseVisible((o) => {
+          if (o.userData.aoMaterial) own.push(o as THREE.Mesh);
+        });
+      }
+      for (const o of own) o.visible = false;
+      base(r, m, t, c, a);
+      for (const o of own) o.visible = true;
+      if (!own.length) return;
+      const mats = own.map((o) => o.material);
+      for (const o of own) o.material = o.userData.aoMaterial;
+      const mask = camera.layers.mask;
+      const bg = scene.background;
+      const auto = r.autoClear;
+      camera.layers.set(AO_OWN);
+      scene.background = null;
+      r.autoClear = false;
+      r.setRenderTarget(t);
+      r.render(scene, camera);
+      r.autoClear = auto;
+      scene.background = bg;
+      camera.layers.mask = mask;
+      own.forEach((o, i) => (o.material = mats[i]));
+    };
   }
 
   setSize(width: number, height: number) {
@@ -666,6 +702,8 @@ export class Engine {
     const hadWalker = this.walker.parent === this.scene;
     this.scene.remove(this.walker);
     this.renderer.shadowMap.needsUpdate = true;
+    cam.updateMatrixWorld();
+    this.place?.prepare?.(cam);
     const prev = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(rt);
     this.renderer.render(this.scene, cam);

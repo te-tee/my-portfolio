@@ -8,6 +8,8 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { folk } from './folk';
+import { makeFolkCrowd } from './folk-crowd';
 
 export type Pose = 'walk' | 'stand' | 'sit' | 'ride';
 
@@ -109,6 +111,9 @@ export function randomPerson(r: () => number, o: Partial<Person> = {}): Person {
 type Part = { mesh: THREE.InstancedMesh; n: number; cap: number };
 
 export function makeCrowd(capacity: number) {
+  // the realistic people, when their pack has loaded; the simple figures below otherwise
+  const F = folk();
+  if (F) return makeFolkCrowd(F, capacity);
   const group = new THREE.Group();
   group.name = 'crowd';
   const std = (o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
@@ -348,6 +353,7 @@ export function stepWalkers(
       }
     }
     if (!wait) p.z += l.dir * p.speed * dt;
+    if (dt > 0) p.pose = wait ? 'stand' : 'walk';
     if (p.z < l.z1) l.dir = 1;
     if (p.z > l.z0) l.dir = -1;
     let lx = l.x;
