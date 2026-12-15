@@ -26,6 +26,8 @@ export type BuildingSpec = {
   plaque?: SignRect;
   /** Give the left (local x=0) or right (x=w) side a full facade too, for corner buildings. */
   side?: 'left' | 'right';
+  /** Phyo's building: a teak street door with a lantern beside a narrower shop, lit rooms upstairs. */
+  home?: boolean;
 };
 
 /** Arched or square window opening as a hole path (counter-clockwise), bottom-left at (x, y). */
@@ -116,6 +118,7 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   const r = rng(s.seed * 7919 + 13);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
   const base = new THREE.Color(pick(PLASTER_COLORS));
+  if (s.home) base.set('#e3b866'); // warm mustard, so the building reads from down the street
   const trim = base.clone().lerp(new THREE.Color('#f4eee2'), 0.55);
   const shutterCol = pick(SHUTTER_COLORS);
   const gH = 4.3;
@@ -141,9 +144,13 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   shape.lineTo(0, H);
   shape.lineTo(0, 0);
   const shopX0 = 0.55;
-  const shopX1 = W - 0.55;
+  // the home keeps a bay on the right for its own street door
+  const doorW = 1.3;
+  const doorX = W - 0.55 - 0.35 - doorW / 2;
+  const shopX1 = s.home ? doorX - doorW / 2 - 0.45 : W - 0.55;
   const shopH = 3.35;
   shape.holes.push(windowPath(shopX0, SILL, shopX1 - shopX0, shopH - SILL, false));
+  if (s.home) shape.holes.push(windowPath(doorX - doorW / 2, SILL, doorW, 3.05 - SILL, true));
   const windows: { x: number; y: number; floor: number }[] = [];
   for (let f = 0; f < s.floors; f++) {
     for (let i = 0; i < bays; i++) {
@@ -183,7 +190,7 @@ export function shophouse(b: Builder, s: BuildingSpec) {
 
   // --- interiors: back-faced boxes so openings show depth (rooms) instead of a flat dark plane
   windows.forEach((w) => {
-    const lit = r() < 0.18;
+    const lit = r() < 0.18 || (!!s.home && w.floor === s.floors - 1);
     // the room's back wall stays a few cm in front of the body behind it, so the two never fight for depth
     const ib = mbox(winW + 0.6, winH + 0.4, gap - 0.04);
     b.put(lit ? 'interiorLit' : 'interior', ib, w.x, w.y + winH / 2, -T + 0.01 - (gap - 0.04) / 2, 0, lit ? '#ffffff' : new THREE.Color('#5a4a3c').multiplyScalar(0.6 + r() * 0.6));
@@ -194,6 +201,8 @@ export function shophouse(b: Builder, s: BuildingSpec) {
   b.put('concrete', mbox(shopX1 - shopX0 + 0.1, SILL, shopD - 0.1), W / 2, SILL / 2, -T - (shopD - 0.1) / 2, 0, '#7a6e62');
   b.put('wood', mbox((shopX1 - shopX0) * 0.5, 1.0, 0.6), W * 0.4, SILL + 0.5, -T - 2.2, 0, '#4a3426');
   b.put('wood', mbox((shopX1 - shopX0) * 0.8, 2.2, 0.35), W / 2, SILL + 1.1, -T - shopD + 0.3, 0, '#3a2a1e');
+
+  if (s.home) homeDoor(b, doorX, doorW, T, gap);
 
   // --- floor cornices, main cornice and pilasters
   for (let f = 0; f <= s.floors; f++) {
@@ -309,9 +318,61 @@ export function shophouse(b: Builder, s: BuildingSpec) {
     const dish = new THREE.SphereGeometry(0.4, 12, 6, 0, Math.PI * 2, 0, 0.9);
     b.put('plastic', dish, W * r(), H + 0.4, -0.5, Math.PI, '#d9d9d9', -0.9);
   }
-  return { H, top, W };
+  return { H, top, W, doorX, gH, fh };
 }
 
+/**
+ * The street door to Phyo's room: a teak double door, one leaf ajar onto a warm stair hall, a brass
+ * name plate, a hanging lantern and two potted plants on the pavement.
+ */
+function homeDoor(b: Builder, cx: number, dw: number, T: number, gap: number) {
+  const teak = '#6e3f1d';
+  const dh = 3.05 - SILL;
+  // stair hall behind the door: lit, so the open leaf shows a glow
+  b.put('interiorLit', mbox(dw + 0.5, dh + 0.3, gap - 0.04), cx, SILL + dh / 2, -T + 0.01 - (gap - 0.04) / 2, 0, '#ffffff');
+  b.put('concrete', mbox(dw + 0.1, SILL, gap - 0.1), cx, SILL / 2, -T - (gap - 0.1) / 2, 0, '#6d5a48');
+  // frame in the reveal
+  b.put('wood', mbox(0.1, dh - dw / 2, T + 0.04), cx - dw / 2 + 0.05, SILL + (dh - dw / 2) / 2, -T / 2, 0, teak);
+  b.put('wood', mbox(0.1, dh - dw / 2, T + 0.04), cx + dw / 2 - 0.05, SILL + (dh - dw / 2) / 2, -T / 2, 0, teak);
+  b.put('wood', mbox(dw, 0.08, 0.08), cx, SILL + dh - dw / 2, -T + 0.1, 0, teak);
+  // fanlight glass above the transom
+  b.put('glass', new THREE.CircleGeometry(dw / 2 - 0.06, 16, 0, Math.PI), cx, SILL + dh - dw / 2 + 0.04, -T + 0.12, 0, '#ffffff');
+  // leaves: panelled teak, hinged at the frame; the right one stands ajar
+  const leafW = dw / 2 - 0.1;
+  const leafH = dh - dw / 2 - 0.02;
+  for (const side of [-1, 1]) {
+    const ang = side > 0 ? -0.75 : 0;
+    const leaf = mbox(leafW, leafH, 0.06);
+    leaf.translate((-side * leafW) / 2, 0, 0);
+    const hx = cx + side * (dw / 2 - 0.1);
+    b.put('wood', leaf, hx, SILL + leafH / 2, -T + 0.12, ang, '#7a4622');
+    // raised panels
+    for (const py of [0.55, 1.55]) {
+      const pnl = mbox(leafW - 0.16, 0.75, 0.03);
+      pnl.translate((-side * leafW) / 2, 0, 0.04);
+      b.put('wood', pnl, hx, SILL + py, -T + 0.12, ang, '#8a5530');
+    }
+    const knob = new THREE.SphereGeometry(0.035, 8, 6);
+    knob.translate(-side * (leafW - 0.09), 0, 0.06);
+    b.put('iron', knob, hx, SILL + 1.05, -T + 0.12, ang, '#d6a84b');
+  }
+  // brass plate beside the door
+  b.put('iron', mbox(0.32, 0.2, 0.02), cx + dw / 2 + 0.32, 1.55, 0.01, 0, '#d4a64a');
+  // hanging lantern on an iron bracket
+  b.put('iron', mbox(0.04, 0.04, 0.5), cx - dw / 2 - 0.32, 2.95, 0.25, 0, '#2a2622');
+  b.put('iron', mbox(0.02, 0.18, 0.02), cx - dw / 2 - 0.32, 2.85, 0.48, 0, '#2a2622');
+  b.put('lantern', mbox(0.2, 0.3, 0.2), cx - dw / 2 - 0.32, 2.6, 0.48, Math.PI / 4, '#ffffff');
+  b.put('iron', new THREE.ConeGeometry(0.17, 0.12, 4), cx - dw / 2 - 0.32, 2.81, 0.48, 0, '#2a2622');
+  // potted plants either side, standing on the pavement
+  for (const side of [-1, 1]) {
+    const px = cx + side * (dw / 2 + 0.38);
+    b.put('plastic', new THREE.CylinderGeometry(0.2, 0.15, 0.38, 12), px, 0.17 + 0.19, 0.32, 0, '#a2502c');
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      b.put('foliage', new THREE.IcosahedronGeometry(0.2, 1), px + Math.cos(a) * 0.12, 0.17 + 0.55 + (k % 2) * 0.18, 0.32 + Math.sin(a) * 0.12, a, new THREE.Color('#4c7a38').multiplyScalar(0.8 + (k % 3) * 0.15));
+    }
+  }
+}
 
 type SideCtx = { W: number; D: number; H: number; gH: number; fh: number; T: number; gap: number; arch: boolean; winW: number; winH: number; base: THREE.Color; trim: THREE.Color; shutterCol: string; r: () => number };
 

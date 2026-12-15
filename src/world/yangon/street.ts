@@ -113,6 +113,8 @@ export function buildYangon() {
 
   // --- building rows
   const front = hr + walk;
+  /** Phyo's building: the quest. Where its street door is, and how high its top floor sits. */
+  let home: { doorX: number; doorZ: number; topY: number } | null = null;
   let shopI = 0;
   let plaqueI = 0;
   const placeRow = (side: -1 | 1, z0: number, z1: number, corner: 'start' | 'end') => {
@@ -128,7 +130,10 @@ export function buildYangon() {
       // which local side faces the cross street (see placement rotations below)
       const sideFace: 'left' | 'right' | undefined = !atCorner ? undefined : corner === 'end' ? (side < 0 ? 'right' : 'left') : side < 0 ? 'left' : 'right';
       first = false;
+      // the home is on the left, a short walk down from the start, just before the tea shop
+      const isHome = !home && side < 0 && corner === 'end' && !atCorner && z < -26 && z - w > -60;
       const spec = {
+        home: isHome,
         w,
         side: sideFace,
         d: atCorner ? 19 : 14 + r() * 5,
@@ -141,7 +146,11 @@ export function buildYangon() {
       if (side < 0) m.compose(new THREE.Vector3(-front, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), new THREE.Vector3(1, 1, 1));
       else m.compose(new THREE.Vector3(front, 0, z - w), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), new THREE.Vector3(1, 1, 1));
       b.parent = m;
-      shophouse(b, spec);
+      const built = shophouse(b, spec);
+      if (isHome) {
+        // left side: local x runs towards -z, local +z faces the street (+x)
+        home = { doorX: -front, doorZ: z - built.doorX, topY: built.gH + (floors - 1) * built.fh };
+      }
       z -= w + 0.02;
     }
     b.parent = new THREE.Matrix4();
@@ -192,6 +201,8 @@ export function buildYangon() {
   const wireMat = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.6 });
   const lampMat = new THREE.MeshStandardMaterial({ color: '#dddddd', emissive: '#ffd9a0', emissiveIntensity: 0.25 });
   b.material('lamp', lampMat);
+  const lanternMat = new THREE.MeshStandardMaterial({ color: '#ffe2b0', emissive: '#ffad55', emissiveIntensity: 6, roughness: 0.4 });
+  b.material('lantern', lanternMat);
   const wires: THREE.BufferGeometry[] = [];
   const sag = (a: THREE.Vector3, c: THREE.Vector3, droop: number) => {
     const pts: THREE.Vector3[] = [];
@@ -298,7 +309,7 @@ export function buildYangon() {
   for (let i = 0; i < 14; i++) tree(-60 + r() * 120, end - 14 - r() * 40, 1.0 + r() * 0.6);
   b.put('concrete', mbox(40, 1.1, 0.5), 0, 0.55, end - 6, 0, '#cfc6b6');
 
-  b.build(root, { castShadow: (k) => !['paint', 'interior', 'interiorLit', 'glass'].includes(k) });
+  b.build(root, { castShadow: (k) => !['paint', 'interior', 'interiorLit', 'glass', 'lantern'].includes(k) });
 
   // --- the far city: hazy blocks, then the hill with Shwedagon
   const far = new Builder().material('plaster', plasterMat).material('glass', glassMat);
@@ -344,5 +355,6 @@ export function buildYangon() {
     { name: 'corner', pos: [3.2, 1.7, -46], look: [-8, 4.6, -73], fov: 55 },
     { name: 'balcony', pos: [-6.8, 9.5, 8], look: [2, 3.5, -120], fov: 50 },
   ];
-  return { root, shots };
+  if (!home) throw new Error('Yangon: no building was chosen as the home');
+  return { root, shots, home: home as { doorX: number; doorZ: number; topY: number } };
 }

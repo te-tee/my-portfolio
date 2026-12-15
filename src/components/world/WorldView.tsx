@@ -1,15 +1,19 @@
 'use client';
 
 /**
- * The 3D world, first look. A lane in Yangon at golden hour, and the hidden meadow you step into
- * through a painting. three.js loads only on this page, after the portfolio itself has loaded.
+ * The 3D world, first look. A street in Yangon at golden hour with my room hidden in it (a quest:
+ * find the teak door), and the meadow you step into through the painting on my wall. three.js loads
+ * only on this page, after the portfolio itself has loaded.
  */
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type * as THREE from 'three';
 import { useLang } from '@/lib/i18n';
 import type { Engine, ViewMode } from '@/world/core/engine';
+import type { YangonHome } from '@/world/yangon';
 
-type PlaceId = 'yangon' | 'meadow';
+type PlaceId = 'yangon' | 'room' | 'meadow';
+type From = 'start' | 'home' | 'door' | 'painting';
 type Status = 'loading' | 'ready' | 'unsupported' | 'error';
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -22,10 +26,13 @@ function hasWebGL2() {
   }
 }
 
-async function buildPlace(id: PlaceId, small: boolean) {
+async function buildPlace(id: PlaceId, small: boolean, from: From, view: THREE.Texture | null) {
   if (id === 'meadow') return (await import('@/world/meadow')).meadowPlace({ reflect: !small });
-  return (await import('@/world/yangon')).yangonPlace();
+  if (id === 'room') return (await import('@/world/room')).roomPlace({ view, from: from === 'painting' ? 'painting' : 'door' });
+  return (await import('@/world/yangon')).yangonPlace({ from: from === 'home' ? 'home' : undefined });
 }
+
+const RESUME = `${BASE}/resume/PhyoWaiLin_CV.pdf`;
 
 /** Two frames, so the loading screen is on screen before the heavy build blocks the main thread. */
 const painted = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -39,6 +46,11 @@ export default function WorldView() {
   const [loadingFor, setLoadingFor] = useState<PlaceId>('yangon');
   const [mode, setMode] = useState<ViewMode>('diorama');
   const smallRef = useRef(false);
+  const [poi, setPoi] = useState<string | null>(null);
+  const [found, setFound] = useState(false);
+  // where Phyo's door is in the street, and the photo of the street from the room's window
+  const homeRef = useRef<YangonHome | null>(null);
+  const viewRef = useRef<THREE.Texture | null>(null);
 
   // start the renderer once
   useEffect(() => {
@@ -58,7 +70,10 @@ export default function WorldView() {
       smallRef.current = small;
       const engine = new Engine(canvas, { quality: small ? 'low' : 'high' });
       engineRef.current = engine;
-      engine.setPlace(await buildPlace('yangon', small));
+      engine.onPoi = setPoi;
+      const first = await buildPlace('yangon', small, 'start', null);
+      homeRef.current = 'home' in first ? (first.home as YangonHome) : null;
+      engine.setPlace(first);
       await engine.warm();
       if (cancelled) return engine.dispose();
       engine.start();
@@ -68,28 +83,78 @@ export default function WorldView() {
       cancelled = true;
       engineRef.current?.dispose();
       engineRef.current = null;
+      void import('@/world/core/engine').then(({ Engine }) => Engine.freeCapture(viewRef.current));
     };
   }, []);
 
-  const go = async (id: PlaceId) => {
-    const engine = engineRef.current;
-    if (!engine || id === place) return;
-    setLoadingFor(id);
-    setStatus('loading');
-    await painted();
-    // nothing is drawn while the next place builds: the old one is hidden behind the loading screen anyway
-    engine.stop();
-    try {
-      engine.setPlace(await buildPlace(id, smallRef.current));
-      await engine.warm();
-      engine.start();
-      setPlace(id);
-      setStatus('ready');
-    } catch {
-      engine.start();
-      setStatus('error');
-    }
+  const go = useCallback(
+    async (id: PlaceId, from: From) => {
+      const engine = engineRef.current;
+      if (!engine || id === place || status !== 'ready') return;
+      setLoadingFor(id);
+      setStatus('loading');
+      await painted();
+      try {
+        // leaving Yangon for the room: photograph the street from the room's window first
+        const home = homeRef.current;
+        if (place === 'yangon' && id === 'room' && home) {
+          const { VIEW_SHOT } = await import('@/world/room');
+          const { Vector3 } = await import('three');
+          const eye = new Vector3(home.doorX + 0.9, home.topY + 1.7, home.doorZ);
+          const dir = new Vector3(Math.cos(VIEW_SHOT.yaw) * Math.cos(VIEW_SHOT.pitch), Math.sin(VIEW_SHOT.pitch), Math.sin(VIEW_SHOT.yaw) * Math.cos(VIEW_SHOT.pitch));
+          const small = smallRef.current;
+          const shot = engine.capture(eye, eye.clone().add(dir), VIEW_SHOT.fov, small ? 1024 : 1600, small ? 576 : 900);
+          const { Engine } = await import('@/world/core/engine');
+          Engine.freeCapture(viewRef.current);
+          viewRef.current = shot;
+        }
+        // nothing is drawn while the next place builds: the old one is hidden behind the loading screen anyway
+        engine.stop();
+        const next = await buildPlace(id, smallRef.current, from, viewRef.current);
+        if ('home' in next) homeRef.current = next.home as YangonHome;
+        engine.setPlace(next);
+        await engine.warm();
+        engine.start();
+        setPlace(id);
+        if (id === 'room') setFound(true);
+        setStatus('ready');
+      } catch {
+        engine.start();
+        setStatus('error');
+      }
+    },
+    [place, status],
+  );
+
+  // what the visitor can do where they stand
+  type Action = 'enter' | 'painting' | 'street' | 'resume';
+  const action: Action | null =
+    place === 'yangon' && poi === 'home' ? 'enter' : place === 'room' && poi === 'painting' ? 'painting' : place === 'room' && poi === 'door' ? 'street' : place === 'room' && poi === 'desk' ? 'resume' : null;
+  const actionLabel: Record<Action, string> = {
+    enter: t('Enter', 'Eintreten'),
+    painting: t('Step into the painting', 'Ins Bild steigen'),
+    street: t('Back to the street', 'Zurück auf die Straße'),
+    resume: t('Read my résumé', 'Meinen Lebenslauf lesen'),
   };
+  const run = useCallback(
+    (a: Action) => {
+      if (a === 'enter') void go('room', 'door');
+      else if (a === 'painting') void go('meadow', 'start');
+      else if (a === 'street') void go('yangon', 'home');
+      else window.open(RESUME, '_blank', 'noopener');
+    },
+    [go],
+  );
+
+  // Enter does the action at hand
+  useEffect(() => {
+    if (!action || status !== 'ready') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) run(action);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [action, status, run]);
 
   const walk = (on: boolean) => engineRef.current?.setWalkForward(on);
   const switchMode = (m: ViewMode) => {
@@ -114,13 +179,19 @@ export default function WorldView() {
           background:
             loadingFor === 'meadow'
               ? 'radial-gradient(120% 90% at 50% 100%, #f3c9a0 0%, #9bb8c9 38%, #29434f 100%)'
-              : 'radial-gradient(120% 90% at 50% 100%, #d98b4a 0%, #6b3f2c 45%, #120c0a 100%)',
+              : loadingFor === 'room'
+                ? 'radial-gradient(120% 90% at 80% 40%, #f2b56e 0%, #7a4622 40%, #1a110b 100%)'
+                : 'radial-gradient(120% 90% at 50% 100%, #d98b4a 0%, #6b3f2c 45%, #120c0a 100%)',
         }}
       >
         <div className="flex max-w-[34ch] flex-col items-center px-6 text-center">
           <p className="slate text-white/70">{status === 'loading' ? t('Building the world', 'Die Welt entsteht') : t('First look', 'Erster Blick')}</p>
           <p className="display-md mt-3 text-[clamp(1.6rem,4vw,2.8rem)] leading-tight drop-shadow">
-            {loadingFor === 'meadow' ? t('Stepping into the painting…', 'Ins Bild hinein…') : t('Yangon, golden hour…', 'Yangon, goldene Stunde…')}
+            {loadingFor === 'meadow'
+              ? t('Stepping into the painting…', 'Ins Bild hinein…')
+              : loadingFor === 'room'
+                ? t('Up the stairs to my room…', 'Die Treppe hinauf in mein Zimmer…')
+                : t('Yangon, golden hour…', 'Yangon, goldene Stunde…')}
           </p>
           {status === 'loading' && (
             <>
@@ -130,7 +201,9 @@ export default function WorldView() {
               <p className="slate mt-5 text-white/60" style={{ animation: 'world-breathe 2.4s ease-in-out infinite' }}>
                 {loadingFor === 'meadow'
                   ? t('Wind, grass, a pond and a quiet sunset', 'Wind, Gras, ein Teich und ein stiller Sonnenuntergang')
-                  : t('Shophouses, tea stalls and the Shwedagon at the end of the street', 'Ladenhäuser, Teestuben und die Shwedagon am Ende der Straße')}
+                  : loadingFor === 'room'
+                    ? t('Teak floors, late sun and a painting on the wall', 'Teakboden, späte Sonne und ein Bild an der Wand')
+                    : t('Shophouses, tea stalls and the Shwedagon at the end of the street', 'Ladenhäuser, Teestuben und die Shwedagon am Ende der Straße')}
               </p>
             </>
           )}
@@ -143,8 +216,25 @@ export default function WorldView() {
         <div>
           <p className="slate text-white/60">{t('First look', 'Erster Blick')}</p>
           <p className="display-md mt-1 text-[clamp(1.2rem,2.4vw,2rem)] drop-shadow">
-            {place === 'yangon' ? t('Yangon, golden hour', 'Yangon, goldene Stunde') : t('The meadow behind the painting', 'Die Wiese hinter dem Bild')}
+            {place === 'yangon'
+              ? t('Yangon, golden hour', 'Yangon, goldene Stunde')
+              : place === 'room'
+                ? t('My room', 'Mein Zimmer')
+                : t('The meadow behind the painting', 'Die Wiese hinter dem Bild')}
           </p>
+          {ready && (
+            <p className="slate mt-2 max-w-[38ch] text-white/75 drop-shadow">
+              {place === 'yangon'
+                ? found
+                  ? t('My door is the teak one with the lantern, on the left.', 'Meine Tür ist die aus Teak mit der Laterne, links.')
+                  : t('My room is somewhere on this street. Look for a teak door with a lantern.', 'Mein Zimmer ist irgendwo in dieser Straße. Such nach einer Teaktür mit Laterne.')
+                : place === 'room'
+                  ? poi === 'desk'
+                    ? t('The laptop opens onto Hildesheim. That city is coming next.', 'Der Laptop zeigt Hildesheim. Diese Stadt kommt als Nächstes.')
+                    : t('Walk to the painting, the desk or the door.', 'Geh zum Bild, zum Schreibtisch oder zur Tür.')
+                  : null}
+            </p>
+          )}
         </div>
         <Link href="/" className="slate pointer-events-auto rounded-full border border-white/40 bg-black/30 px-4 py-2 backdrop-blur hover:border-white">
           ← {t('Portfolio', 'Portfolio')}
@@ -162,7 +252,7 @@ export default function WorldView() {
                 onClick={() => switchMode(m)}
                 className={`slate h-9 rounded-full px-4 transition-colors ${mode === m ? 'bg-white text-black' : 'text-white/80 hover:text-white'}`}
               >
-                {m === 'diorama' ? t('Diorama view', 'Diorama-Ansicht') : t('Street view', 'Straßenansicht')}
+                {m === 'diorama' ? t('Diorama view', 'Diorama-Ansicht') : place === 'room' ? t('Eye level', 'Augenhöhe') : t('Street view', 'Straßenansicht')}
               </button>
             ))}
           </div>
@@ -193,14 +283,26 @@ export default function WorldView() {
           >
             {t('Hold to walk', 'Halten zum Gehen')}
           </button>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => go(place === 'yangon' ? 'meadow' : 'yangon')}
-            className="slate h-11 rounded-full bg-white px-5 text-black hover:bg-white/85 disabled:opacity-50"
-          >
-            {place === 'yangon' ? t('Step into the painting', 'Ins Bild steigen') : t('Back to Yangon', 'Zurück nach Yangon')}
-          </button>
+          {place === 'meadow' && (
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => go('room', 'painting')}
+              className="slate h-11 rounded-full bg-white px-5 text-black hover:bg-white/85 disabled:opacity-50"
+            >
+              {t('Back to my room', 'Zurück in mein Zimmer')}
+            </button>
+          )}
+          {action && (
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => run(action)}
+              className="slate h-11 rounded-full bg-white px-6 text-black shadow-[0_0_30px_rgba(255,190,110,0.55)] hover:bg-white/85 disabled:opacity-50"
+            >
+              {actionLabel[action]}
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -12,11 +12,13 @@ function mat(color: string, roughness = 0.8) {
   return new THREE.MeshStandardMaterial({ color: c, roughness, emissive: c.clone().multiplyScalar(0.05) });
 }
 
-export function makeWalker(): Walker {
+export type WalkerLook = { shirt?: string; legs?: string; pack?: boolean };
+
+export function makeWalker(look: WalkerLook = {}): Walker {
   const g = new THREE.Group() as Walker;
   const skin = mat('#b98a63', 0.6);
-  const shirt = mat('#b9b2a4');
-  const jeans = mat('#2d3f5c');
+  const shirt = mat(look.shirt ?? '#b9b2a4');
+  const jeans = mat(look.legs ?? '#2d3f5c');
   const shoe = mat('#e9e5dc', 0.6);
   const hair = mat('#1a1512', 0.5);
   const bag = mat('#7a4b2a');
@@ -76,7 +78,7 @@ export function makeWalker(): Walker {
 
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.14), bag);
   pack.position.set(0, 1.24, 0.17);
-  body.add(pack);
+  if (look.pack !== false) body.add(pack);
 
   // soft contact shadow, so the walker sits on the ground even where the sun casts none
   const blob = document.createElement('canvas');

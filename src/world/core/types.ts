@@ -2,9 +2,11 @@ import type * as THREE from 'three';
 
 export type Shot = { name: string; pos: [number, number, number]; look: [number, number, number]; fov?: number };
 
+export type Poi = { id: string; x: number; z: number; r: number };
+
 /** Everything the engine needs to show one place. */
 export type Place = {
-  id: 'yangon' | 'meadow';
+  id: 'yangon' | 'meadow' | 'room';
   root: THREE.Object3D;
   shots: Shot[];
   /** Direction towards the sun (normalised). */
@@ -40,7 +42,13 @@ export type Place = {
     /** Camera heading in radians (0 = looking towards -z). */
     yaw?: number;
     clamp?: (cam: THREE.Vector3, walker: THREE.Vector3) => void;
+    /** Strength of the miniature (tilt-shift) blur, 1 = the street's. */
+    tilt?: number;
   };
+  /** Spots that offer an action (enter a door, step into a painting) when the visitor stands close. */
+  pois?: Poi[];
+  /** Hide what stands between an outside camera and the interior; called with null to show everything. */
+  cutaway?: (camera: THREE.PerspectiveCamera | null) => void;
   update?: (t: number, dt: number, camera: THREE.PerspectiveCamera) => void;
   dispose?: () => void;
 };

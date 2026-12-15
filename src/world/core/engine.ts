@@ -31,11 +31,14 @@ function disposeTree(root: THREE.Object3D) {
     for (const mat of mats) {
       if (!mat) continue;
       const rec = mat as unknown as Record<string, unknown>;
-      for (const k of TEX_KEYS) (rec[k] as THREE.Texture | undefined)?.dispose?.();
+      for (const k of TEX_KEYS) {
+        const tex = rec[k] as THREE.Texture | undefined;
+        if (tex && !tex.userData?.keep) tex.dispose();
+      }
       const uniforms = (mat as THREE.ShaderMaterial).uniforms;
       for (const u of Object.values(uniforms ?? {})) {
         const v = u.value as THREE.Texture | null | undefined;
-        if (v && v.isTexture) v.dispose();
+        if (v && v.isTexture && !v.userData?.keep) v.dispose();
       }
       mat.dispose();
     }
@@ -62,6 +65,24 @@ const SanitizeShader = {
 
 /** Ambient occlusion at half resolution: a quarter of the cost, and the soft result looks the same. */
 class HalfGTAOPass extends GTAOPass {
+  constructor(scene: THREE.Scene, camera: THREE.Camera, w: number, h: number) {
+    super(scene, camera, w, h);
+    // never let ambient occlusion black a pixel out: a bad sample (NaN) means no occlusion, and even
+    // geometry right in front of the lens keeps 30% of its light
+    this.blendMaterial.fragmentShader = /* glsl */ `
+      uniform float intensity;
+      uniform sampler2D tDiffuse;
+      varying vec2 vUv;
+      void main() {
+        vec4 texel = texture2D(tDiffuse, vUv);
+        float ao = texel.r;
+        if (isnan(ao) || isinf(ao)) ao = 1.0;
+        ao = clamp(ao, 0.3, 1.0);
+        gl_FragColor = vec4(vec3(mix(1.0, ao, intensity)), 1.0);
+      }`;
+    this.blendMaterial.needsUpdate = true;
+  }
+
   setSize(width: number, height: number) {
     super.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
   }
@@ -128,6 +149,9 @@ export class Engine {
   private move = 0; // 0..1, smoothed, drives the motion vignette
   private baseVignette = 0.4;
   private snapCam = true;
+  /** Called when the visitor walks up to (or away from) one of the place's points of interest. */
+  onPoi: ((id: string | null) => void) | null = null;
+  private poi: string | null = null;
 
   constructor(private canvas: HTMLCanvasElement, opts: { quality?: Quality } = {}) {
     this.quality = opts.quality ?? 'high';
@@ -177,8 +201,9 @@ export class Engine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.grade.uniforms.uAspect.value = w / h;
-    this.tiltH.uniforms.h.value = 2.2 / w;
-    this.tiltV.uniforms.v.value = 2.2 / h;
+    const k = 2.2 * (this.place?.diorama?.tilt ?? 1);
+    this.tiltH.uniforms.h.value = k / w;
+    this.tiltV.uniforms.v.value = k / h;
   };
 
   /** Swap in a place: sky, sun, fog, environment probe and post settings follow it. */
@@ -279,6 +304,8 @@ export class Engine {
       this.snapCam = true;
     }
     this.applyMode();
+    this.poi = null;
+    this.onPoi?.(null);
   }
 
   /** Diorama (third person, fixed angle, no spin, no bob) or street (first person). */
@@ -310,7 +337,11 @@ export class Engine {
 
   private applyMode() {
     const on = this.mode === 'diorama' && !!this.place?.diorama;
-    this.tiltH.enabled = this.tiltV.enabled = on;
+    this.tiltH.enabled = this.tiltV.enabled = on && (this.place?.diorama?.tilt ?? 1) > 0;
+    const k = 2.2 * (this.place?.diorama?.tilt ?? 1);
+    const { w, h } = this.size();
+    this.tiltH.uniforms.h.value = k / w;
+    this.tiltV.uniforms.v.value = k / h;
     if (on && !this.walker.parent) this.scene.add(this.walker);
     if (!on && this.walker.parent) this.scene.remove(this.walker);
     if (on) this.stepDiorama(0);
@@ -539,12 +570,61 @@ export class Engine {
     this.move += (Math.min(1, this.vel.length() / max) - this.move) * (1 - Math.exp(-dt * 4));
     this.grade.uniforms.uVignette.value = this.baseVignette + 0.32 * this.move;
     this.place?.update?.(t, dt, this.camera);
+    this.checkPoi();
     this.grade.uniforms.uTime.value = t;
+    // while the static shadow map is drawn, every wall stands, so cut-away walls still cast their shadows
+    this.place?.cutaway?.(this.shadowFrames > 0 ? null : this.camera);
     if (this.shadowFrames > 0) {
       this.shadowFrames--;
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.composer.render(dt);
+  }
+
+  private checkPoi() {
+    const pois = this.place?.pois;
+    let near: string | null = null;
+    if (pois?.length) {
+      const at = this.mode === 'diorama' && this.place?.diorama ? this.walker.position : this.camera.position;
+      let best = Infinity;
+      for (const q of pois) {
+        const d = Math.hypot(at.x - q.x, at.z - q.z);
+        if (d < q.r && d < best) {
+          best = d;
+          near = q.id;
+        }
+      }
+    }
+    if (near !== this.poi) {
+      this.poi = near;
+      this.onPoi?.(near);
+    }
+  }
+
+  /**
+   * Photograph the current place from a point (used for the view out of the room's windows). The
+   * texture is linear HDR, kept alive across place switches; free it with `freeCapture`.
+   */
+  capture(from: THREE.Vector3, to: THREE.Vector3, fov = 70, w = 1600, h = 900) {
+    const cam = new THREE.PerspectiveCamera(fov, w / h, 0.25, 6000);
+    cam.position.copy(from);
+    cam.lookAt(to);
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    const hadWalker = this.walker.parent === this.scene;
+    this.scene.remove(this.walker);
+    this.renderer.shadowMap.needsUpdate = true;
+    const prev = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(rt);
+    this.renderer.render(this.scene, cam);
+    this.renderer.setRenderTarget(prev);
+    if (hadWalker) this.scene.add(this.walker);
+    rt.texture.userData.keep = true;
+    rt.texture.userData.rt = rt;
+    return rt.texture;
+  }
+
+  static freeCapture(tex: THREE.Texture | null) {
+    (tex?.userData.rt as THREE.WebGLRenderTarget | undefined)?.dispose();
   }
 
   /** Compile every shader of the current place before it is shown, so the first frames don't stall or show gaps. */

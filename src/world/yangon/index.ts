@@ -2,14 +2,18 @@ import * as THREE from 'three';
 import type { Place } from '../core/types';
 import { buildYangon, STREET } from './street';
 
-export function yangonPlace(): Place {
-  const { root, shots } = buildYangon();
+export type YangonHome = { doorX: number; doorZ: number; topY: number };
+
+/** Yangon, and where Phyo's street door is. `from: 'home'` starts the visitor outside that door. */
+export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: YangonHome } {
+  const { root, shots, home } = buildYangon();
   // golden hour: sun low behind the viewer's right shoulder, raking down the street, lighting the pagoda
   const sunDir = new THREE.Vector3(0.62, 0.24, 0.75).normalize();
   const { halfRoad, walk, crossZ0, crossZ1, end } = STREET;
   const edge = halfRoad + walk - 0.4;
   return {
     id: 'yangon',
+    home,
     root,
     shots,
     sunDir,
@@ -27,7 +31,7 @@ export function yangonPlace(): Place {
     grade: { contrast: 1.1, saturation: 1.12, shadows: [-0.01, 0.0, 0.03], highlights: [0.035, 0.012, -0.025], vignette: 0.4, grain: 0.03 },
     eye: 1.65,
     diorama: {
-      start: [-2.2, 22],
+      start: opts.from === 'home' ? [home.doorX + 1.6, home.doorZ] : [-2.2, 22],
       distance: 17,
       pitch: 40,
       yaw: 0,
@@ -39,6 +43,8 @@ export function yangonPlace(): Place {
         cam.z = Math.min(cam.z, 40);
       },
     },
+    // the quest: Phyo's teak door, a short walk down the left pavement
+    pois: [{ id: 'home', x: home.doorX + 1.1, z: home.doorZ, r: 1.6 }],
     ground: (x, z) => {
       const inCross = z < crossZ0 && z > crossZ1;
       if (!inCross && Math.abs(x) > edge) return null;
