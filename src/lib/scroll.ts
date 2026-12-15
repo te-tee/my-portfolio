@@ -7,7 +7,7 @@ export function scrollToId(id: string) {
   const el = id === 'top' ? null : document.getElementById(id);
   if (id !== 'top' && !el) return false;
   const lenis = window.__lenis;
-  if (lenis) lenis.scrollTo(el ?? 0, { duration: 1.6, easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
+  if (lenis) lenis.scrollTo(el ?? 0, { force: true, duration: 1.6, easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
   else if (el) el.scrollIntoView();
   else window.scrollTo(0, 0);
   if (location.hash !== `#${id}`) history.pushState(null, '', id === 'top' ? location.pathname : `#${id}`);
@@ -16,7 +16,7 @@ export function scrollToId(id: string) {
 
 export function smoothScrollTo(top: number) {
   const lenis = window.__lenis;
-  if (lenis) lenis.scrollTo(top, { duration: 1.4 });
+  if (lenis) lenis.scrollTo(top, { force: true, duration: 1.4 });
   else window.scrollTo(0, top);
 }
 

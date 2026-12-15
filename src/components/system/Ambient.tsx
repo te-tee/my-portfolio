@@ -10,6 +10,7 @@
  * still frame. No WebGL: a CSS gradient stands in.
  */
 import { useEffect, useRef } from "react";
+import { afterLeader } from "@/components/film/Leader";
 
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
@@ -102,6 +103,8 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     alpha: false,
     depth: false,
     powerPreference: "low-power",
+    // keep the last frame: page snapshots (the theme flood) and Safari's compositor read it back
+    preserveDrawingBuffer: true,
   });
   if (!gl) {
     c.dataset.fallback = "1";
@@ -178,7 +181,6 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     tgt.py = 1 - e.clientY / window.innerHeight;
   };
   window.addEventListener("pointermove", onPtr, { passive: true });
-  window.addEventListener("resize", resize);
 
   const moodNow = () => {
     if (
@@ -221,6 +223,15 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     c.dataset.ready = "1";
   };
+  // resizing clears the canvas (phones resize on every URL-bar show/hide): draw again at once
+  const onResize = () => {
+    resize();
+    draw(performance.now());
+  };
+  window.addEventListener("resize", onResize);
+  // a theme switch repaints at once, so the new theme's snapshot already has the new colours
+  const mo = new MutationObserver(() => draw(performance.now()));
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
     if (now - last < 32) return; // ~30 fps is plenty for fog
@@ -242,9 +253,6 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
     };
     let prev = moodNow();
     snap();
-    // a theme switch repaints the still frame
-    const mo = new MutationObserver(() => draw(performance.now()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const onScroll = () => {
       const m = moodNow();
       if (m === prev) return;
@@ -258,7 +266,7 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
       mo.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onPtr);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       gl.deleteProgram(pr);
       gl.deleteBuffer(buf);
     };
@@ -271,9 +279,10 @@ function initAmbient(c: HTMLCanvasElement): (() => void) | undefined {
   raf = requestAnimationFrame(loop);
   return () => {
     cancelAnimationFrame(raf);
+    mo.disconnect();
     document.removeEventListener("visibilitychange", onVis);
     window.removeEventListener("pointermove", onPtr);
-    window.removeEventListener("resize", resize);
+    window.removeEventListener("resize", onResize);
     gl.deleteProgram(pr);
     gl.deleteShader(vs);
     gl.deleteShader(fs);
@@ -293,10 +302,13 @@ export default function Ambient() {
       requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
-    const id = w.requestIdleCallback
-      ? w.requestIdleCallback(start, { timeout: 1500 })
-      : window.setTimeout(start, 300);
+    let id = 0;
+    // after the countdown: its compile and first frames must not make the 3 · 2 · 1 stutter
+    const cancel = afterLeader(() => {
+      id = w.requestIdleCallback ? w.requestIdleCallback(start, { timeout: 1500 }) : window.setTimeout(start, 300);
+    });
     return () => {
+      cancel();
       if (w.cancelIdleCallback) w.cancelIdleCallback(id);
       else window.clearTimeout(id);
       stop?.();

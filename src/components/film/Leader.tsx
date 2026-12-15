@@ -9,6 +9,25 @@ import { useEffect } from 'react';
 
 export const LEADER_MS = 2100;
 
+/**
+ * Run `cb` once the countdown has gone (at once if there is none), so heavy start-up work (shader
+ * compiles, big canvases) does not compete with it. Returns a cancel function.
+ */
+export function afterLeader(cb: () => void) {
+  const root = document.documentElement;
+  if (!root.classList.contains('leader')) {
+    cb();
+    return () => {};
+  }
+  const mo = new MutationObserver(() => {
+    if (root.classList.contains('leader')) return;
+    mo.disconnect();
+    cb();
+  });
+  mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+  return () => mo.disconnect();
+}
+
 export default function Leader() {
   useEffect(() => {
     const root = document.documentElement;
@@ -18,7 +37,11 @@ export default function Leader() {
       window.setTimeout(() => root.classList.remove('leader', 'leader-out'), 700);
       off();
     };
-    const id = window.setTimeout(end, LEADER_MS);
+    // the countdown is CSS and started at first paint, not now: end it on its own clock, so a slow
+    // hydration never cuts it short or leaves the last number hanging
+    const a = document.querySelector('.leader-n3')?.getAnimations?.()[0];
+    const elapsed = typeof a?.currentTime === 'number' ? a.currentTime : 0;
+    const id = window.setTimeout(end, Math.max(250, LEADER_MS - elapsed));
     const skip = () => {
       window.clearTimeout(id);
       end();

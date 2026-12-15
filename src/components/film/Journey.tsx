@@ -73,6 +73,15 @@ function camAt(k: number) {
   const l = CAM[CAM.length - 1];
   return { x: l[1], y: l[2], s: l[3] };
 }
+/** Where the camera puts the map for a section progress k on a w × h frame: a map point p lands on
+ *  screen at (ox + (p.x − cx)·m, oy + (p.y − cy)·m). The focus sits right of centre on wide
+ *  screens and in the upper half on phones. `sc` is px per map unit under preserveAspectRatio slice. */
+function frameAt(k: number, w: number, h: number) {
+  const wide = w >= 900;
+  const sc = Math.max(w / VW, h / VH);
+  const c = camAt(k);
+  return { ox: w * (wide ? 0.68 : 0.5), oy: h * (wide ? 0.5 : 0.31), m: sc * c.s, sc, c };
+}
 const seg = (k: number, a: number, b: number) => Math.min(1, Math.max(0, (k - a) / (b - a)));
 // routes: gentle arcs, bowed away from the equator
 const arc = (p: { x: number; y: number }, q: { x: number; y: number }, bow: number) => {
@@ -100,9 +109,14 @@ export default function Journey() {
   const fmt = (y: number) => `${months[Math.min(11, Math.floor((y - Math.floor(y)) * 12 + 0.001))]} ${Math.floor(y)}`;
   const span = (c: Clip) => (c.end - c.start > 0.02 ? `${fmt(c.start)} – ${c.end >= 2026.95 ? t('today', 'heute') : fmt(c.end)}` : fmt(c.start));
 
-  const [dots, setDots] = useState('');
-  const [lands, setLands] = useState<Partial<Record<Stop['id'], string>>>({});
+  // the dotted map is drawn on a canvas (one pass, culled to the screen): an SVG of ~5,500 round-capped
+  // points re-rasterised on every scroll frame was slow on phones, and Safari drew its non-scaling
+  // strokes at map scale (huge overlapping discs)
+  const pts = useRef<{ base: Float32Array; lands: Partial<Record<Stop['id'], Float32Array>> } | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
+  /** paint the canvas now (inside a frame) or on the next frame */
+  const redraw = useRef<(now?: boolean) => void>(() => {});
+  const canvas = useRef<HTMLCanvasElement>(null);
   // the map is only fetched and drawn when the section comes near the screen
   useEffect(() => {
     const el = sectionRef.current;
@@ -116,10 +130,12 @@ export default function Journey() {
           .then((r) => r.json())
           .then((j: { d: string; c?: Record<string, string> }) => {
             if (!alive) return;
-            // one path, one zero-length segment per dot: round caps draw the points
-            const path = (d: string) => d.split(' ').map((p) => `M${p}h0`).join('');
-            setDots(path(j.d));
-            if (j.c) setLands(Object.fromEntries(Object.entries(j.c).map(([k, d]) => [k, path(d)])));
+            const parse = (d: string) => new Float32Array(d.split(/[ ,]/).map(Number));
+            pts.current = {
+              base: parse(j.d),
+              lands: Object.fromEntries(Object.entries(j.c ?? {}).map(([k, d]) => [k, parse(d)])) as Partial<Record<Stop['id'], Float32Array>>,
+            };
+            redraw.current();
           })
           .catch(() => {});
       },
@@ -133,6 +149,95 @@ export default function Journey() {
   }, []);
 
   const svg = useRef<SVGSVGElement>(null);
+  const kRef = useRef(0);
+  const stopRef = useRef(0);
+  /** current opacity of each country's dots, eased towards its target when the stop changes */
+  const fade = useRef<number[]>(STOPS.map((_, i) => (i === 0 ? 1 : 0.55)));
+  useEffect(() => {
+    const cv = canvas.current;
+    const ctx = cv?.getContext('2d');
+    if (!cv || !ctx) return;
+    let raf = 0, last = 0, w = 0, h = 0, dpr = 1;
+    let cols: { map: string; tint: Record<Stop['id'], string> } | null = null;
+    const size = () => {
+      const r = cv.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = r.width;
+      h = r.height;
+      cv.width = Math.max(1, Math.round(w * dpr));
+      cv.height = Math.max(1, Math.round(h * dpr));
+    };
+    const target = (i: number) => (i === stopRef.current ? 1 : i < stopRef.current ? 0.75 : 0.55);
+    const paint = (now: number) => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      const P = pts.current;
+      if (!P || !w) return;
+      if (!cols) {
+        const st = getComputedStyle(document.documentElement);
+        const g = (n: string) => st.getPropertyValue(n).trim();
+        cols = { map: `rgb(${g('--map')} / ${g('--map-a')})`, tint: { mm: g('--t-mm'), sg: g('--t-sg'), th: g('--t-th'), de: g('--t-de') } };
+      }
+      const dt = last ? Math.min(64, now - last) : 16;
+      last = now;
+      let moving = false;
+      fade.current = fade.current.map((cur, i) => {
+        const t = target(i), d = t - cur;
+        if (Math.abs(d) < 0.004) return t;
+        moving = true;
+        return cur + Math.sign(d) * Math.min(Math.abs(d), (dt / 700) * 0.5);
+      });
+      const v = frameAt(kRef.current, w, h);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const dots = (a: Float32Array, r: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < a.length; i += 2) {
+          const x = v.ox + (a[i] - v.c.x) * v.m, y = v.oy + (a[i + 1] - v.c.y) * v.m;
+          if (x < -r || y < -r || x > w + r || y > h + r) continue;
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      };
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = cols.map;
+      dots(P.base, 1.6);
+      STOPS.forEach((s, i) => {
+        const a = P.lands[s.id];
+        if (!a) return;
+        ctx.globalAlpha = fade.current[i];
+        ctx.fillStyle = cols!.tint[s.id];
+        dots(a, s.id === 'sg' ? 1.8 : 1.7);
+      });
+      ctx.globalAlpha = 1;
+      if (moving) raf = requestAnimationFrame(paint);
+      else last = 0;
+    };
+    redraw.current = (now) => {
+      if (now) paint(performance.now());
+      else if (!raf) raf = requestAnimationFrame(paint);
+    };
+    size();
+    paint(performance.now());
+    const ro = new ResizeObserver(() => {
+      size();
+      paint(performance.now());
+    });
+    ro.observe(cv);
+    // a theme switch repaints at once, so the new theme's snapshot already has the new colours
+    const mo = new MutationObserver(() => {
+      cols = null;
+      paint(performance.now());
+    });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+      redraw.current = () => {};
+    };
+  }, []);
   const cam = useRef<SVGGElement>(null);
   const routes = useRef<(SVGPathElement | null)[]>([]);
   const comet = useRef<SVGCircleElement>(null);
@@ -181,19 +286,17 @@ export default function Journey() {
 
   const ref = useSectionProgress<HTMLElement>((k) => {
     // camera: keep the focus at a fixed spot on screen (right side on desktop, upper half on phones)
+    kRef.current = k;
     const el = svg.current, g = cam.current;
     if (el && g) {
       const r = el.getBoundingClientRect();
-      const wide = r.width >= 900;
-      const sc = Math.max(r.width / VW, r.height / VH); // px per unit under 'slice'
-      const fx = wide ? 0.68 : 0.5, fy = wide ? 0.5 : 0.24;
+      const v = frameAt(k, r.width, r.height);
       // screen point → viewBox units
-      const ux = (r.width * fx - (r.width - VW * sc) / 2) / sc;
-      const uy = (r.height * fy - (r.height - VH * sc) / 2) / sc;
-      const c = camAt(k);
-      g.setAttribute('transform', `translate(${ux} ${uy}) scale(${c.s}) translate(${-c.x} ${-c.y})`);
-      // routes keep a constant on-screen width: 1 unit = sc·s px
-      g.style.setProperty('--u', String(1 / (sc * c.s)));
+      const ux = (v.ox - (r.width - VW * v.sc) / 2) / v.sc;
+      const uy = (v.oy - (r.height - VH * v.sc) / 2) / v.sc;
+      g.setAttribute('transform', `translate(${ux} ${uy}) scale(${v.c.s}) translate(${-v.c.x} ${-v.c.y})`);
+      // strokes keep a constant on-screen width: 1 unit = sc·s px (no vector-effect, which Safari gets wrong here)
+      g.style.setProperty('--u', String(1 / v.m));
     }
     ROUTES.forEach((rt, i) => {
       const p = routes.current[i];
@@ -228,6 +331,8 @@ export default function Journey() {
     list.forEach((_, i) => {
       if (k >= landAt(s, i, list.length)) n = i + 1;
     });
+    stopRef.current = si;
+    redraw.current(true);
     setStop((p) => (p === si ? p : si));
     setLanded((p) => (p === n ? p : n));
   });
@@ -273,7 +378,8 @@ export default function Journey() {
       </ol>
 
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        {/* map */}
+        {/* map: dots on a canvas, the route, pins and cities in SVG above it */}
+        <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
         <svg ref={svg} aria-hidden viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
           <defs>
             <radialGradient id="jr-glow">
@@ -282,22 +388,6 @@ export default function Journey() {
             </radialGradient>
           </defs>
           <g ref={cam}>
-            <path d={dots} fill="none" style={{ stroke: 'rgb(var(--map) / var(--map-a))' }} strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {/* the four countries of the route, denser and in their own colour; the live one is brightest */}
-            {STOPS.map((s, i) =>
-              lands[s.id] ? (
-                <path
-                  key={s.id}
-                  d={lands[s.id]}
-                  fill="none"
-                  strokeWidth={s.id === 'sg' ? 3.6 : 3.4}
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                  className="transition-opacity duration-700"
-                  style={{ stroke: TINT[s.id], opacity: i === stop ? 1 : i < stop ? 0.75 : 0.55 }}
-                />
-              ) : null,
-            )}
             {ROUTES.map((rt, i) => (
               <g key={i}>
                 <path d={rt.d} fill="none" pathLength={100} strokeDasharray=".35 .9" style={{ stroke: 'rgb(var(--map) / .3)', strokeWidth: 'calc(var(--u, .05) * 1.2)' }} />
@@ -320,8 +410,8 @@ export default function Journey() {
               const award = c.track === 'award';
               return (
                 <g key={`${c.start}-${c.title.en}`} className="transition-opacity duration-700" style={{ opacity: on ? 1 : 0 }}>
-                  <line x1={s.p.x} y1={s.p.y} x2={x} y2={y} style={{ stroke: award ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'rgb(var(--map) / .35)' }} strokeWidth=".8" vectorEffect="non-scaling-stroke" />
-                  {award && on && <circle cx={x} cy={y} r=".5" fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth="1" vectorEffect="non-scaling-stroke" className="jr-pulse" />}
+                  <line x1={s.p.x} y1={s.p.y} x2={x} y2={y} style={{ stroke: award ? 'color-mix(in oklab, var(--accent) 50%, transparent)' : 'rgb(var(--map) / .35)', strokeWidth: 'calc(var(--u, .05) * .8)' }} />
+                  {award && on && <circle cx={x} cy={y} r=".5" fill="none" style={{ stroke: 'var(--accent)', strokeWidth: 'calc(var(--u, .05) * 1)' }} className="jr-pulse" />}
                   <circle cx={x} cy={y} r={award ? 0.2 : 0.14} style={{ fill: award ? 'var(--accent)' : 'var(--paper)' }} />
                 </g>
               );
@@ -329,14 +419,16 @@ export default function Journey() {
             {STOPS.map((s, i) => (
               <g key={s.id}>
                 <circle cx={s.p.x} cy={s.p.y} r=".9" fill="url(#jr-glow)" style={{ opacity: i <= stop ? 1 : 0.25 }} />
-                <circle cx={s.p.x} cy={s.p.y} r=".5" fill="none" strokeWidth="1.2" vectorEffect="non-scaling-stroke" style={{ stroke: TINT[s.id], opacity: i === stop ? 0.9 : 0.4 }} />
+                <circle cx={s.p.x} cy={s.p.y} r=".5" fill="none" style={{ stroke: TINT[s.id], strokeWidth: 'calc(var(--u, .05) * 1.2)', opacity: i === stop ? 0.9 : 0.4 }} />
                 <circle cx={s.p.x} cy={s.p.y} r=".22" style={{ fill: i <= stop ? 'var(--accent)' : 'var(--faint)' }} />
               </g>
             ))}
           </g>
         </svg>
         {/* readability: the panel side and the edges fall off into the fog */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_50%,transparent_45%,color-mix(in_oklab,var(--ink)_85%,transparent)_100%)] max-[899px]:bg-[radial-gradient(ellipse_at_50%_24%,transparent_35%,color-mix(in_oklab,var(--ink)_85%,transparent)_100%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_50%,transparent_45%,color-mix(in_oklab,var(--ink)_85%,transparent)_100%)] max-[899px]:bg-[radial-gradient(ellipse_at_50%_31%,transparent_35%,color-mix(in_oklab,var(--ink)_85%,transparent)_100%)]" />
+        {/* phones: the heading sits over the map, so the top falls off too */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-ink via-ink/80 to-transparent min-[900px]:hidden" />
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[58%] bg-gradient-to-r from-ink/90 via-ink/60 to-transparent max-[899px]:inset-x-0 max-[899px]:top-auto max-[899px]:h-[58%] max-[899px]:w-full max-[899px]:bg-gradient-to-t" />
 
         {/* panel */}
@@ -439,7 +531,7 @@ export default function Journey() {
                 key={s.id}
                 type="button"
                 onClick={() => jumpTo(s.id === 'mm' ? 0 : s.a + 0.02)}
-                className={cx('slate absolute top-0 min-h-6 -translate-x-[2px] transition-colors hover:text-accent', i === stop ? 'text-paper' : 'text-faint', i !== stop && 'max-[899px]:hidden')}
+                className={cx('slate absolute top-0 min-h-6 -translate-x-[2px] transition-colors hover:text-accent max-[899px]:!left-0', i === stop ? 'text-paper' : 'text-faint', i !== stop && 'max-[899px]:hidden')}
                 style={{ left: `${i === 0 ? 0 : s.a * 100}%` }}
               >
                 <span aria-hidden className="mr-2 inline-block size-1.5 rounded-full align-middle" style={{ background: TINT[s.id], opacity: i <= stop ? 1 : 0.5 }} />
