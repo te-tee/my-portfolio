@@ -42,6 +42,31 @@ function disposeTree(root: THREE.Object3D) {
   });
 }
 
+/**
+ * Clears any NaN or infinite pixel before bloom. Some GPUs (Apple's among them) turn an edge-case
+ * shader value into NaN, and bloom's blur then smears one bad pixel into large black blocks.
+ */
+const SanitizeShader = {
+  name: 'SanitizeShader',
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
+      gl_FragColor = vec4(min(c.rgb, vec3(64.0)), c.a);
+    }
+  `,
+};
+
+/** Ambient occlusion at half resolution: a quarter of the cost, and the soft result looks the same. */
+class HalfGTAOPass extends GTAOPass {
+  setSize(width: number, height: number) {
+    super.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+  }
+}
+
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.25, 6000);
@@ -51,6 +76,21 @@ export class Engine {
   private aoPass: GTAOPass | null = null;
   private bloom: UnrealBloomPass;
   private grade: ShaderPass;
+  private sanitize = new ShaderPass(SanitizeShader);
+  // resolution follows the frame rate: it steps down on slow machines and back up when there is room
+  private maxRatio = 1;
+  private ratio = 1;
+  private frameTimes: number[] = [];
+  private lastScale = 0;
+  private shadowFrames = 0;
+  private onVisibility = () => {
+    if (document.hidden) cancelAnimationFrame(this.raf);
+    else if (this.running) {
+      this.last = performance.now();
+      this.frameTimes.length = 0;
+      this.raf = requestAnimationFrame(this.loop);
+    }
+  };
   // tilt-shift blur at the top and bottom of the frame, only in the diorama view: it reads as a miniature
   private tiltH = new ShaderPass(HorizontalTiltShiftShader);
   private tiltV = new ShaderPass(VerticalTiltShiftShader);
@@ -85,10 +125,14 @@ export class Engine {
   constructor(private canvas: HTMLCanvasElement, opts: { quality?: Quality } = {}) {
     this.quality = opts.quality ?? 'high';
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 1.5 : 1));
+    this.maxRatio = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 1.5 : 1);
+    this.ratio = this.maxRatio;
+    this.renderer.setPixelRatio(this.ratio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // the cities are static, so the shadow map is drawn once per place, not every frame
+    this.renderer.shadowMap.autoUpdate = false;
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
 
     this.sun.castShadow = true;
@@ -100,6 +144,7 @@ export class Engine {
     this.composer = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.sanitize);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), 0.3, 0.6, 0.9);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -195,9 +240,9 @@ export class Engine {
     }
     if (p.ao && this.quality === 'high') {
       const { w, h } = this.size();
-      this.aoPass = new GTAOPass(this.scene, this.camera, w, h);
-      this.aoPass.updateGtaoMaterial({ radius: p.ao.radius, distanceExponent: 1.5, thickness: 2, scale: 1, samples: 12, distanceFallOff: 1 });
-      this.aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      this.aoPass = new HalfGTAOPass(this.scene, this.camera, Math.ceil(w / 2), Math.ceil(h / 2));
+      this.aoPass.updateGtaoMaterial({ radius: p.ao.radius, distanceExponent: 1.5, thickness: 2, scale: 1, samples: 10, distanceFallOff: 1 });
+      this.aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
       this.aoPass.blendIntensity = p.ao.intensity;
       this.composer.insertPass(this.aoPass, 1);
     }
@@ -215,6 +260,8 @@ export class Engine {
     if (gr.grain !== undefined) g.uGrain.value = gr.grain;
 
     this.buildEnvironment(p);
+    // redraw the static shadow map for the first few frames, while textures and instances settle
+    this.shadowFrames = 3;
     if (p.shots[0]) this.setShot(p.shots[0]);
     this.vel.set(0, 0, 0);
     if (p.diorama) {
@@ -350,6 +397,7 @@ export class Engine {
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('keyup', this.onKey);
     window.addEventListener('resize', this.resize);
+    document.addEventListener('visibilitychange', this.onVisibility);
   }
 
   private onKey = (e: KeyboardEvent) => {
@@ -485,22 +533,58 @@ export class Engine {
     this.grade.uniforms.uVignette.value = this.baseVignette + 0.32 * this.move;
     this.place?.update?.(t, dt, this.camera);
     this.grade.uniforms.uTime.value = t;
+    if (this.shadowFrames > 0) {
+      this.shadowFrames--;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.composer.render(dt);
+  }
+
+  /** Compile every shader of the current place before it is shown, so the first frames don't stall or show gaps. */
+  async warm() {
+    try {
+      this.scene.updateMatrixWorld(true);
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } catch {
+      // older browsers without parallel compile: the first frame compiles instead
+    }
   }
 
   start() {
     if (this.running) return;
     this.running = true;
     this.last = performance.now();
-    const loop = () => {
-      if (!this.running) return;
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - this.last) / 1000);
-      this.last = now;
-      this.renderOnce(dt);
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
+    this.frameTimes.length = 0;
+    this.raf = requestAnimationFrame(this.loop);
+  }
+
+  private loop = () => {
+    if (!this.running || document.hidden) return;
+    const now = performance.now();
+    const raw = (now - this.last) / 1000;
+    const dt = Math.min(0.05, raw);
+    this.last = now;
+    this.renderOnce(dt);
+    this.adapt(raw, now);
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  /** Lower the render resolution when frames run slow, raise it again when they are quick. */
+  private adapt(raw: number, now: number) {
+    if (raw <= 0 || raw > 0.25) return; // tab switches and hitches say nothing about speed
+    this.frameTimes.push(raw);
+    if (this.frameTimes.length < 45 || now - this.lastScale < 1500) return;
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    this.frameTimes.length = 0;
+    let next = this.ratio;
+    if (median > 1 / 42) next = Math.max(0.7, this.ratio - 0.15);
+    else if (median < 1 / 56 && this.ratio < this.maxRatio) next = Math.min(this.maxRatio, this.ratio + 0.1);
+    if (Math.abs(next - this.ratio) < 0.01) return;
+    this.ratio = next;
+    this.lastScale = now;
+    this.renderer.setPixelRatio(next);
+    this.resize();
   }
 
   stop() {
@@ -513,6 +597,7 @@ export class Engine {
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKey);
     window.removeEventListener('resize', this.resize);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.place?.dispose?.();
     this.scene.add(this.walker);
     disposeTree(this.scene);

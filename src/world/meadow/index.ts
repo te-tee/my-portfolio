@@ -279,7 +279,7 @@ function river(time: { value: number }) {
         vec3 r = reflect(v, vec3(0.0, 1.0, 0.0));
         float fres = pow(1.0 - max(-v.y, 0.0), 4.0);
         vec3 deep = vec3(0.08, 0.24, 0.33);
-        vec3 skyLow = mix(vec3(0.42, 0.62, 0.82), vec3(1.0, 0.8, 0.62), pow(max(dot(normalize(r.xz), normalize(uSunDir.xz)), 0.0), 6.0));
+        vec3 skyLow = mix(vec3(0.42, 0.62, 0.82), vec3(1.0, 0.8, 0.62), pow(max(dot(r.xz / max(length(r.xz), 1e-4), normalize(uSunDir.xz)), 0.0), 6.0));
         vec3 skyHigh = vec3(0.35, 0.6, 0.9);
         vec3 refl = mix(skyLow, skyHigh, smoothstep(0.02, 0.4, r.y));
         vec3 col = mix(deep, refl, 0.22 + 0.5 * fres);

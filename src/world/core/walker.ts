@@ -97,7 +97,7 @@ export function makeWalker(): Walker {
   g.add(shadow);
 
   g.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && o !== shadow) o.castShadow = o.receiveShadow = true;
+    if ((o as THREE.Mesh).isMesh && o !== shadow) o.receiveShadow = true; // the blob is its shadow; the sun map is static
   });
 
   let phase = 0;

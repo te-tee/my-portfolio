@@ -89,9 +89,11 @@ export function buildYangon() {
   for (const side of [-1, 1]) {
     for (const [z0, z1] of segs) {
       const len = z0 - z1;
-      b.put('paving', mbox(walk, curbH, len), side * (hr + walk / 2), curbH / 2, (z0 + z1) / 2, 0, '#d8d2c8');
-      b.put('concrete', mbox(0.22, curbH + 0.01, len), side * (hr + 0.11), curbH / 2, (z0 + z1) / 2, 0, '#bdb7ad');
-      b.put('concrete', mbox(0.3, 0.012, len), side * (hr - 0.15), 0.006, (z0 + z1) / 2, 0, '#2a2826');
+      // paving, curb and gutter sit side by side without sharing a face, so nothing flickers at a distance
+      const cw = 0.22;
+      b.put('paving', mbox(walk - cw, curbH, len), side * (hr + cw + (walk - cw) / 2), curbH / 2, (z0 + z1) / 2, 0, '#d8d2c8');
+      b.put('concrete', mbox(cw, curbH + 0.03, len), side * (hr + cw / 2), (curbH + 0.03) / 2, (z0 + z1) / 2, 0, '#bdb7ad');
+      b.put('concrete', mbox(0.3, 0.01, len - 0.02), side * (hr - 0.16), 0.007, (z0 + z1) / 2, 0, '#2a2826');
     }
   }
   // cross street pavements

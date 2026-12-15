@@ -28,7 +28,7 @@ export function skyDome(sunDir: THREE.Vector3) {
         float s = max(dot(d, uSunDir), 0.0);
         vec3 col = mix(uMid, uZenith, smoothstep(0.08, 0.75, y));
         // warm band near the horizon, strongest towards the sun, pink away from it
-        vec3 band = mix(uPink, mix(uHorizon, uSunset, pow(s, 3.0)), smoothstep(-0.2, 0.7, dot(normalize(d.xz), normalize(uSunDir.xz))));
+        vec3 band = mix(uPink, mix(uHorizon, uSunset, pow(s, 3.0)), smoothstep(-0.2, 0.7, dot(d.xz / max(length(d.xz), 1e-4), normalize(uSunDir.xz))));
         col = mix(col, band, (1.0 - smoothstep(0.0, 0.28, y)) * 0.92);
         col += uSunset * pow(s, 8.0) * 0.35 + uSun * pow(s, 90.0) * 0.5;
         col = mix(col, uSun * 2.2, smoothstep(0.9993, 0.9997, s));

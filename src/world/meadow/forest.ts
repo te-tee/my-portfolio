@@ -104,7 +104,7 @@ function foliage(clusters: Cluster[], time: { value: number }, density = 1) {
         float sway = sin(uTime * 0.9 + aCtr.x * 0.07 + aCtr.z * 0.05);
         p.x += sway * 0.12 * (p.y - aCtr.y + 2.0) * 0.12 + sin(uTime * 3.1 + aInfo.w * 30.0) * 0.03;
         vec3 n = p - aCtr;
-        vN = normalize(n + vec3(0.0, 0.35 * length(n), 0.0));
+        vN = normalize(n + vec3(0.0, 0.35 * length(n) + 1e-4, 0.0));
         vPos = (modelMatrix * vec4(p, 1.0)).xyz;
         vec4 mv = viewMatrix * vec4(vPos, 1.0);
         float c = cos(aInfo.y), s = sin(aInfo.y);
@@ -456,7 +456,8 @@ export function lightShafts(time: { value: number }) {
         vUv = uv; vS = position.z;
         // turn each beam around its own axis to face the camera
         vec3 toCam = normalize(cameraPosition - aCtr);
-        vec3 side = normalize(cross(uAxis, toCam));
+        vec3 cr = cross(uAxis, toCam);
+        vec3 side = cr / max(length(cr), 1e-4);
         vec3 p = aCtr + uAxis * -position.y + side * position.x;
         vFace = abs(dot(toCam, uAxis));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -467,7 +468,7 @@ export function lightShafts(time: { value: number }) {
       uniform vec3 uCol; uniform float uTime;
       varying vec2 vUv; varying float vS; varying float vFace;
       void main() {
-        float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+        float across = clamp(1.0 - abs(vUv.x * 2.0 - 1.0), 0.0, 1.0);
         float rays = 0.55 + 0.45 * vn(vec2(vUv.x * 7.0 + uTime * 0.05, 0.5));
         float along = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
         float a = pow(across, 1.6) * rays * along * vS * 0.3 * (1.0 - vFace * 0.85);

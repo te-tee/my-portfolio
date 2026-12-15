@@ -45,11 +45,11 @@ export default function WorldView() {
     let cancelled = false;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    if (!hasWebGL2()) {
-      setStatus('unsupported');
-      return;
-    }
     (async () => {
+      if (!hasWebGL2()) {
+        setStatus('unsupported');
+        return;
+      }
       const [{ Engine }, { loadMyanmarFont }] = await Promise.all([import('@/world/core/engine'), import('@/world/yangon/signs')]);
       await loadMyanmarFont(BASE);
       await painted();
@@ -59,6 +59,7 @@ export default function WorldView() {
       const engine = new Engine(canvas, { quality: small ? 'low' : 'high' });
       engineRef.current = engine;
       engine.setPlace(await buildPlace('yangon', small));
+      await engine.warm();
       if (cancelled) return engine.dispose();
       engine.start();
       setStatus('ready');
@@ -76,11 +77,16 @@ export default function WorldView() {
     setLoadingFor(id);
     setStatus('loading');
     await painted();
+    // nothing is drawn while the next place builds: the old one is hidden behind the loading screen anyway
+    engine.stop();
     try {
       engine.setPlace(await buildPlace(id, smallRef.current));
+      await engine.warm();
+      engine.start();
       setPlace(id);
       setStatus('ready');
     } catch {
+      engine.start();
       setStatus('error');
     }
   };

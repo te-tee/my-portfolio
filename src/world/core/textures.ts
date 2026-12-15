@@ -135,7 +135,7 @@ export function asphalt(size = 1024) {
       b: l * 0.98,
       // water fills the grit, so puddles are flat (no sparkle) and nearly mirror-smooth
       h: (grit * 0.5 - crack * 0.8) * (1 - puddle) - 0.15 * puddle,
-      rough: Math.max(0.04, 0.9 - damp * 0.35 - puddle * 0.55 + grit * 0.06 * (1 - puddle) - patch * 0.05),
+      rough: Math.max(0.12, 0.9 - damp * 0.35 - puddle * 0.55 + grit * 0.06 * (1 - puddle) - patch * 0.05),
     };
   }, 2);
 }
