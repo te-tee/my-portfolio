@@ -7,12 +7,15 @@
  * portfolio itself has loaded.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type * as THREE from 'three';
 import { useLang } from '@/lib/i18n';
 import type { Engine, ViewMode } from '@/world/core/engine';
 import type { YangonHome } from '@/world/yangon';
+import { onWorldSound, setWorldSound, worldSoundOn } from '@/world/core/audio';
+import { stopMusic } from '@/lib/sound';
 import ResumePaper from './ResumePaper';
+import InfoCard from './InfoCard';
 
 type PlaceId = 'yangon' | 'room' | 'meadow' | 'hildesheim';
 type From = 'start' | 'home' | 'door' | 'painting' | 'laptop';
@@ -52,6 +55,9 @@ export default function WorldView() {
   const [poi, setPoi] = useState<string | null>(null);
   const [found, setFound] = useState(false);
   const [paper, setPaper] = useState(false);
+  // the card about something clicked on the street (a topic in content/yangon-info)
+  const [info, setInfo] = useState<string | null>(null);
+  const sound = useSyncExternalStore(onWorldSound, worldSoundOn, () => false);
   // where Phyo's door is in the street, and the photo of the street from the room's window
   const homeRef = useRef<YangonHome | null>(null);
   const viewRef = useRef<THREE.Texture | null>(null);
@@ -88,6 +94,7 @@ export default function WorldView() {
     })().catch(() => !cancelled && setStatus('error'));
     return () => {
       cancelled = true;
+      setWorldSound(false);
       engineRef.current?.dispose();
       engineRef.current = null;
       void import('@/world/core/engine').then(({ Engine }) => Engine.freeCapture(viewRef.current));
@@ -99,6 +106,7 @@ export default function WorldView() {
       const engine = engineRef.current;
       if (!engine || id === place || status !== 'ready') return;
       setLoadingFor(id);
+      setInfo(null);
       setStatus('loading');
       await painted();
       try {
@@ -159,6 +167,7 @@ export default function WorldView() {
     pickRef.current = (id) => {
       if (id === 'resume') setPaper(true);
       else if (id === 'laptop') run('laptop');
+      else if (id.startsWith('info:')) setInfo(id.slice(5));
     };
   }, [run]);
 
@@ -167,6 +176,13 @@ export default function WorldView() {
     engineRef.current?.setInputBlocked(paper);
   }, [paper]);
   const closePaper = useCallback(() => setPaper(false), []);
+  const closeInfo = useCallback(() => setInfo(null), []);
+  const toggleSound = () => {
+    const next = !sound;
+    // the street, not the piano: one soundtrack at a time
+    if (next) stopMusic();
+    setWorldSound(next);
+  };
 
   // Enter does the action at hand
   useEffect(() => {
@@ -256,8 +272,8 @@ export default function WorldView() {
             <p className="slate mt-2 max-w-[38ch] text-white/75 drop-shadow">
               {place === 'yangon'
                 ? found
-                  ? t('My door is the teak one with the lantern, on the left.', 'Meine Tür ist die aus Teak mit der Laterne, links.')
-                  : t('My room is somewhere on this street. Look for a teak door with a lantern.', 'Mein Zimmer ist irgendwo in dieser Straße. Such nach einer Teaktür mit Laterne.')
+                  ? t('My door is the teak one with the lantern, on the left. Click the food, the stalls, the people or the traffic to learn about them.', 'Meine Tür ist die aus Teak mit der Laterne, links. Klick auf das Essen, die Stände, die Leute oder den Verkehr, um mehr zu erfahren.')
+                  : t('My room is somewhere on this street. Look for a teak door with a lantern. Click the food, the stalls, the people or the traffic to learn about them.', 'Mein Zimmer ist irgendwo in dieser Straße. Such nach einer Teaktür mit Laterne. Klick auf das Essen, die Stände, die Leute oder den Verkehr, um mehr zu erfahren.')
                 : place === 'room'
                   ? poi === 'desk'
                     ? t('Click the top paper to read my résumé, or the laptop to go to Hildesheim, where I study now.', 'Klick auf das obere Blatt für meinen Lebenslauf oder auf den Laptop, um nach Hildesheim zu gehen, wo ich jetzt studiere.')
@@ -315,6 +331,15 @@ export default function WorldView() {
           >
             {t('Hold to walk', 'Halten zum Gehen')}
           </button>
+          {place === 'yangon' && (
+            <button type="button" aria-pressed={sound} onClick={toggleSound} className={`${pill} flex items-center gap-2`}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+                {sound ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+              </svg>
+              {sound ? t('Sound on', 'Ton an') : t('Street sounds', 'Straßengeräusche')}
+            </button>
+          )}
           {place === 'room' && poi === 'desk' && (
             <button type="button" disabled={!ready} onClick={() => run('laptop')} className={`${pill} disabled:opacity-50`}>
               {actionLabel.laptop}
@@ -343,6 +368,7 @@ export default function WorldView() {
         </div>
       </div>
 
+      <InfoCard topic={place === 'yangon' && ready ? info : null} onClose={closeInfo} />
       <ResumePaper open={paper && place === 'room'} onClose={closePaper} pdf={RESUME} />
     </div>
   );

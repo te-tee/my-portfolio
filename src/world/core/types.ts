@@ -53,6 +53,7 @@ export type Place = {
   pois?: Poi[];
   /** Hide what stands between an outside camera and the interior; called with null to show everything. */
   cutaway?: (camera: THREE.PerspectiveCamera | null) => void;
-  update?: (t: number, dt: number, camera: THREE.PerspectiveCamera) => void;
+  /** Per frame. `visitor` is where the visitor stands: the walker in diorama mode, the camera at eye level. */
+  update?: (t: number, dt: number, camera: THREE.PerspectiveCamera, visitor: THREE.Vector3) => void;
   dispose?: () => void;
 };

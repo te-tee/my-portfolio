@@ -10,6 +10,7 @@ import { asphalt, bark, concrete, corrugated, interior, leafCard, louvre, paving
 import { shophouse, PLASTER_COLORS, HOME_DOOR_W } from './buildings';
 import { pagoda } from './pagoda';
 import { signAtlas } from './signs';
+import type { Shopfront, TeaTable } from './goods';
 
 function repeat(set: PBRSet, rx: number, ry = rx) {
   for (const t of [set.map, set.normalMap, set.roughnessMap]) t.repeat.set(rx, ry);
@@ -116,6 +117,7 @@ export function buildYangon() {
   /** Phyo's building: the quest. Where its street door is, and how high its top floor sits. */
   let home: { doorX: number; doorZ: number; topY: number } | null = null;
   let shopI = 0;
+  const shopfronts: Shopfront[] = [];
   let plaqueI = 0;
   const placeRow = (side: -1 | 1, z0: number, z1: number, corner: 'start' | 'end') => {
     let z = z0;
@@ -147,6 +149,7 @@ export function buildYangon() {
       else m.compose(new THREE.Vector3(front, 0, z - w), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), new THREE.Vector3(1, 1, 1));
       b.parent = m;
       const built = shophouse(b, spec);
+      shopfronts.push({ side, z0: z, z1: z - w, home: isHome, shop: !!spec.shop });
       if (isHome) {
         // left side: local x runs towards -z, local +z faces the street (+x)
         home = { doorX: -front, doorZ: z - built.doorX, topY: built.gH + (floors - 1) * built.fh };
@@ -245,11 +248,15 @@ export function buildYangon() {
     [hr + 1.9, -24],
     [-(hr + 1.9), -118],
   ];
+  const teaTables: TeaTable[] = [];
   for (const [tx, tz] of teaSpots) {
     for (let t = 0; t < 4; t++) {
       const cx = tx + (r() - 0.5) * 1.4;
       const cz = tz - t * 1.7 + (r() - 0.5) * 0.4;
-      b.put('plastic', mbox(0.7, 0.04, 0.55), cx, 0.42 + curbH, cz, r() * 0.3, '#e8e3d8');
+      const tableRy = r() * 0.3;
+      const table: TeaTable = { x: cx, z: cz, ry: tableRy, stools: [] };
+      teaTables.push(table);
+      b.put('plastic', mbox(0.7, 0.04, 0.55), cx, 0.42 + curbH, cz, tableRy, '#e8e3d8');
       for (const [lx, lz] of [
         [-0.3, -0.22],
         [0.3, -0.22],
@@ -264,9 +271,8 @@ export function buildYangon() {
         const col = stoolCols[Math.floor(r() * stoolCols.length)];
         b.put('plastic', new THREE.CylinderGeometry(0.15, 0.17, 0.035, 10), sx, 0.25 + curbH, sz, 0, col);
         b.put('plastic', new THREE.CylinderGeometry(0.13, 0.17, 0.23, 10, 1, true), sx, 0.12 + curbH, sz, 0, col);
+        table.stools.push([sx, sz]);
       }
-      // a thermos and cups
-      b.put('plastic', new THREE.CylinderGeometry(0.06, 0.06, 0.22, 8), cx, 0.55 + curbH, cz, 0, '#c62828');
     }
     // vendor umbrella
     const ux = tx + Math.sign(tx) * -0.2;
@@ -348,6 +354,7 @@ export function buildYangon() {
   root.add(trees);
   const pg = pagoda(goldMat, stoneMat, 1.35);
   pg.position.set(0, 47, -900);
+  pg.userData.pick = 'info:shwedagon';
   root.add(pg);
 
   const shots: ShotSpec[] = [
@@ -357,7 +364,11 @@ export function buildYangon() {
   ];
   if (!home) throw new Error('Yangon: no building was chosen as the home');
   root.add(houseNumber(home as { doorX: number; doorZ: number }));
-  return { root, shots, home: home as { doorX: number; doorZ: number; topY: number } };
+  const treeSpots = [
+    { x: -(hr + 2.2), z: crossZ1 - 6, r: 3 },
+    { x: hr + 2.4, z: crossZ0 + 9, r: 3 },
+  ];
+  return { root, shots, home: home as { doorX: number; doorZ: number; topY: number }, shopfronts, teaSpots, teaTables, treeSpots, pagoda: pg, curbH, front };
 }
 
 /** No. 33, engraved on the brass plate beside Phyo's door, in English and Burmese numerals. */

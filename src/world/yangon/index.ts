@@ -1,16 +1,50 @@
 import * as THREE from 'three';
 import type { Place } from '../core/types';
+import { rng } from '../core/noise';
 import { buildYangon, STREET } from './street';
+import { makeCrowd, pavementWalkers, randomPerson, stepWalkers, type Person } from './people';
+import { makeTraffic } from './traffic';
+import { makeGoods } from './goods';
+import { yangonSounds } from './sounds';
 
 export type YangonHome = { doorX: number; doorZ: number; topY: number };
 
 /** Yangon, and where Phyo's street door is. `from: 'home'` starts the visitor outside that door. */
 export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: YangonHome } {
-  const { root, shots, home } = buildYangon();
+  const { root, shots, home, shopfronts, teaSpots, teaTables, treeSpots, pagoda, curbH, front } = buildYangon();
   // golden hour: sun low behind the viewer's right shoulder, raking down the street, lighting the pagoda
   const sunDir = new THREE.Vector3(0.62, 0.24, 0.75).normalize();
   const { halfRoad, walk, crossZ0, crossZ1, end } = STREET;
   const edge = halfRoad + walk - 0.4;
+  const r = rng(808);
+
+  // --- life on the street: people, what they sell, the traffic, and how it sounds
+  const goods = makeGoods({ front, curb: curbH, shopfronts, teaSpots, teaTables, avoid: [...treeSpots, { x: home.doorX, z: home.doorZ, r: 3.5 }] });
+  root.add(goods.root);
+  const crowd = makeCrowd(140);
+  root.add(crowd.group);
+  const walkOpts = { hr: halfRoad, curb: curbH, crossZ0, crossZ1, teaSpots };
+  const walkers = pavementWalkers(r, walkOpts);
+  // settle everyone where they should stand before the first frame
+  stepWalkers(walkers, 0, walkOpts);
+  // two or three at each tea table, on the stools, facing the table
+  const seated: Person[] = [];
+  for (const tt of teaTables) {
+    const n = r() < 0.35 ? 3 : 2;
+    const stools = [...tt.stools].sort(() => r() - 0.5).slice(0, n);
+    for (const [sx, sz] of stools) {
+      const p = randomPerson(r, { pose: 'sit', parasol: false, bag: false });
+      p.x = sx;
+      p.z = sz;
+      p.y = curbH - 0.06;
+      p.yaw = Math.atan2(-(tt.x - sx), -(tt.z - sz));
+      seated.push(p);
+    }
+  }
+  const sounds = yangonSounds({ voices: teaSpots.map(([x, z]) => new THREE.Vector3(x, 1.1, z - 2.5)) });
+  const traffic = makeTraffic({ hr: halfRoad, end, crossZ0, crossZ1, onHorn: (at, kind) => sounds.horn(at, kind) });
+  root.add(traffic.group);
+  crowd.people.push(...walkers, ...seated, ...goods.vendors, ...traffic.riders);
   return {
     id: 'yangon',
     home,
@@ -31,7 +65,7 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
     grade: { contrast: 1.1, saturation: 1.12, shadows: [-0.01, 0.0, 0.03], highlights: [0.035, 0.012, -0.025], vignette: 0.4, grain: 0.03 },
     eye: 1.65,
     diorama: {
-      start: opts.from === 'home' ? [home.doorX + 1.6, home.doorZ] : [-2.2, 22],
+      start: opts.from === 'home' ? [home.doorX + 1.6, home.doorZ] : [-6.4, 22],
       distance: 17,
       pitch: 40,
       yaw: 0,
@@ -47,7 +81,23 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
     },
     // the quest: Phyo's teak door, a short walk down the left pavement
     pois: [{ id: 'home', x: home.doorX + 1.1, z: home.doorZ, r: 1.6 }],
+    pickables: [...crowd.pickables, ...goods.pickables, ...traffic.pickables, pagoda],
+    update: (t, dt, camera, visitor) => {
+      // big frame gaps (a hidden tab) shouldn't send everyone flying
+      const step = Math.min(dt, 0.1);
+      stepWalkers(walkers, step, walkOpts);
+      traffic.step(step, visitor, walkers);
+      goods.update(t);
+      crowd.draw(t);
+      sounds.update(camera);
+    },
+    dispose: () => {
+      sounds.dispose();
+      crowd.dispose();
+      goods.dispose();
+    },
     ground: (x, z) => {
+      for (const b of goods.blockers) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return null;
       const inCross = z < crossZ0 && z > crossZ1;
       if (!inCross && Math.abs(x) > edge) return null;
       if (inCross && Math.abs(x) > 95) return null;

@@ -619,7 +619,7 @@ export class Engine {
     // a soft vignette fades in only while moving, to calm the optic flow at the edges
     this.move += (Math.min(1, this.vel.length() / max) - this.move) * (1 - Math.exp(-dt * 4));
     this.grade.uniforms.uVignette.value = this.baseVignette + 0.32 * this.move;
-    this.place?.update?.(t, dt, this.camera);
+    this.place?.update?.(t, dt, this.camera, this.mode === 'diorama' && this.place?.diorama ? this.walker.position : this.camera.position);
     this.checkPoi();
     this.grade.uniforms.uTime.value = t;
     // while the static shadow map is drawn, every wall stands, so cut-away walls still cast their shadows
