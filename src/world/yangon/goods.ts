@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Builder, mbox } from '../core/builder';
 import { rng } from '../core/noise';
 import { randomPerson, type Person } from './people';
+import { TILE, bananaGeo, bowlGeo, cupGeo, foodAtlas, fritterGeo, fruitGeo, heapGeo, potGeo, samosaGeo, saucerGeo, surfaceGeo } from './foodkit';
 
 export type Shopfront = { side: -1 | 1; z0: number; z1: number; home: boolean; shop: boolean };
 export type TeaTable = { x: number; z: number; ry: number; stools: [number, number][] };
@@ -29,7 +30,11 @@ export function makeGoods(opts: {
   root.name = 'goods';
   const { front, curb } = opts;
 
+  const atlas = foodAtlas();
   const mats = {
+    // painted food and glazed china: one atlas as colour and as a fine bump
+    tex: new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas.tex, bumpMap: atlas.bump, bumpScale: 1.2, roughness: 0.62 }),
+    texGloss: new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas.tex, bumpMap: atlas.bump, bumpScale: 0.5, roughness: 0.22, envMapIntensity: 1.1 }),
     food: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }),
     glossy: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.3 }),
@@ -52,15 +57,7 @@ export function makeGoods(opts: {
   };
 
   // --- small shapes
-  const bowl = (rad: number, h: number) => new THREE.CylinderGeometry(rad, rad * 0.6, h, 14, 1, true);
   const disc = (rad: number, h: number, seg = 14) => new THREE.CylinderGeometry(rad, rad, h, seg);
-  const tri = (s: number) => {
-    // a samosa: a squat triangle with thickness
-    const g = new THREE.CylinderGeometry(s, s, s * 0.45, 3);
-    g.rotateX(Math.PI / 2);
-    g.scale(1, 1, 1);
-    return g;
-  };
   const blobGeo = (rad: number) => new THREE.SphereGeometry(rad, 9, 7);
 
   /** Put geometry into topic `t` at a point in the display's local frame. */
@@ -95,22 +92,19 @@ export function makeGoods(opts: {
         const w = new THREE.TorusGeometry(0.26, 0.03, 6, 16).rotateY(Math.PI / 2);
         put(t, 'metal', w, sx * 0.7, 0.27, 0, '#333333');
       }
-      put(t, 'metal', disc(0.27, 0.42, 18), -0.28, 1.06, 0, '#c9ccd0');
-      put(t, 'metal', disc(0.29, 0.03, 18), -0.28, 1.27, 0, '#d8dbe0');
-      put(t, 'food', disc(0.26, 0.01, 18), -0.28, 1.25, 0, '#c9782a');
+      put(t, 'metal', potGeo(0.27, 0.42), -0.28, 0.85, 0, '#c9ccd0');
+      put(t, 'texGloss', surfaceGeo(0.255, TILE.broth), -0.28, 1.22, 0, '#ffffff');
       steamSpots.push(new THREE.Vector3(-0.28, 1.3, 0).applyMatrix4(frame));
       // charcoal under the pot
       put(t, 'metal', disc(0.2, 0.12, 12), -0.28, 0.9, 0, '#2a2522');
-      for (let k = 0; k < 6; k++) put(t, 'china', bowl(0.08, 0.06), 0.25, 0.88 + k * 0.035, -0.1, '#f2efe6');
-      // bowls served: noodles and broth, a boiled egg, fish cake, crisp fritters
+      for (let k = 0; k < 6; k++) put(t, 'texGloss', bowlGeo(0.085, 0.065), 0.25, 0.845 + k * 0.03, -0.1, '#ffffff');
+      // bowls served: noodles in fish broth, half an egg, split-pea fritter, coriander
       for (const [x, z] of [
         [0.48, 0.12],
         [0.22, 0.16],
       ]) {
-        put(t, 'china', bowl(0.08, 0.06), x, 0.88, z, '#f2efe6');
-        put(t, 'food', disc(0.075, 0.01, 12), x, 0.905, z, '#c77a33');
-        put(t, 'food', blobGeo(0.025), x + 0.02, 0.915, z, '#f4e9c0');
-        put(t, 'food', mbox(0.05, 0.012, 0.03), x - 0.03, 0.915, z + 0.02, '#b8862e');
+        put(t, 'texGloss', bowlGeo(0.085, 0.065), x, 0.845, z, '#ffffff');
+        put(t, 'texGloss', surfaceGeo(0.075, TILE.broth), x, 0.9, z, '#ffffff', r() * 6);
       }
       put(t, 'plastic', mbox(0.3, 0.05, 0.2), 0.55, 0.87, -0.15, '#2e7d32');
       for (let k = 0; k < 8; k++) put(t, 'food', blobGeo(0.018), 0.45 + r() * 0.2, 0.9, -0.2 + r() * 0.1, '#7cb342');
@@ -122,15 +116,14 @@ export function makeGoods(opts: {
       for (let k = 0; k < 16; k++) {
         const a = r() * Math.PI * 2;
         const d = Math.sqrt(r()) * 0.2;
-        put('info:samosa', 'food', tri(0.06), -0.33 + Math.cos(a) * d, 0.8 + (0.2 - d) * 0.25, Math.sin(a) * d, jitter('#c98a35'), r() * 6, (r() - 0.5) * 0.5, r() * 6);
+        put('info:samosa', 'tex', samosaGeo(0.065, k), -0.33 + Math.cos(a) * d, 0.79 + (0.2 - d) * 0.25, Math.sin(a) * d, jitter('#ffffff', 0.15), r() * 6, (r() - 0.5) * 0.5, (r() - 0.5) * 0.5);
       }
       // a-kyaw: split-pea fritters, gourd fritters, a wok of hot oil on the stove
       put('info:akyaw', 'metal', disc(0.28, 0.03, 18), 0.33, 0.755, 0, '#c9ccd0');
       for (let k = 0; k < 14; k++) {
         const a = r() * Math.PI * 2;
         const d = Math.sqrt(r()) * 0.2;
-        const col = r() < 0.5 ? '#b56a24' : '#d79a3a';
-        put('info:akyaw', 'food', disc(0.05 + r() * 0.02, 0.02, 9), 0.33 + Math.cos(a) * d, 0.78 + (0.2 - d) * 0.15, Math.sin(a) * d, jitter(col), r() * 6, (r() - 0.5) * 0.6);
+        put('info:akyaw', 'tex', fritterGeo(0.055 + r() * 0.02, k, r() < 0.4 ? TILE.gourd : TILE.fritter), 0.33 + Math.cos(a) * d, 0.78 + (0.2 - d) * 0.15, Math.sin(a) * d, jitter('#ffffff', 0.15), r() * 6, (r() - 0.5) * 0.6);
       }
       put('info:akyaw', 'metal', disc(0.18, 0.3, 10), 0.98, 0.15 + 0.15, 0.05, '#3a3532');
       put('info:akyaw', 'metal', new THREE.SphereGeometry(0.26, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0.98, 0.58, 0.05, '#2a2624');
@@ -139,24 +132,22 @@ export function makeGoods(opts: {
     fruit: () => {
       const t = 'info:fruit';
       put(t, 'wood', mbox(1.5, 0.3, 0.7), 0, 0.15, 0, '#7a6048');
-      const basket = (x: number, z: number, col: string, n: number, size: number, sx = 1, sy = 1) => {
+      const basket = (x: number, z: number, kind: 'mango' | 'orange' | 'lime', n: number, size: number) => {
         put(t, 'wood', new THREE.CylinderGeometry(0.28, 0.22, 0.18, 14, 1, true), x, 0.39, z, '#a07a48');
         put(t, 'wood', disc(0.22, 0.02, 14), x, 0.31, z, '#a07a48');
         for (let k = 0; k < n; k++) {
           const a = r() * Math.PI * 2;
           const d = Math.sqrt(r()) * 0.2;
-          const g = blobGeo(size).scale(sx, sy, 1);
-          put(t, 'glossy', g, x + Math.cos(a) * d, 0.48 + (0.2 - d) * 0.35, z + Math.sin(a) * d, jitter(col, 0.18), r() * 6);
+          put(t, 'texGloss', fruitGeo(kind, size, k), x + Math.cos(a) * d, 0.48 + (0.2 - d) * 0.35, z + Math.sin(a) * d, jitter('#ffffff', 0.15), r() * 6, (r() - 0.5) * 0.6);
         }
       };
-      basket(-0.45, 0, '#f2b51f', 14, 0.055, 1.35, 1); // mangoes
-      basket(0.05, 0.05, '#e9832a', 16, 0.045); // oranges
-      basket(0.5, -0.02, '#86a83a', 18, 0.035); // limes
+      basket(-0.45, 0, 'mango', 14, 0.055);
+      basket(0.05, 0.05, 'orange', 16, 0.045);
+      basket(0.5, -0.02, 'lime', 18, 0.035);
       // bananas: hands of curved fingers hanging on a hook
       put(t, 'wood', mbox(0.04, 1.4, 0.04), 0.72, 0.7, -0.3, '#5a4030');
       for (let k = 0; k < 9; k++) {
-        const g = new THREE.CapsuleGeometry(0.022, 0.15, 3, 6).rotateZ(0.5);
-        put(t, 'glossy', g, 0.66 + (k % 3) * 0.035, 1.2 - Math.floor(k / 3) * 0.08, -0.25 + (r() - 0.5) * 0.05, jitter('#d7c23a'), (k % 3) * 0.4);
+        put(t, 'texGloss', bananaGeo(0.17, k), 0.66 + (k % 3) * 0.035, 1.2 - Math.floor(k / 3) * 0.08, -0.25 + (r() - 0.5) * 0.05, jitter('#ffffff', 0.12), (k % 3) * 0.4, 0, 0.4);
       }
     },
     longyi: () => {
@@ -181,13 +172,13 @@ export function makeGoods(opts: {
       lowTable(t, 1.2, 0.6, 0.68, '#7a5a3c');
       // the fermented leaves heaped on a tray, the crunchy bits in their own bowls
       put(t, 'metal', disc(0.3, 0.03, 18), -0.25, 0.715, 0, '#c9ccd0');
-      put(t, 'food', new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1), -0.25, 0.725, 0, '#4a5a22');
-      const bits = ['#d9b25a', '#c48a3a', '#efe0b0', '#8a4a2a', '#d65a2a'];
+      put(t, 'texGloss', heapGeo(0.24, 0.1, TILE.laphet, 1), -0.25, 0.725, 0, '#ffffff');
+      const bits = ['#ffffff', '#f0d8b0', '#fff4dc', '#d9a880', '#ffd0a0'];
       for (let k = 0; k < 5; k++) {
         const x = 0.15 + (k % 3) * 0.16;
         const z = k < 3 ? -0.12 : 0.12;
-        put(t, 'china', bowl(0.07, 0.05), x, 0.73, z, '#f2efe6');
-        put(t, 'food', disc(0.065, 0.012, 10), x, 0.745, z, bits[k]);
+        put(t, 'texGloss', bowlGeo(0.075, 0.055), x, 0.7, z, '#ffffff');
+        put(t, 'tex', heapGeo(0.062, 0.02, TILE.crunch, k), x, 0.735, z, bits[k]);
       }
       // packets, sealed
       for (let k = 0; k < 6; k++) put(t, 'glossy', mbox(0.12, 0.02, 0.18), -0.45 + k * 0.17, 0.705, 0.24, jitter(k % 2 ? '#2e6b2e' : '#c62828'), (r() - 0.5) * 0.3);
@@ -280,33 +271,34 @@ export function makeGoods(opts: {
     for (const [x, z] of [
       [0.1, 0.12],
       [-0.1, 0.12],
-    ])
-      put('info:greentea', 'china', new THREE.CylinderGeometry(0.025, 0.02, 0.045, 10), x, 0.025, z, '#f4f1ea');
+    ]) {
+      put('info:greentea', 'texGloss', cupGeo(0.028, 0.045), x, 0, z, '#ffffff');
+      put('info:greentea', 'texGloss', surfaceGeo(0.024, TILE.greentea), x, 0.036, z, '#ffffff');
+    }
     // milk tea, in cups on saucers
     for (const [x, z] of [
       [-0.22, -0.14],
       [0.22, 0.14],
     ]) {
-      put('info:tea', 'china', disc(0.055, 0.008, 12), x, 0.006, z, '#f4f1ea');
-      put('info:tea', 'china', new THREE.CylinderGeometry(0.035, 0.028, 0.06, 12, 1, true), x, 0.04, z, '#f4f1ea');
-      put('info:tea', 'food', disc(0.033, 0.004, 12), x, 0.066, z, '#c49a6a');
+      put('info:tea', 'texGloss', saucerGeo(0.06), x, 0, z, '#ffffff');
+      put('info:tea', 'texGloss', cupGeo(0.037, 0.06), x, 0.008, z, '#ffffff');
+      put('info:tea', 'texGloss', surfaceGeo(0.033, TILE.tea), x, 0.058, z, '#ffffff', r() * 6);
     }
     const pick = r();
     if (pick < 0.4) {
-      put('info:samosa', 'china', disc(0.09, 0.01, 14), 0.18, 0.006, -0.12, '#f4f1ea');
-      for (let k2 = 0; k2 < 3; k2++) put('info:samosa', 'food', tri(0.05), 0.16 + k2 * 0.03, 0.03, -0.12 + (k2 % 2) * 0.03, jitter('#c98a35'), r() * 6);
+      put('info:samosa', 'texGloss', saucerGeo(0.1), 0.18, 0, -0.12, '#ffffff');
+      for (let k2 = 0; k2 < 3; k2++) put('info:samosa', 'tex', samosaGeo(0.05, k2 + 20), 0.15 + k2 * 0.035, 0.022, -0.12 + (k2 % 2) * 0.03, jitter('#ffffff', 0.15), r() * 6);
     } else if (pick < 0.7) {
-      put('info:mohinga', 'china', bowl(0.08, 0.06), -0.18, 0.03, 0.1, '#f2efe6');
-      put('info:mohinga', 'food', disc(0.075, 0.01, 12), -0.18, 0.055, 0.1, '#c77a33');
-      put('info:mohinga', 'food', mbox(0.05, 0.012, 0.03), -0.16, 0.062, 0.1, '#b8862e');
+      put('info:mohinga', 'texGloss', bowlGeo(0.085, 0.065), -0.18, 0, 0.1, '#ffffff');
+      put('info:mohinga', 'texGloss', surfaceGeo(0.075, TILE.broth), -0.18, 0.055, 0.1, '#ffffff', r() * 6);
     } else {
-      put('info:laphet', 'china', disc(0.1, 0.012, 14), 0.18, 0.006, -0.1, '#f4f1ea');
-      put('info:laphet', 'food', new THREE.SphereGeometry(0.07, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1), 0.18, 0.012, -0.1, '#4f6a2a');
-      for (let k2 = 0; k2 < 8; k2++) put('info:laphet', 'food', blobGeo(0.01), 0.15 + r() * 0.06, 0.035, -0.12 + r() * 0.05, '#d9b25a');
+      put('info:laphet', 'texGloss', saucerGeo(0.11), 0.18, 0, -0.1, '#ffffff');
+      put('info:laphet', 'texGloss', heapGeo(0.055, 0.03, TILE.laphet, 7), 0.16, 0.012, -0.1, '#ffffff');
+      put('info:laphet', 'tex', heapGeo(0.04, 0.018, TILE.crunch, 8), 0.22, 0.012, -0.09, '#ffffff');
     }
     if (r() < 0.5) {
-      put('info:akyaw', 'china', disc(0.08, 0.01, 14), -0.2, 0.006, -0.12, '#f4f1ea');
-      for (let k2 = 0; k2 < 3; k2++) put('info:akyaw', 'food', disc(0.035, 0.015, 8), -0.21 + k2 * 0.025, 0.02, -0.13 + (k2 % 2) * 0.02, '#b56a24', 0, 0.2);
+      put('info:akyaw', 'texGloss', saucerGeo(0.09), -0.2, 0, -0.12, '#ffffff');
+      for (let k2 = 0; k2 < 3; k2++) put('info:akyaw', 'tex', fritterGeo(0.035, k2 + 30), -0.22 + k2 * 0.025, 0.02, -0.13 + (k2 % 2) * 0.02, jitter('#ffffff', 0.15), r() * 6, 0.2);
     }
   }
 
@@ -366,6 +358,8 @@ export function makeGoods(opts: {
     },
     dispose() {
       steamTex.dispose();
+      atlas.tex.dispose();
+      atlas.bump.dispose();
     },
   };
 }

@@ -22,6 +22,7 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
   const goods = makeGoods({ front, curb: curbH, shopfronts, teaSpots, teaTables, avoid: [...treeSpots, { x: home.doorX, z: home.doorZ, r: 3.5 }] });
   root.add(goods.root);
   const crowd = makeCrowd(140);
+  let lastT = 0;
   // people and traffic move, so the minimap's photo from above leaves them out
   crowd.group.userData.noMap = true;
   root.add(crowd.group);
@@ -91,13 +92,16 @@ export function yangonPlace(opts: { from?: 'home' } = {}): Place & { home: Yango
     // the quest: Phyo's teak door, a short walk down the left pavement
     pois: [{ id: 'home', x: home.doorX + 1.1, z: home.doorZ, r: 1.6 }],
     pickables: [...crowd.pickables, ...goods.pickables, ...traffic.pickables, pagoda],
+    // a photograph from elsewhere (the room's window) poses the people that camera sees
+    prepare: (camera) => crowd.draw(lastT, camera),
     update: (t, dt, camera, visitor) => {
       // big frame gaps (a hidden tab) shouldn't send everyone flying
       const step = Math.min(dt, 0.1);
       stepWalkers(walkers, step, walkOpts, visitor);
       traffic.step(step, visitor, walkers);
       goods.update(t);
-      crowd.draw(t);
+      crowd.draw(t, camera);
+      lastT = t;
       sounds.update(camera);
     },
     dispose: () => {

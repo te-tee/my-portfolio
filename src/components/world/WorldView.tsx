@@ -36,8 +36,13 @@ async function buildPlace(id: PlaceId, small: boolean, from: From, view: THREE.T
   if (id === 'meadow') return (await import('@/world/meadow')).meadowPlace({ reflect: !small });
   if (id === 'hildesheim') return (await import('@/world/hildesheim')).hildesheimPlace();
   if (id === 'room') return (await import('@/world/room')).roomPlace({ view, from: from === 'painting' || from === 'laptop' ? from : 'door' });
-  return (await import('@/world/yangon')).yangonPlace({ from: from === 'home' ? 'home' : undefined });
+  // the street's people come in a small pack; if it can't load, the street keeps its simple figures
+  const [yangon, { loadFolk }] = await Promise.all([import('@/world/yangon'), import('@/world/yangon/folk')]);
+  await loadFolk(PEOPLE);
+  return yangon.yangonPlace({ from: from === 'home' ? 'home' : undefined });
 }
+
+const PEOPLE = `${BASE}/world/people/people.glb`;
 
 const RESUME = `${BASE}/resume/PhyoWaiLin_CV.pdf`;
 
@@ -79,6 +84,8 @@ export default function WorldView() {
         window.dispatchEvent(new Event('world:ready'));
         return;
       }
+      // start fetching the people while the engine and the font load
+      void import('@/world/yangon/folk').then((m) => m.loadFolk(PEOPLE));
       const [{ Engine }, { loadMyanmarFont }] = await Promise.all([import('@/world/core/engine'), import('@/world/yangon/signs')]);
       await loadMyanmarFont(BASE);
       await painted();

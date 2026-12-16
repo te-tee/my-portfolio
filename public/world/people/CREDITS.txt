@@ -1,0 +1,8 @@
+People in the 3D world
+
+Bodies, faces and hair: Universal Base Characters (Standard) by Quaternius
+Animations: Universal Animation Library (Standard) by Quaternius
+https://quaternius.com
+Both released under CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
+
+Simplified, retextured and dressed for Yangon (longyi, aingyi, thanaka) for this site.
