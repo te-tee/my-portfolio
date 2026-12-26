@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { HIGHLIGHTS } from '@/content/film';
 import { useContent } from '@/content/useContent';
 import { useLang } from '@/lib/i18n';
 import { asset } from '@/lib/utils';
@@ -10,7 +11,7 @@ import { Button, Evidence, SwapIcon } from './ui';
 import { useUI } from './UIProvider';
 import Icon from './Icon';
 
-const HIGHLIGHTS = {
+const FACTS = {
   en: [
     { k: 'Education', v: 'MSc Data Analytics (Hildesheim, ongoing) · BSc Cyber Security, Distinction, WAM 84.88' },
     { k: 'Achievements', v: 'Lower Saxony State Scholarship · 3rd place Smart City Hackathon 2026 · Dean’s Merit Award' },
@@ -27,9 +28,10 @@ const core = ['Python', 'scikit-learn', 'PyTorch', 'SHAP', 'TypeScript', 'React'
 
 export default function RecruiterView({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { copyEmail } = useUI();
-  const { profile, languages, featured } = useContent();
+  const { profile, languages, projects } = useContent();
+  const best = projects.slice(0, HIGHLIGHTS);
   const { t, lang } = useLang();
-  const highlights = HIGHLIGHTS[lang];
+  const highlights = FACTS[lang];
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -108,7 +110,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
 
             <h3 className="display-md mt-10 text-xl">{t('Best work, one line each', 'Die besten Projekte, je eine Zeile')}</h3>
             <ul className="mt-3 grid gap-2 md:grid-cols-2">
-              {featured.map((p) => (
+              {best.map((p, i) => (
                 <li key={p.slug}>
                   <Link
                     href={`/work/${p.slug}`}
@@ -117,7 +119,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">
-                        <span className="slate mr-2 !text-[11px] text-faint">{String(featured.indexOf(p) + 1).padStart(2, '0')}</span>
+                        <span className="slate mr-2 !text-[11px] text-faint">{String(i + 1).padStart(2, '0')}</span>
                         {p.title}
                       </span>
                       {p.badge && <span className="slate rounded-full bg-accent px-2 py-0.5 !text-[11px] text-on-accent">{p.badge}</span>}
@@ -133,8 +135,11 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                 </li>
               ))}
             </ul>
+            <Link href="/projects" onClick={onClose} className="slate mt-4 inline-flex min-h-9 items-center gap-2 text-paper hover:text-accent">
+              {t(`All ${projects.length} projects`, `Alle ${projects.length} Projekte`)} <span aria-hidden>→</span>
+            </Link>
 
-            <div className="mt-10 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <Button href={profile.cv} variant="primary">
                 {t('Download CV', 'Lebenslauf (EN)')} <SwapIcon name="external" size={14} dir="ne" />
               </Button>
@@ -145,7 +150,7 @@ export default function RecruiterView({ open, onClose }: { open: boolean; onClos
                 LinkedIn <SwapIcon name="external" size={14} dir="ne" />
               </Button>
               <span className="ml-auto hidden md:block">
-                <Evidence source={t('All facts from CV', 'Alle Angaben laut Lebenslauf')} href={profile.cv} />
+                <Evidence source={t('Facts from CV and project repos', 'Angaben laut Lebenslauf und Projekt-Repos')} href={profile.cv} />
               </span>
             </div>
           </motion.div>

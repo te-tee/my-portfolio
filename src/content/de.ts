@@ -66,6 +66,9 @@ export const stackDe: Record<string, string> = {
   'Speech-to-text': 'Spracherkennung',
   'LEAF tests': 'LEAF-Tests',
   'Experiment design': 'Versuchsplanung',
+  'Concept matching (TF-IDF)': 'Konzeptabgleich (TF-IDF)',
+  'Rovo agent': 'Rovo-Agent',
+  'MCP server': 'MCP-Server',
 };
 
 export const languagesDe: Record<string, { name: string; level: string }> = {
@@ -81,6 +84,8 @@ export const sourceDe: Record<string, string> = {
   CV: 'Lebenslauf',
   backtest: 'Backtest',
   repo: 'Repo',
+  study: 'Studie',
+  estimate: 'Schätzung',
 };
 
 export const linkLabelDe: Record<string, string> = {
@@ -96,6 +101,61 @@ export type ProjectDe = Pick<Project, 'kicker' | 'hook' | 'summary' | 'when' | '
 };
 
 export const projectsDe: Record<string, ProjectDe> = {
+  'asked-and-answered': {
+    kicker: 'Atlassian Codegeist 2026 · Informationsfreiheitsanfragen in Jira',
+    hook: 'Das hat schon einmal jemand gefragt. Wo ist die Antwort?',
+    summary:
+      'Eine Forge-App für Jira Service Management und Confluence. Sie erkennt Frage für Frage, ob eine Anfrage nach dem Informationsfreiheitsgesetz schon beantwortet wurde, entwirft die Antwort aus der früheren und schickt nur das Neue an die zuständigen Teams.',
+    when: 'Dez. 2026',
+    problem: [
+      'In Großbritannien darf jeder bei seiner Kommune Informationen anfragen, und sie hat 20 Arbeitstage Zeit für die Antwort. Im Londoner Bezirk Barnet stiegen die Anfragen von 2022 bis 2025 um fast die Hälfte, während der Anteil fristgerechter Antworten von 95,9 % auf 91,6 % sank.',
+      'Viele dieser Fragen waren schon beantwortet. Die frühere Antwort gibt es, aber sie wird nicht rechtzeitig gefunden, und die Sachbearbeitung fängt wieder bei null an.',
+    ],
+    approach: [
+      {
+        title: 'Teil für Teil erkennen',
+        body: 'Jede Anfrage wird beim Eingang mit allen früheren Antworten abgeglichen. „Parking fines“ und „PCNs“ zählen als ein Konzept, und Jahre werden getrennt verglichen, damit Zahlen für 2024 nie als 2025 durchgehen. Jeder Treffer zeigt die Wörter, auf denen er beruht.',
+      },
+      {
+        title: 'Entwerfen, dann nur das Neue erfragen',
+        body: 'Die Antwort entsteht aus der früheren, mit einer Lücke für jeden neuen Teil. Jede Lücke geht als Jira-Unteraufgabe an das zuständige Team, und solange eine offen ist, lässt sich die Antwort nicht senden.',
+      },
+      {
+        title: 'Nichts Verstecktes geht raus',
+        body: 'Personenbezogene Angaben werden vor dem Senden entfernt, und jede Excel-, Word-, PDF- oder CSV-Datei wird zuerst geöffnet. Ein verstecktes Tabellenblatt, eine nachverfolgte Änderung oder Text unter einem schwarzen Balken hält sie auf.',
+      },
+      {
+        title: 'Mit Nachweis veröffentlichen',
+        body: 'Die Antwort kommt mit einem Fingerabdruck (einer Merkle-Wurzel mit Salt) in ein öffentliches Verzeichnis. So kann jeder prüfen, dass sie Wort für Wort dem entspricht, was gesendet wurde. Die nächste Person sieht sie schon beim Tippen, bevor sie eine Anfrage stellt.',
+      },
+    ],
+    metrics: [
+      { value: '36 %', label: 'der echten Anfragen in Barnet waren schon beantwortet (29 % bis 42 %)' },
+      { value: '6 von 10', label: 'sicheren Treffern stimmen nach der strengsten Zählung; zwei Personen nannten im Blindtest 88 % und 87 % nützlich' },
+      { value: '≈ 57.000 £', label: 'pro Jahr zurück für Barnet, wenn die Wiederverwendung die Hälfte der Zeit spart. Eine Schätzung, keine gemessene Ersparnis' },
+      { label: 'Datenabfluss: alles läuft auf Atlassian, auch das Modell' },
+    ],
+    decisions: [
+      {
+        title: 'Regeln finden, KI prüft',
+        why: 'Der Abgleich ist deterministisch und erklärt sich selbst. Claude läuft auf Atlassian und prüft nur, welche Teile eine frühere Antwort abdeckt. Ist das Modell nicht verfügbar, funktioniert trotzdem jede Ansicht.',
+      },
+      {
+        title: 'Den Test zuerst aufschreiben',
+        why: 'Wie Wiederholungen in den echten Verzeichnissen der beiden Kommunen gezählt werden, stand fest, bevor der Test lief: 36 % in Barnet, 20 % in Camden. Jedes bewertete Paar ist veröffentlicht, auch die schwächeren Ergebnisse.',
+      },
+      {
+        title: 'Die App schlägt vor, der Mensch sendet',
+        why: 'Ein Treffer kann falsch sein. Deshalb sendet die App nie von sich aus eine Antwort.',
+      },
+    ],
+    limits: [
+      'Noch nutzt keine Kommune die App. Die Ersparnis ist aus veröffentlichten Stunden- und Kostensätzen geschätzt, und wie viel Zeit die Wiederverwendung spart, ist eine Annahme.',
+      'Die Stichproben hinter den Trefferquoten hat ein KI-Modell anhand von Titeln und Daten bewertet. Zwei Personen haben danach 100 Paare blind geprüft und mehr davon als nützlich eingestuft. Genannt sind deshalb die strengeren Werte.',
+      'Die Kommune in der Demo der App ist erfunden. Die Zahlen stammen aus den veröffentlichten Verzeichnissen von Barnet und Camden.',
+    ],
+    demoHint: 'Wählen Sie eine Anfrage oder tippen Sie eine eigene, holen Sie den neuen Teil beim Team ein und fragen Sie dann dasselbe noch einmal.',
+  },
   telltale: {
     kicker: 'Erklärbare Anomalieerkennung · Fahrzeugtelemetrie',
     hook: 'Lügt der Sensor, oder ändert sich die Physik?',
@@ -155,7 +215,7 @@ export const projectsDe: Record<string, ProjectDe> = {
     kicker: 'Atlassian Codegeist 2026 · Release-Risiko-Engine für Jira',
     hook: 'Was wissen wir bereits, das auf ein Risiko hindeutet, und wer hat dieses Risiko akzeptiert?',
     summary:
-      'Eine Prüfung vor dem Release direkt in Jira: Sie macht aus vergangenen Incidents, Postmortems und Runbooks ein Urteil pro Änderung, prüft sich per Backtest an der eigenen Historie und führt einen manipulationserkennbaren Nachweis über jedes akzeptierte Risiko.',
+      'Eine Release-Prüfung direkt in Jira. Sie hält der nächsten Änderung die Lessons aus vergangenen Incidents vor, zeigt vor dem Akzeptieren eines Risikos den Incident-Bericht, den man schreiben müsste, und öffnet diesen signierten Bericht, falls das Risiko eintritt.',
     when: 'seit Dez. 2026',
     problem: [
       'Die meisten Ausfälle gehen auf Änderungen zurück, und die Warnzeichen sind meist schon dokumentiert: „Dieser Bereich ist vor 40 Tagen ausgefallen“, „Seat-Hold vor dem Weiterverkauf erneut prüfen“.',
@@ -172,23 +232,23 @@ export const projectsDe: Record<string, ProjectDe> = {
       },
       {
         title: 'Lessons, die sich selbst prüfen',
-        body: 'Endet eine Postmortem-Lesson mit `guard: seat_hold_minutes >= 5`, wird jede spätere Änderung mit einem niedrigeren Wert blockiert, und die Zeile wird zitiert.',
+        body: 'Endet eine Postmortem-Lesson mit `guard: seat_hold_minutes >= 5`, wird jede spätere Änderung mit einem niedrigeren Wert blockiert, und die Zeile wird zitiert. Dieselbe Regel stoppt einen Pull Request genau an der betroffenen Zeile.',
       },
       {
-        title: 'Verantwortetes Risiko',
-        body: 'Wer ein Risiko akzeptiert, muss es schriftlich begründen. Daraus entsteht ein Entscheidungseintrag, HMAC-signiert und mit dem vorherigen verkettet. Wird ein Eintrag an der App vorbei geändert, bricht die Kette.',
+        title: 'Erst den Bericht lesen, dann signieren',
+        body: 'Vor dem Akzeptieren eines Risikos liest man den Incident-Bericht, den man schreiben müsste, Zeile für Zeile aus dem letzten Incident übernommen. Man ergänzt den eigenen Plan und signiert. Geht es schief, öffnet sich der Bericht neben dem, was wirklich passiert ist.',
       },
     ],
     metrics: [
-      { label: 'vergangene Incidents, die es gemeldet hätte (Recall 80 %)' },
-      { label: 'explizite Regeln, jeder Befund mit Beleg verlinkt' },
-      { label: 'Aktionen, die Rovo-Agent und MCP-Server teilen' },
-      { label: 'Datenabfluss: kein Remote-Backend, kein externes LLM' },
+      { value: '92 %', label: 'der Stopps waren richtig, als eine Lesson über 65.719 echte Commits lief (199 von 217)' },
+      { value: '49,6 %', label: 'der durch Änderungen verursachten Incidents bei GitLab.com trafen einen Dienst, zu dem es schon ein Incident-Review gab (191 von 385)' },
+      { label: 'Incidents vorab gemeldet, auf der erfundenen Demo-Historie' },
+      { label: 'Datenabfluss: kein Remote-Backend, kein Modell außerhalb von Atlassian' },
     ],
     decisions: [
       {
-        title: 'Regeln entscheiden, KI erklärt',
-        why: 'Die KI kann keinen Befund hinzufügen, entfernen oder abschwächen. Ein prüfbares Urteil ist mehr wert als ein cleveres, das sich nicht prüfen lässt.',
+        title: 'Regeln entscheiden, KI entwirft nur',
+        why: 'Claude kann aus den Fakten eines Incidents eine Lesson entwerfen, ein Mensch gibt sie frei. Einen Befund hinzufügen, entfernen oder abschwächen kann die KI nicht. Ein prüfbares Urteil ist mehr wert als ein cleveres, das sich nicht prüfen lässt.',
       },
       {
         title: 'Signiertes, verkettetes Ledger',
@@ -200,8 +260,10 @@ export const projectsDe: Record<string, ProjectDe> = {
       },
     ],
     limits: [
-      'Die Precision liegt auf der Demo-Historie bei 40 %: Es warnt bewusst lieber einmal zu oft, als etwas zu übersehen.',
-      'Guards lesen nur Zeilen der Form `key = number`. Keine KI interpretiert Fließtext. Das hält es vorhersagbar, aber eng gefasst.',
+      'Es sagt nicht voraus, welche Änderung etwas kaputt macht. Ich habe das an GitLab.com und Apache Flink getestet, und vergangene Incidents waren kein ausreichend guter Hinweis. Deshalb gibt es keinen Risiko-Score.',
+      'Auf der erfundenen Demo-Historie gingen 40 % der Warnungen einem Incident voraus: Es warnt eher zu oft, als etwas zu übersehen.',
+      'Guards sind bewusst eng gefasst: eine Einstellung, eine Pflicht-Unteraufgabe, ein Label oder ein Stück Code. Keine KI interpretiert Fließtext.',
+      'Lessons über Code liefen über echte Commits, aber noch nicht an einem echten Pull Request.',
     ],
     demoHint: 'Gehen Sie in der Zeit zurück, um zu sehen, was das Team wusste, und versuchen Sie dann, das Ledger zu fälschen.',
   },

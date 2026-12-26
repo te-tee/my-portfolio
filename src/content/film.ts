@@ -1,10 +1,16 @@
 // The film layer: how the facts in site.ts / projects.ts are presented as a feature presentation.
-// Every date, grade and award here comes from the CV (public/resume/PhyoWaiLin_CV.pdf); nothing new is claimed.
+// Every date, grade and award here comes from the CV (public/resume/PhyoWaiLin_CV.pdf); projects newer than the CV
+// take their dates from their repository. Nothing new is claimed.
 
 export type Bi = { en: string; de: string };
 
-/** Season One running order (slugs from projects.ts). */
-export const season = ['telltale', 'flashback', 'umbra', 'electsg', 'procurement', 'hpo'] as const;
+/**
+ * Running order of all projects (slugs from projects.ts): the numbers on the site, the projects page and "next project".
+ * The first HIGHLIGHTS of them are shown on the main page and in the 30-second overview, so moving a slug up
+ * highlights it.
+ */
+export const season = ['asked-and-answered', 'flashback', 'telltale', 'procurement', 'umbra', 'hpo', 'electsg'] as const;
+export const HIGHLIGHTS = 4;
 
 /** Journey milestones. Dates as decimal years. */
 export type Clip = {
@@ -33,6 +39,7 @@ export const clips: Clip[] = [
   { track: 'award', start: d(2026, 11, 21), end: d(2026, 11, 21), title: { en: '3rd Place · Smart City Future Hackathon', de: '3. Platz · Smart City Future Hackathon' }, org: { en: 'Hi Zukunft & Metropolregion Hannover', de: 'Hi Zukunft & Metropolregion Hannover' }, place: 'de' },
   { track: 'work', start: d(2026, 11, 27), end: d(2026, 12, 10), title: { en: 'Telltale', de: 'Telltale' }, org: { en: 'Explainable anomaly detection', de: 'Erklärbare Anomalieerkennung' }, place: 'de', slug: 'telltale' },
   { track: 'work', start: d(2026, 12, 1), end: d(2026, 12, 31), title: { en: 'Flashback', de: 'Flashback' }, org: { en: 'Atlassian Codegeist 2026', de: 'Atlassian Codegeist 2026' }, place: 'de', slug: 'flashback' },
+  { track: 'work', start: d(2026, 12, 15), end: d(2026, 12, 22), title: { en: 'Asked & Answered', de: 'Asked & Answered' }, org: { en: 'Atlassian Codegeist 2026', de: 'Atlassian Codegeist 2026' }, place: 'de', slug: 'asked-and-answered' },
 ];
 
 export const placeName: Record<Clip['place'], Bi> = {

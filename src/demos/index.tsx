@@ -7,6 +7,7 @@ const Loading = () => <div className="h-[340px] animate-pulse rounded-2xl border
 
 // Each demo is its own chunk; client-only because they use canvas, WebCrypto and animation frames.
 const demos: Record<DemoKey, React.ComponentType> = {
+  'asked-and-answered': dynamic(() => import('./AskedDemo'), { ssr: false, loading: Loading }),
   telltale: dynamic(() => import('./TelltaleDemo'), { ssr: false, loading: Loading }),
   flashback: dynamic(() => import('./FlashbackDemo'), { ssr: false, loading: Loading }),
   umbra: dynamic(() => import('./UmbraDemo'), { ssr: false, loading: Loading }),

@@ -449,7 +449,7 @@ html.cut .curtain-bar { transform: scaleY(1); }
 /* ---------- Key art: hover previews ---------- */
 .ka * { transform-box: fill-box; transform-origin: center; }
 .ka .ka-draw, .ka .ka-pulse, .ka .ka-blink, .ka .ka-scan, .ka .ka-ripple, .ka .ka-step,
-.ka .ka-spin, .ka .ka-grow, .ka .ka-twinkle {
+.ka .ka-spin, .ka .ka-grow, .ka .ka-twinkle, .ka .ka-land {
   animation-play-state: paused;
   animation-iteration-count: infinite;
 }
@@ -470,6 +470,8 @@ html.cut .curtain-bar { transform: scaleY(1); }
 @keyframes ka-spin { to { transform: rotate(360deg); } }
 .ka .ka-grow { transform-origin: left center; animation: ka-grow 2.2s var(--ease-out-expo) infinite paused; }
 @keyframes ka-grow { 0% { transform: scaleX(1); } 20% { transform: scaleX(0.15); } 70%, 100% { transform: scaleX(1); } }
+.ka .ka-land { animation: ka-land 2.6s var(--ease-in-out-cubic) infinite paused; }
+@keyframes ka-land { 0% { transform: none; opacity: 1; } 10% { transform: none; opacity: 0; } 11% { transform: translateY(-90px); opacity: 0; } 45%, 100% { transform: none; opacity: 1; } }
 .ka .ka-twinkle { animation: ka-twinkle 1.2s ease-in-out infinite paused; }
 @keyframes ka-twinkle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.9); } }
 @media (prefers-reduced-motion: reduce) {

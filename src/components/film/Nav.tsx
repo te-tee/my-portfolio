@@ -2,7 +2,7 @@
 
 /**
  * Header: the name, the current section with a reading-progress line, the section links, EN/DE and
- * one button for the extras (music, light/dark, the 3D world). Mobile: a full-screen sheet with all of it. Links to another page go through the shutter cut (Curtain).
+ * one button for the extras (music, light/dark and, when it is linked, the 3D world). Mobile: a full-screen sheet with all of it. Links to another page go through the shutter cut (Curtain).
  */
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -71,8 +71,8 @@ function DoorGlyph() {
 }
 
 /**
- * The three extras behind one button: music, light/dark and the 3D world. `variant` 'panel' is the
- * desktop drop-down (rows), 'sheet' the mobile menu (three tiles).
+ * The extras behind one button: music, light/dark and the 3D world (while WORLD.linked). `variant` 'panel' is the
+ * desktop drop-down (rows), 'sheet' the mobile menu (tiles).
  */
 function Extras({ variant, onDone }: { variant: 'panel' | 'sheet'; onDone: () => void }) {
   const { t } = useLang();
@@ -86,7 +86,7 @@ function Extras({ variant, onDone }: { variant: 'panel' | 'sheet'; onDone: () =>
   const label = variant === 'panel' ? 'block text-[0.95rem] leading-tight text-paper' : 'slate block text-paper';
   const sub = variant === 'panel' ? 'slate mt-0.5 block !text-[10.5px] text-faint' : 'sr-only';
   return (
-    <div className={variant === 'panel' ? 'flex flex-col gap-0.5' : 'grid grid-cols-3 gap-2'}>
+    <div className={variant === 'panel' ? 'flex flex-col gap-0.5' : cx('grid gap-2', WORLD.linked ? 'grid-cols-3' : 'grid-cols-2')}>
       <button
         type="button"
         role={variant === 'panel' ? 'menuitemcheckbox' : undefined}
@@ -126,15 +126,17 @@ function Extras({ variant, onDone }: { variant: 'panel' | 'sheet'; onDone: () =>
           <span className={sub}>{dark ? t('Warm paper', 'Warmes Papier') : t('Steel and amber', 'Stahl und Bernstein')}</span>
         </span>
       </button>
-      <Link href="/world/" role={variant === 'panel' ? 'menuitem' : undefined} onClick={onDone} className={row}>
-        <span className={dot()}>
-          <DoorGlyph />
-        </span>
-        <span>
-          <span className={label}>{t(WORLD.en, WORLD.de)}</span>
-          <span className={sub}>{t(WORLD.subEn, WORLD.subDe)}</span>
-        </span>
-      </Link>
+      {WORLD.linked && (
+        <Link href="/world/" role={variant === 'panel' ? 'menuitem' : undefined} onClick={onDone} className={row}>
+          <span className={dot()}>
+            <DoorGlyph />
+          </span>
+          <span>
+            <span className={label}>{t(WORLD.en, WORLD.de)}</span>
+            <span className={sub}>{t(WORLD.subEn, WORLD.subDe)}</span>
+          </span>
+        </Link>
+      )}
     </div>
   );
 }
@@ -175,7 +177,7 @@ function ExtrasMenu() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls="extras-menu"
-        aria-label={t('More: music, light or dark, the 3D world', 'Mehr: Musik, hell oder dunkel, die 3D-Welt')}
+        aria-label={WORLD.linked ? t('More: music, light or dark, the 3D world', 'Mehr: Musik, hell oder dunkel, die 3D-Welt') : t('More: music, light or dark', 'Mehr: Musik, hell oder dunkel')}
         className={cx(
           'relative grid size-9 place-items-center rounded-full border transition-[border-color,color,transform] hover:scale-[1.06]',
           open ? 'border-paper text-paper' : 'border-line-2 text-paper hover:border-paper',
@@ -214,6 +216,7 @@ export default function Nav() {
   const { openRecruiter } = useUI();
   const path = usePathname();
   const home = path === '/';
+  const list = path.startsWith('/projects');
   const progress = usePageProgress();
   const [active, setActive] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -264,6 +267,8 @@ export default function Nav() {
   }, [menu]);
 
   const scene = SCENES.find((s) => s.id === active);
+  // which section link is lit: the one on screen at home, Projects on the full list, none on a project's page
+  const lit = home ? active : list ? 'work' : null;
 
   return (
     <>
@@ -285,7 +290,7 @@ export default function Nav() {
         </Link>
 
         <p aria-hidden className="slate hidden items-center gap-3 text-paper/60 md:flex">
-          <span className="w-28 truncate text-right text-paper">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : t('Project', 'Projekt')}</span>
+          <span className="w-28 truncate text-right text-paper">{home ? (scene ? t(scene.en, scene.de) : t('Intro', 'Intro')) : list ? t('All projects', 'Alle Projekte') : t('Project', 'Projekt')}</span>
           <span className="relative h-px w-24 bg-paper/20">
             <span className="absolute inset-y-0 left-0 bg-paper" style={{ width: `${Math.round(progress * 1000) / 10}%` }} />
           </span>
@@ -296,7 +301,7 @@ export default function Nav() {
           <ul className="flex items-center gap-5 leading-none">
             {SCENES.slice(0, 4).map((s) => (
               <li key={s.id}>
-                <Link href={`/#${s.id}`} className={cx('slate block whitespace-nowrap transition-colors hover:text-paper', active === s.id ? 'text-paper' : 'text-paper/55')}>
+                <Link href={`/#${s.id}`} className={cx('slate block whitespace-nowrap transition-colors hover:text-paper', lit === s.id ? 'text-paper' : 'text-paper/55')}>
                   {t(s.en, s.de)}
                 </Link>
               </li>
@@ -352,7 +357,7 @@ export default function Nav() {
                       window.__lenis?.start();
                       scrollToId(s.id);
                     }}
-                    className={cx('flex items-baseline justify-between py-3', active === s.id ? 'text-accent' : 'text-paper')}
+                    className={cx('flex items-baseline justify-between py-3', lit === s.id ? 'text-accent' : 'text-paper')}
                   >
                     <span className="display text-[min(11vw,3.4rem)] uppercase">{t(s.en, s.de)}</span>
                     <span className="slate text-faint">0{i + 1}</span>

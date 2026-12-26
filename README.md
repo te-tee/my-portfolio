@@ -11,12 +11,14 @@ A portfolio for a machine-learning and security engineer, designed to feel cinem
 |---|---|
 | **Intro** | A point cloud that finds a shape, then converges on the name. About 13,000 points start as a loose 3D cloud circling the middle, gather into a shape (it always opens on a neural network; clicks move on to a black hole, a robot and a loss landscape where gradient descent rolls into the minimum) and then descend onto the letters with momentum, overshooting a little and settling like an optimiser. The corner readout follows the loss down to "converged". Hover pushes points aside but the name only dents; click breaks the name into the next shape. Scrolling condenses the points into a small robot, gradually, carrying on into the next section. |
 | **About** | One sentence that lights up word by word as you scroll, then three short facts. |
-| **Projects** | Six projects on a horizontal rail driven by vertical scroll (desktop). Each card has **generative artwork** drawn from what the project does, and it **animates on hover** as a preview (signals redraw, rings ripple, the ring of signers turns…). |
+| **Projects** | The highlights, four of the seven projects, on a horizontal rail driven by vertical scroll (desktop); the last card leads to the full list. Each card has **generative artwork** drawn from what the project does, and it **animates on hover** as a preview (signals redraw, rings ripple, the ring of signers turns…). |
 | **Journey** | A route across a dotted map (Natural Earth land, drawn as points): Yangon → Singapore → Bangkok → Hildesheim. Scrolling flies the camera between cities while the route draws itself; at each stop the education, projects and achievements land one by one as pins and rows. Achievements are amber and pulse. Each of the four countries has its own colour. The rail (city and country) stays pinned to the bottom and sinks away as the section ends, and older milestones fold away upwards to make room for new ones. |
-| **Skills** | A two-sided graph: skills on one side, the six projects on the other. Point at a skill to draw its edges to the projects that used it, or at a project to light the skills it took. Untouched, it walks through the skills by itself. |
+| **Skills** | A two-sided graph: skills on one side, all projects on the other. Point at a skill to draw its edges to the projects that used it, or at a project to light the skills it took. Untouched, it walks through the skills by itself. |
 | **Motto** | "Good models explain themselves." Break it sets the learning rate to 10: the letters diverge and fly apart, the loss climbs to NaN and errors stack up, and the page holds still until you press Fix it (or Esc). Then every letter descends home and the loss converges. |
 | **Contact** | Availability, email (click to copy), LinkedIn, GitHub, CV, and a contact card, all on one screen. The robot lands on the card and, as you scroll, its dots spread into a dot-matrix portrait before the photo comes through; scroll back up and the photo condenses into the robot again. |
 | **Robot** | The small robot from the intro lives in the bottom-right corner. It takes a few steps out of its corner now and then, and lifts off on two small jets while the page scrolls (arms up, feet dangling), landing with a squash when the scroll settles. Head, antenna, arms and body sit on soft springs, so every move follows through. It reacts as each section starts (a hop, a face, "hi!", "!!", "??"), perches beside the motto and gets dizzy when it breaks, and ends its trip on the contact card. |
+
+**All projects** (`/projects`): every project as one row, with its question, one result and its links.
 
 **Project pages** (`/work/[slug]`): overview → **live demo** → how it works → results (with evidence) → key decisions → limitations → next project.
 
@@ -52,16 +54,17 @@ Pushing to `main` deploys via `.github/workflows/nextjs.yml`.
 ## Editing content
 - `src/content/site.ts`: profile, skills (with the projects each skill was used in), languages
 - `src/content/projects.ts`: projects: hook, summary, how it works, metrics with evidence links, decisions, limits
-- `src/content/film.ts`: project order and the journey milestones (dates from the CV); `public/map-dots.json`: land points for the journey map
+- `src/content/film.ts`: project order (`season`; the first `HIGHLIGHTS` of them are on the main page) and the journey milestones (dates from the CV, newer projects from their repositories); `public/map-dots.json`: land points for the journey map
+- `src/lib/shutter.ts`: `WORLD.linked` puts the 3D world's button and menu entry back (the page itself is always built at `/world/`)
 - `src/content/de.ts`: German prose. UI strings sit next to their markup as `t('English', 'Deutsch')`.
 
 ## Structure
 ```
-src/app/                 routes: home, /work/[slug], 404, OG image, sitemap, robots
+src/app/                 routes: home, /projects, /work/[slug], /world, 404, OG image, sitemap, robots
 src/components/film/     the sections: TitleSequence + ShapeCloud (intro), Logline (about), Season +
                          KeyArt (projects), Journey (journey map), Credits
-                         (skills), Motto, PostCredits + ContactCard (contact), Episode (project page), Nav, Reveal
+                         (skills), Motto, PostCredits + ContactCard (contact), AllProjects (/projects), Episode (project page), Nav, Reveal
 src/components/system/   Ambient (background), SmoothScroll (Lenis), Cursor, Curtain (shutter), Companion (robot)
-src/demos/               the six playable demos
+src/demos/               the seven playable demos
 src/lib/                 i18n, scroll progress, timecode/clock, theme tokens for canvas
 ```

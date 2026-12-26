@@ -12,8 +12,12 @@
  */
 import { projects } from '@/content/projects';
 
-/** The 3D world's name, on the shutter and in the menu. */
+/**
+ * The 3D world's name, on the shutter and in the menu. `linked` puts its button in the contact section and its entry in
+ * the menu; while it is false the page is still built at /world/, but nothing on the site leads there.
+ */
 export const WORLD = {
+  linked: false,
   en: 'Through the door',
   de: 'Durch die Tür',
   subEn: 'A small 3D walk from Yangon',
@@ -28,6 +32,7 @@ const de = () => document.documentElement.lang === 'de';
 export function labelFor(path: string) {
   const p = path.replace(/^\/my-portfolio/, '').replace(/\/$/, '') || '/';
   if (p.startsWith('/world')) return WORLD.word;
+  if (p === '/projects') return de() ? 'Projekte' : 'Projects';
   const m = p.match(/^\/work\/([^/]+)/);
   if (m) return projects.find((x) => x.slug === m[1])?.title ?? (de() ? 'Projekt' : 'Project');
   if (p === '/') return 'Portfolio';

@@ -1,7 +1,7 @@
 // Project case studies. Facts come from the CV and each repo's README;
 // every metric carries the source a reviewer can check.
 
-export type DemoKey = 'telltale' | 'flashback' | 'umbra' | 'electsg' | 'procurement' | 'hpo';
+export type DemoKey = 'asked-and-answered' | 'telltale' | 'flashback' | 'umbra' | 'electsg' | 'procurement' | 'hpo';
 
 export type Metric = { value: string; label: string; source: string; href?: string };
 
@@ -25,10 +25,55 @@ export type Project = {
   video?: string; // YouTube id
   demo?: DemoKey;
   demoHint?: string;
-  featured: boolean;
 };
 
 export const projects: Project[] = [
+  {
+    slug: 'asked-and-answered',
+    title: 'Asked & Answered',
+    kicker: 'Atlassian Codegeist 2026 · freedom of information requests in Jira',
+    hook: 'Someone has asked this before. Where is the answer?',
+    summary:
+      'A Forge app for Jira Service Management and Confluence that spots when a freedom of information request has been answered before, question by question. It drafts the reply from the earlier answer and sends only what is new to the teams that hold it.',
+    when: 'Dec 2026',
+    badge: 'Codegeist 2026',
+    accent: '#7fd6c2',
+    stack: ['JavaScript', 'React', 'Atlassian Forge', 'Jira Service Management · Confluence', 'Concept matching (TF-IDF)', 'Forge LLMs (Claude)', 'Rovo agent', 'MCP server', 'Teamwork Graph'],
+    problem: [
+      'Anyone in the UK can ask a council for information, and the council has 20 working days to answer. In Barnet, a London borough, requests rose by almost half from 2022 to 2025, while on-time answers fell from 95.9% to 91.6%.',
+      'Many of those questions had been answered before. The earlier answer exists, but it is not found in time, so an officer starts again from zero.',
+    ],
+    approach: [
+      { title: 'Spot it, part by part', body: 'Each request is matched against every earlier answer the moment it arrives. "Parking fines" and "PCNs" count as one concept, and years are compared separately, so figures for 2024 never pass as 2025. Every match shows the words it matched on.' },
+      { title: 'Draft, then ask only for what is new', body: 'The reply is written from the earlier answer, with a gap for each new part. Each gap goes to the team that holds it as a Jira sub-task, and the reply cannot be sent until the gaps are filled.' },
+      { title: 'Nothing hidden goes out', body: 'Personal details are taken out before sending, and every Excel, Word, PDF or CSV file is opened first. A hidden sheet, a tracked change or words left under a black box stop it.' },
+      { title: 'Publish it with proof', body: 'The answer goes on a public log with a fingerprint (a salted Merkle root), so anyone can check it is word for word what was sent. The next person sees it while typing, before they send a request.' },
+    ],
+    metrics: [
+      { value: '36%', label: 'of real requests in Barnet had been answered before (29% to 42%)', source: 'study', href: 'https://github.com/te-tee/asked-and-answered/blob/main/docs/proof/SUMMARY.md' },
+      { value: '6 in 10', label: 'confident matches are right by the strictest count; two people judging blind called 88% and 87% useful', source: 'study', href: 'https://github.com/te-tee/asked-and-answered/blob/main/docs/proof/PRECISION.md' },
+      { value: '≈ £57k', label: 'a year back for Barnet if reuse saves half the time. An estimate, not a measured saving', source: 'estimate', href: 'https://github.com/te-tee/asked-and-answered/blob/main/docs/proof/SAVINGS.md' },
+      { value: '0', label: 'egress: everything runs on Atlassian, the model included', source: 'README', href: 'https://github.com/te-tee/asked-and-answered' },
+    ],
+    decisions: [
+      { title: 'Rules match, AI checks', why: 'The matcher is deterministic and explains itself. Claude, running on Atlassian, only checks which parts an earlier answer covers. If the model is unavailable, every screen still works.' },
+      { title: 'Write the test down first', why: 'How repeats would be counted on the two councils’ real logs was fixed before the test was run: 36% in Barnet, 20% in Camden. Every judged pair is published, including the weaker results.' },
+      { title: 'The app suggests, the officer sends', why: 'A match can be wrong. So the app never sends a reply on its own.' },
+    ],
+    limits: [
+      'No council uses it yet. The saving is estimated from published hours and pay rates, and how much time reuse saves is an assumption.',
+      'The samples behind the match rates were judged by an AI model from titles and dates. Two people then checked 100 pairs blind and called more of them useful, so the stricter figures are quoted.',
+      'The council in the app’s demo is fictional. The figures come from the published logs of Barnet and Camden.',
+    ],
+    links: [
+      { label: 'Live demo', href: 'https://te-tee.github.io/asked-and-answered/' },
+      { label: 'Demo video', href: 'https://youtu.be/lR1rg25mGbc' },
+      { label: 'GitHub', href: 'https://github.com/te-tee/asked-and-answered' },
+    ],
+    video: 'lR1rg25mGbc',
+    demo: 'asked-and-answered',
+    demoHint: 'Pick a request or type your own, get the new part from its team, then ask the same again.',
+  },
   {
     slug: 'telltale',
     title: 'Telltale',
@@ -72,7 +117,6 @@ export const projects: Project[] = [
     ],
     demo: 'telltale',
     demoHint: 'Inject a sensor dropout or brake fade and watch the detector decide.',
-    featured: true,
   },
   {
     slug: 'flashback',
@@ -80,11 +124,11 @@ export const projects: Project[] = [
     kicker: 'Atlassian Codegeist 2026 · release-risk engine for Jira',
     hook: 'What do we already know that says this could break, and who accepted that risk?',
     summary:
-      'A pre-release check inside Jira that turns past incidents, postmortems and runbooks into one verdict per change, backtests itself on your own history, and keeps a tamper-evident record of every accepted risk.',
+      'A release check inside Jira. It puts the lessons from past incidents in front of the next change, shows you the incident report you would be writing before you accept a risk, and opens that signed report if the risk comes true.',
     when: 'Dec 2026 – now',
     badge: 'Codegeist 2026',
     accent: '#ffc65c',
-    stack: ['TypeScript', 'React', 'Atlassian Forge', 'Jira · JSM · Confluence', 'Rovo agent', 'MCP server', 'HMAC-SHA256'],
+    stack: ['JavaScript', 'React', 'Atlassian Forge', 'Jira · JSM · Confluence', 'Forge LLMs (Claude)', 'Rovo agent', 'MCP server', 'HMAC-SHA256'],
     problem: [
       'Most outages come from changes, and the warning signs are usually already written down: "this area broke 40 days ago", "re-check the seat hold before resale".',
       'Reviewers see the code, not that context. It is scattered across Jira, JSM and Confluence. When a risk is waved through, nobody records who decided it was acceptable.',
@@ -92,31 +136,34 @@ export const projects: Project[] = [
     approach: [
       { title: 'Eight explicit rules', body: 'Active fire, unfinished dependency, lesson broken, owner not involved, stale runbook, no rollback plan and more. Any must-fix → Blocked, any should → Ship with care.' },
       { title: 'Prove it first: the timeline', body: 'Drag back to any day and the map rebuilds with only what the team knew then. A what-if panel recomputes recall and precision as you change rules.' },
-      { title: 'Lessons that check themselves', body: 'End a postmortem lesson with `guard: seat_hold_minutes >= 5` and any later change setting a lower value is Blocked, with the line quoted.' },
-      { title: 'Accountable risk', body: 'Accepting a risk needs a written reason and becomes a decision record, HMAC-signed and chained to the previous entry. Edit one behind the app’s back and the chain breaks.' },
+      { title: 'Lessons that check themselves', body: 'End a postmortem lesson with `guard: seat_hold_minutes >= 5` and any later change setting a lower value is Blocked, with the line quoted. The same rule fails a pull request on the exact line.' },
+      { title: 'Read the report, then sign', body: 'Before you accept a risk, you read the incident report you would be writing, copied line by line from the last incident. You add your plan and sign. If it goes wrong, the report opens next to what really happened.' },
     ],
     metrics: [
-      { value: '4 / 5', label: 'past incidents it would have flagged (recall 80%)', source: 'backtest', href: 'https://github.com/te-tee/Flashback' },
-      { value: '8', label: 'explicit rules, each finding linked to evidence', source: 'README', href: 'https://github.com/te-tee/Flashback' },
-      { value: '9', label: 'actions shared by the Rovo agent and MCP server', source: 'README', href: 'https://github.com/te-tee/Flashback' },
-      { value: '0', label: 'egress: no remote backend, no external LLM', source: 'README', href: 'https://github.com/te-tee/Flashback' },
+      { value: '92%', label: 'of stops were right when one lesson ran over 65,719 real commits (199 of 217)', source: 'study', href: 'https://github.com/te-tee/Flashback/blob/main/docs/code-rule-result.md' },
+      { value: '49.6%', label: 'of GitLab.com’s change-caused incidents hit a service that already had an incident review (191 of 385)', source: 'study', href: 'https://github.com/te-tee/Flashback/blob/main/docs/gitlab-result.md' },
+      { value: '4 / 5', label: 'incidents warned about beforehand, on the made-up demo history', source: 'backtest', href: 'https://github.com/te-tee/Flashback/blob/main/FACTS.md' },
+      { value: '0', label: 'egress: no remote backend, no model outside Atlassian', source: 'README', href: 'https://github.com/te-tee/Flashback' },
     ],
     decisions: [
-      { title: 'Rules decide, AI explains', why: 'The AI cannot add, drop or soften a finding. A verdict you can audit beats a clever one you cannot.' },
+      { title: 'Rules decide, AI only drafts', why: 'Claude can draft a lesson from an incident’s facts, and a person approves it. It cannot add, drop or soften a finding. A verdict you can audit beats a clever one you cannot.' },
       { title: 'Signed, chained ledger', why: 'Accepted risks are HMAC-signed with a key only the app holds. Forged entries stop counting instead of silently passing.' },
       { title: 'Fail open on the release gate', why: 'If Flashback itself errors, it never blocks a release. A safety tool must not become the outage.' },
     ],
     limits: [
-      'Precision is 40% on the demo history: it over-warns rather than misses, by design.',
-      'Guards only read `key = number` lines. No AI interprets prose, which keeps it predictable but narrow.',
+      'It does not predict which change will break. I tested that on GitLab.com and Apache Flink, and past incidents were not a good enough guide, so there is no risk score.',
+      'On the made-up demo history, 40% of its warnings came before an incident: it over-warns rather than misses.',
+      'Guards are narrow on purpose: a setting, a required subtask or label, or a piece of code. No AI interprets prose.',
+      'Lessons about code have run over real commits, but not yet on a real pull request.',
     ],
     links: [
       { label: 'Live demo', href: 'https://te-tee.github.io/Flashback/' },
+      { label: 'Demo video', href: 'https://youtu.be/FF1Ag87xvQg' },
       { label: 'GitHub', href: 'https://github.com/te-tee/Flashback' },
     ],
+    video: 'FF1Ag87xvQg',
     demo: 'flashback',
     demoHint: 'Drag back in time to see what the team knew, then try to forge the ledger.',
-    featured: true,
   },
   {
     slug: 'umbra',
@@ -157,7 +204,6 @@ export const projects: Project[] = [
     video: 'BUvIndKWQ-k',
     demo: 'umbra',
     demoHint: 'Drag the nurse and the shield. Swing the C-arm. Watch your dose.',
-    featured: true,
   },
   {
     slug: 'electsg',
@@ -205,7 +251,6 @@ export const projects: Project[] = [
     links: [{ label: 'GitHub', href: 'https://github.com/te-tee/ElectSG' }],
     demo: 'electsg',
     demoHint: 'Cast a ballot inside the ring, then try to vote twice.',
-    featured: true,
   },
   {
     slug: 'procurement',
@@ -240,7 +285,6 @@ export const projects: Project[] = [
     links: [{ label: 'GitHub', href: 'https://github.com/te-tee/Procurement-AI-Agent' }],
     demo: 'procurement',
     demoHint: 'Re-weight the criteria. The ranking explains itself, but you decide.',
-    featured: true,
   },
   {
     slug: 'hpo',
@@ -268,9 +312,7 @@ export const projects: Project[] = [
     links: [],
     demo: 'hpo',
     demoHint: 'Same budget, two strategies. Race them.',
-    featured: true,
   },
 ];
 
-export const featured = projects.filter((p) => p.featured);
 export const getProject = (slug: string) => projects.find((p) => p.slug === slug);

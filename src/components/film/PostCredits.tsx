@@ -65,9 +65,11 @@ export default function PostCredits() {
               <button type="button" onClick={openRecruiter} className="btn slate inline-flex h-11 items-center rounded-full bg-paper px-5 text-ink hover:bg-accent">
                 {t('30-second overview', '30-Sekunden-Überblick')}
               </button>
-              <Link href="/world/" className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 text-paper hover:border-paper">
-                {t(WORLD.en, WORLD.de)} <span aria-hidden>→</span>
-              </Link>
+              {WORLD.linked && (
+                <Link href="/world/" className="btn slate inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-5 text-paper hover:border-paper">
+                  {t(WORLD.en, WORLD.de)} <span aria-hidden>→</span>
+                </Link>
+              )}
             </div>
           </div>
           {/* the robot's last stop */}

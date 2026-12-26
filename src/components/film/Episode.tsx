@@ -9,7 +9,6 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
-import { season } from '@/content/film';
 import { Evidence, SmartLink } from '@/components/ui';
 import { CutLink } from '@/components/system/Curtain';
 import { scrollToId } from '@/lib/scroll';
@@ -17,6 +16,7 @@ import { cx } from '@/lib/utils';
 import Demo from '@/demos';
 import KeyArt from './KeyArt';
 import { Heading, Scramble } from './Reveal';
+import PageFooter from './PageFooter';
 import YouTube from './YouTube';
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -35,8 +35,7 @@ function Act({ id, n, title, children }: { id: string; n: number; title: string;
 
 export default function Episode({ slug }: { slug: string }) {
   const { t } = useLang();
-  const { projects } = useContent();
-  const order = season.map((s) => projects.find((p) => p.slug === s)!);
+  const { projects: order } = useContent();
   const i = order.findIndex((p) => p.slug === slug);
   const p = order[i];
   const next = order[(i + 1) % order.length];
@@ -83,7 +82,7 @@ export default function Episode({ slug }: { slug: string }) {
 
         <div className="relative mx-auto w-full max-w-[1600px] px-[5vw]">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1.2, delay: 0.25, ease }}>
-            <CutLink href="/#work" className="slate text-faint hover:text-paper">
+            <CutLink href="/projects" className="slate text-faint hover:text-paper">
               ← {t('All projects', 'Alle Projekte')}
             </CutLink>
             <p className="slate mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 text-faint">
@@ -258,12 +257,7 @@ export default function Episode({ slug }: { slug: string }) {
         </div>
       </CutLink>
 
-      <footer className="slate mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 border-t border-line px-[5vw] py-8 text-faint">
-        <span>© 2026 Phyo Wai Lin</span>
-        <CutLink href="/#contact" className="hover:text-paper">
-          {t('Get in touch', 'Kontakt aufnehmen')} →
-        </CutLink>
-      </footer>
+      <PageFooter />
     </article>
   );
 }
