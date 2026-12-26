@@ -1,6 +1,6 @@
 /**
  * Generative key art: one poster per episode, drawn from what the project actually does
- * (signals that disagree, a hash chain, a dose field, a ring of signers, scored bids, grid vs random).
+ * (a log of requests as a city, signals that disagree, a hash chain, a dose field, a ring of signers, scored bids, grid vs random).
  * Deterministic SVG, so server and client render the same poster.
  */
 import { mulberry32 } from '@/lib/utils';
@@ -11,6 +11,39 @@ const COLD = 'rgb(var(--cold))';
 const AMBER = 'var(--accent)';
 const PAPER = 'var(--paper)';
 const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** A council's log as a city: one tower per subject, one floor per time it was asked. A new request lands on the tallest. */
+function Asked() {
+  const rnd = mulberry32(11);
+  const n = 5, hw = 33, hh = 17, fl = 15;
+  const floors = Array.from({ length: n * n }, () => 1 + Math.floor(rnd() ** 2.2 * 6));
+  const top = 2 * n + 2; // the subject people keep asking about
+  floors[top] = 11;
+  return (
+    <>
+      {floors.map((f, k) => {
+        const i = k % n, j = Math.floor(k / n);
+        const cx = 200 + (i - j) * hw, cy = 300 + (i + j) * hh;
+        const w = hw - 5, d = hh - 2.6, y = cy - f * fl;
+        const hot = k === top;
+        const col = hot ? AMBER : COLD;
+        const roof = (yy: number) => `M${cx} ${r2(yy - d)} L${cx + w} ${r2(yy)} L${cx} ${r2(yy + d)} L${cx - w} ${r2(yy)}Z`;
+        return (
+          <g key={k} stroke={col} strokeWidth={hot ? 1.5 : 1} strokeLinejoin="round">
+            <path d={`M${cx - w} ${r2(y)} L${cx} ${r2(y + d)} L${cx + w} ${r2(y)} V${r2(cy)} L${cx} ${r2(cy + d)} L${cx - w} ${r2(cy)}Z`} fill="var(--ink-2)" />
+            <path d={roof(y)} fill={col} fillOpacity={hot ? 0.35 : 0.14} />
+            <path
+              d={`M${cx} ${r2(y + d)} V${r2(cy + d)} ${Array.from({ length: f - 1 }, (_, q) => `M${cx - w} ${r2(y + (q + 1) * fl)} L${cx} ${r2(y + d + (q + 1) * fl)} L${cx + w} ${r2(y + (q + 1) * fl)}`).join(' ')}`}
+              fill="none"
+              opacity={hot ? 0.8 : 0.45}
+            />
+            {hot && <path className="ka-land" d={roof(y - fl)} fill={AMBER} />}
+          </g>
+        );
+      })}
+    </>
+  );
+}
 
 function Telltale() {
   const rnd = mulberry32(7);
@@ -51,7 +84,7 @@ function Flashback() {
         return (
           <g key={i}>
             {i < n - 1 && <line x1={x} y1={r2(y)} x2={nx} y2={r2(ny)} stroke={broken ? AMBER : COLD} strokeWidth="1.4" strokeDasharray={broken ? '3 6' : undefined} />}
-            <rect className="ka-blink" style={{ animationDelay: `${i * 0.18}s` }} x={x - 11} y={r2(y - 11)} width="22" height="22" rx="3" fill="var(--ink)" stroke={broken ? AMBER : COLD} strokeWidth="1.4" transform={`rotate(45 ${x} ${r2(y)})`} />
+            <rect className="ka-blink" style={{ animationDelay: `${i * 0.18}s` }} x={x - 11} y={r2(y - 11)} width="22" height="22" rx="3" fill="var(--ink)" stroke={broken ? AMBER : COLD} strokeWidth="1.4" transform="rotate(45)" />
           </g>
         );
       })}
@@ -155,6 +188,7 @@ function Hpo() {
 }
 
 const ART: Record<string, () => React.ReactElement> = {
+  'asked-and-answered': Asked,
   telltale: Telltale,
   flashback: Flashback,
   umbra: Umbra,

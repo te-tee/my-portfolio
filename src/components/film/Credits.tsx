@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Skills · a two-sided graph. Skills on one side, the six projects on the other, and the edges
+ * Skills · a two-sided graph. Skills on one side, the projects on the other, and the edges
  * between them drawn only for what you point at: hover a skill to see where it was used, hover a
  * project to see what it took. While nobody is pointing, it walks through the skills by itself.
  */
@@ -9,7 +9,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AnimatePresence, motion } from 'motion/react';
 import { useLang } from '@/lib/i18n';
 import { useContent } from '@/content/useContent';
-import { season } from '@/content/film';
 import { CutLink } from '@/components/system/Curtain';
 import { cx } from '@/lib/utils';
 import { Heading } from './Reveal';
@@ -18,8 +17,7 @@ type Sel = { kind: 'skill'; id: string } | { kind: 'project'; id: string } | nul
 
 export default function Credits() {
   const { t } = useLang();
-  const { skillGroups, languages, projects } = useContent();
-  const ordered = season.map((s) => projects.find((p) => p.slug === s)!).filter(Boolean);
+  const { skillGroups, languages, projects: ordered } = useContent();
   const used = skillGroups.flatMap((g) => g.skills).filter((s) => s.projects?.length);
 
   const [sel, setSel] = useState<Sel>(null);

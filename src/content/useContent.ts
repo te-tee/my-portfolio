@@ -5,6 +5,7 @@
  * so switching language is a re-render, not a re-computation.
  */
 import { languages, journey, profile, skillGroups } from './site';
+import { season } from './film';
 import { projects, type Project } from './projects';
 import { journeyDe, languagesDe, linkLabelDe, profileDe, projectsDe, skillGroupNamesDe, skillNamesDe, sourceDe, stackDe } from './de';
 import { useLang, type Lang } from '@/lib/i18n';
@@ -36,12 +37,15 @@ function projectDe(p: Project): Project {
   };
 }
 
+/** the running order everywhere on the site */
+const inOrder = (ps: Project[]) => season.map((s) => ps.find((p) => p.slug === s)!).filter(Boolean);
+
 function build(lang: Lang) {
   if (lang === 'en') {
     const skills = skillGroups.map((g) => ({ ...g, label: g.name, skills: g.skills.map((s) => ({ ...s, label: s.name })) }));
-    return { profile, journey, skillGroups: skills, languages, projects, featured: projects.filter((p) => p.featured) };
+    return { profile, journey, skillGroups: skills, languages, projects: inOrder(projects) };
   }
-  const ps = projects.map(projectDe);
+  const ps = inOrder(projects).map(projectDe);
   return {
     profile: { ...profile, ...profileDe },
     journey: journey.map((j, i) => ({ ...j, ...journeyDe[i] })),
@@ -53,7 +57,6 @@ function build(lang: Lang) {
     })),
     languages: languages.map((l) => languagesDe[l.name] ?? l),
     projects: ps,
-    featured: ps.filter((p) => p.featured),
   };
 }
 

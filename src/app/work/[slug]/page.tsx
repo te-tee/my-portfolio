@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { featured, getProject } from '@/content/projects';
+import { getProject, projects } from '@/content/projects';
 import Episode from '@/components/film/Episode';
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return featured.map((p) => ({ slug: p.slug }));
+  return projects.map((p) => ({ slug: p.slug }));
 }
 
 // Metadata stays English: it is what search engines and link previews index.
@@ -18,6 +18,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const p = getProject((await params).slug);
-  if (!p || !p.featured) notFound();
+  if (!p) notFound();
   return <Episode slug={p.slug} />;
 }

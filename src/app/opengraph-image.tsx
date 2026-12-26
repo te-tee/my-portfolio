@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
+import { projects } from '@/content/projects';
 
 export const dynamic = 'force-static';
 export const alt = 'Phyo Wai Lin · Machine learning & security engineering';
@@ -19,7 +20,7 @@ export default async function OG() {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '44px 72px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, letterSpacing: 3, color: '#86918f' }}>
             <span>PORTFOLIO 2026</span>
-            <span style={{ color: '#ffad42' }}>6 PROJECTS · 2024–2026</span>
+            <span style={{ color: '#ffad42' }}>{`${projects.length} PROJECTS · 2024–2026`}</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', fontSize: 170, fontWeight: 800, letterSpacing: -8, lineHeight: 0.9 }}>Phyo Wai Lin</div>
